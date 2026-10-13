@@ -1,0 +1,46 @@
+.auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  padding: 24px;
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 24px 24px 32px;
+  background-color: var(--background-base);
+  border-radius: 28px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
+}
+
+.auth__logo {
+  align-self: flex-start;
+  max-width: 240px;
+  margin-bottom: 4px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field__label {
+  font-size: 16px;
+  color: var(--foreground-muted);
+}
+
+.form-field__error {
+  margin: 0;
+  color: var(--accent-danger);
+  font-size: 16px;
+}
+
+.auth-footer {
+  display: flex;
+}

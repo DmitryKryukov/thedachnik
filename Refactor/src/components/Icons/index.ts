@@ -1,0 +1,10 @@
+export { IconPlus } from './IconPlus';
+export { IconSearch } from './IconSearch';
+export { IconDelete } from './IconDelete';
+export { IconCross } from './IconCross';
+export { IconDeadline } from './IconDeadline';
+export { IconLogOut } from './IconLogOut';
+export { IconSettings } from './IconSettings';
+export { IconSystem } from './IconSystem';
+export { IconSun } from './IconSun';
+export { IconMoon } from './IconMoon';

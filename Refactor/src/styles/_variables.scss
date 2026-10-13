@@ -1,0 +1,51 @@
+:root {
+  color-scheme: light;
+
+  --background-body: #f2f2f2;
+  --background-base: #fff;
+  --background-card: #ededed;
+  --background-ghost: #f2f2f2;
+  --foreground-body: #000;
+  --foreground-muted: #808080;
+  --foreground-inverted: #fff;
+  --accent-primary: #00a31b;
+  --accent-primary: color(display-p3 0 0.64 0.1067);
+  --accent-danger: #ff7033;
+  --accent-danger: color(display-p3 1 0.44 0.2);
+  --modal-overlay: #000000cc;
+  --icon-deadline: #131313;
+  --icon-deadline: color(display-p3 0.0745 0.0745 0.0745);
+
+  --container-padding: 16px;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@mixin dark-vars {
+  color-scheme: dark;
+
+  --background-body: #000;
+  --background-base: #131313;
+  --background-card: #212121;
+  --background-ghost: #303030;
+  --foreground-body: #fff;
+  --foreground-inverted: #000;
+  --accent-primary: #c9ff00;
+  --accent-primary: color(display-p3 0.8333 1 0);
+  --accent-danger: #cc3d00;
+  --accent-danger: color(display-p3 0.8 0.24 0);
+  --icon-deadline: #ededed;
+  --icon-deadline: color(display-p3 0.929 0.929 0.929);
+}
+
+:root[data-theme='dark'] {
+  @include dark-vars;
+}
+
+// Режим «Системная»: тема следует за настройками ОС.
+// При явно выбранном data-theme медиа-запрос не применяется.
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark-vars;
+  }
+}
