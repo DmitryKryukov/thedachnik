@@ -96,10 +96,11 @@ export function SettingsModal({
         onKeyDown={handleFormKeyDown}
       >
         <fieldset className="modal-content-group">
-          <FormField label="Имя пользователя" error={nameError}>
+          <FormField error={nameError}>
             <input
               ref={nameInputRef}
               className="input"
+              placeholder="Имя пользователя"
               maxLength={20}
               autoComplete="off"
               value={name}
@@ -110,10 +111,11 @@ export function SettingsModal({
             />
           </FormField>
 
-          <FormField label="Новый пароль">
+          <FormField>
             <input
               className="input"
               type="password"
+              placeholder="Новый пароль"
               autoComplete="off"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
