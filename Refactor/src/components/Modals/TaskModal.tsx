@@ -76,11 +76,12 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
         onKeyDown={handleFormKeyDown}
       >
         <fieldset className="modal-content-group">
-          <FormField label="Название">
+          <FormField>
             <div className="field-fade">
               <input
                 ref={titleInputRef}
                 className={`input${isTitleInvalid ? ' input--error' : ''}`}
+                placeholder="Название"
                 required
                 autoComplete="off"
                 value={title}
@@ -92,9 +93,10 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
             </div>
           </FormField>
 
-          <FormField label="Описание">
+          <FormField>
             <textarea
               className="input input--textarea"
+              placeholder="Описание"
               rows={7}
               autoComplete="off"
               value={description}
