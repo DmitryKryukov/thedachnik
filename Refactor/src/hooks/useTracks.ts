@@ -28,5 +28,9 @@ export function useTracks() {
     setTracks((prev) => prev.filter((track) => track.id !== id));
   }, []);
 
-  return { tracks, createTrack, renameTrack, deleteTrack };
+  const restoreTracks = useCallback((next: ITrack[]): void => {
+    setTracks(next);
+  }, []);
+
+  return { tracks, createTrack, renameTrack, deleteTrack, restoreTracks };
 }

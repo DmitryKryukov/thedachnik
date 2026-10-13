@@ -109,6 +109,10 @@ export function useTasks(tracks: ITrack[]) {
     );
   }, []);
 
+  const restoreTasks = useCallback((next: ITask[]): void => {
+    setTasks(next);
+  }, []);
+
   return {
     tasks,
     createTask,
@@ -118,5 +122,6 @@ export function useTasks(tracks: ITrack[]) {
     toggleTaskStatus,
     moveTask,
     reassignTasks,
+    restoreTasks,
   };
 }

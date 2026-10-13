@@ -1,4 +1,10 @@
-import { useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Header } from '../../components/Header/Header';
 import { Track } from '../../components/Track/Track';
 import { TaskModal } from '../../components/Modals/TaskModal';
@@ -9,6 +15,7 @@ import { useNow } from '../../hooks/useNow';
 import { useTasks } from '../../hooks/useTasks';
 import { useTracks } from '../../hooks/useTracks';
 import { useTaskDrag } from '../../hooks/useTaskDrag';
+import { useUndo } from '../../hooks/useUndo';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ThemeMode } from '../../types/theme';
 import {
@@ -31,7 +38,8 @@ export function TaskManager({
   theme,
   onThemeChange,
 }: TaskManagerProps) {
-  const { tracks, createTrack, renameTrack, deleteTrack } = useTracks();
+  const { tracks, createTrack, renameTrack, deleteTrack, restoreTracks } =
+    useTracks();
   const {
     tasks,
     createTask,
@@ -41,9 +49,27 @@ export function TaskManager({
     toggleTaskStatus,
     moveTask,
     reassignTasks,
+    restoreTasks,
   } = useTasks(tracks);
+  const { capture, undo } = useUndo();
+
+  const undoStateRef = useRef({ tasks, tracks });
+  undoStateRef.current = { tasks, tracks };
+
+  const captureUndo = () => {
+    capture({
+      tasks: undoStateRef.current.tasks,
+      tracks: undoStateRef.current.tracks,
+    });
+  };
+
+  const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
+    captureUndo();
+    moveTask(taskId, trackId, index);
+  };
+
   const { drag, targetTrackId, ghostRef, startDrag, wasDragging } = useTaskDrag({
-    onMoveTask: moveTask,
+    onMoveTask: handleMoveTask,
   });
 
   const [searchValue, setSearchValue] = useState('');
@@ -98,14 +124,17 @@ export function TaskManager({
 
   const handleModalSubmit = (draft: TaskDraft) => {
     if (modalTask === null) {
+      captureUndo();
       createTask(draft, activeTrackId ?? tracks[0].id);
     } else if (modalTask) {
+      captureUndo();
       updateTask(modalTask.id, draft);
     }
     closeModal();
   };
 
   const handleTrackCreate = (name: string) => {
+    captureUndo();
     createTrack(name);
     closeTrackModal();
   };
@@ -115,10 +144,26 @@ export function TaskManager({
     saveDeleteTasksWithTrack(next);
   };
 
+  const handleDeleteTask = (id: string) => {
+    captureUndo();
+    deleteTask(id);
+  };
+
+  const handleToggleTaskStatus = (id: string) => {
+    captureUndo();
+    toggleTaskStatus(id);
+  };
+
+  const handleRenameTrack = (trackId: string, name: string) => {
+    captureUndo();
+    renameTrack(trackId, name);
+  };
+
   const handleDeleteTrack = (trackId: string) => {
     if (tracks.length <= 1) return;
     const fallbackTrack = tracks.find((track) => track.id !== trackId);
     if (!fallbackTrack) return;
+    captureUndo();
     if (deleteTasksWithTrack) {
       deleteTasksFromTrack(trackId);
     } else {
@@ -126,6 +171,30 @@ export function TaskManager({
     }
     deleteTrack(trackId);
   };
+
+  const handleUndo = useCallback(() => {
+    const snapshot = undo();
+    if (!snapshot) return;
+    restoreTasks(snapshot.tasks);
+    restoreTracks(snapshot.tracks);
+  }, [undo, restoreTasks, restoreTracks]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'z'
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea')) return;
+      event.preventDefault();
+      handleUndo();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [handleUndo]);
 
   return (
     <>
@@ -155,10 +224,10 @@ export function TaskManager({
                   canDelete={tracks.length > 1}
                   onAddTask={() => openNewTaskModal(track.id)}
                   onEdit={openEditTaskModal}
-                  onDelete={deleteTask}
-                  onToggleStatus={toggleTaskStatus}
+                  onDelete={handleDeleteTask}
+                  onToggleStatus={handleToggleTaskStatus}
                   onCardPointerDown={startDrag}
-                  onRename={renameTrack}
+                  onRename={handleRenameTrack}
                   onDeleteTrack={handleDeleteTrack}
                 />
               ))}
