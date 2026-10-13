@@ -100,11 +100,12 @@ export function AuthScreen({
         <Logo className="auth__logo" />
 
         <fieldset className="modal-content-group">
-          <FormField label="Логин" error={nameError}>
+          <FormField error={nameError}>
             <input
               ref={nameInputRef}
               className="input"
               type="text"
+              placeholder="Логин"
               autoComplete="off"
               value={name}
               onChange={(event) => {
@@ -114,10 +115,11 @@ export function AuthScreen({
             />
           </FormField>
 
-          <FormField label="Пароль" error={passwordError}>
+          <FormField error={passwordError}>
             <input
               className="input"
               type="password"
+              placeholder="Пароль"
               autoComplete="off"
               value={password}
               onChange={(event) => {
