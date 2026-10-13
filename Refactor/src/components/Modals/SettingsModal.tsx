@@ -96,11 +96,10 @@ export function SettingsModal({
         onKeyDown={handleFormKeyDown}
       >
         <fieldset className="modal-content-group">
-          <FormField error={nameError}>
+          <FormField label="Имя пользователя" error={nameError}>
             <input
               ref={nameInputRef}
               className="input"
-              placeholder="Имя пользователя"
               maxLength={20}
               autoComplete="off"
               value={name}
