@@ -27,9 +27,16 @@ export function TaskManager({
   theme,
   onThemeChange,
 }: TaskManagerProps) {
-  const { tracks, createTrack } = useTracks();
-  const { tasks, createTask, updateTask, deleteTask, toggleTaskStatus, moveTask } =
-    useTasks(tracks);
+  const { tracks, createTrack, renameTrack, deleteTrack } = useTracks();
+  const {
+    tasks,
+    createTask,
+    updateTask,
+    deleteTask,
+    toggleTaskStatus,
+    moveTask,
+    reassignTasks,
+  } = useTasks(tracks);
   const { drag, targetTrackId, ghostRef, startDrag, wasDragging } = useTaskDrag({
     onMoveTask: moveTask,
   });
@@ -95,6 +102,14 @@ export function TaskManager({
     closeTrackModal();
   };
 
+  const handleDeleteTrack = (trackId: string) => {
+    if (tracks.length <= 1) return;
+    const fallbackTrack = tracks.find((track) => track.id !== trackId);
+    if (!fallbackTrack) return;
+    reassignTasks(trackId, fallbackTrack.id);
+    deleteTrack(trackId);
+  };
+
   return (
     <>
       <Header
@@ -120,11 +135,14 @@ export function TaskManager({
                   emptyMessage={emptyMessage}
                   isDropTarget={targetTrackId === track.id}
                   draggingTaskId={drag?.task.id ?? null}
+                  canDelete={tracks.length > 1}
                   onAddTask={() => openNewTaskModal(track.id)}
                   onEdit={openEditTaskModal}
                   onDelete={deleteTask}
                   onToggleStatus={toggleTaskStatus}
                   onCardPointerDown={startDrag}
+                  onRename={renameTrack}
+                  onDeleteTrack={handleDeleteTrack}
                 />
               ))}
 

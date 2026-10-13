@@ -29,19 +29,21 @@ export function TaskList({
   }
 
   return (
-    <ul className="task-wrapper">
-      {tasks.map((task) => (
-        <TaskItem
-          key={task.id}
-          task={task}
-          now={now}
-          draggingTaskId={draggingTaskId}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onToggleStatus={onToggleStatus}
-          onCardPointerDown={onCardPointerDown}
-        />
-      ))}
-    </ul>
+    <div className="task-scroller">
+      <ul className="task-wrapper">
+        {tasks.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            now={now}
+            draggingTaskId={draggingTaskId}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onToggleStatus={onToggleStatus}
+            onCardPointerDown={onCardPointerDown}
+          />
+        ))}
+      </ul>
+    </div>
   );
 }

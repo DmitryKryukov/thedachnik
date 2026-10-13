@@ -18,5 +18,15 @@ export function useTracks() {
     setTracks((prev) => [...prev, { id: crypto.randomUUID(), name }]);
   }, []);
 
-  return { tracks, createTrack };
+  const renameTrack = useCallback((id: string, name: string): void => {
+    setTracks((prev) =>
+      prev.map((track) => (track.id === id ? { ...track, name } : track)),
+    );
+  }, []);
+
+  const deleteTrack = useCallback((id: string): void => {
+    setTracks((prev) => prev.filter((track) => track.id !== id));
+  }, []);
+
+  return { tracks, createTrack, renameTrack, deleteTrack };
 }

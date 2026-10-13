@@ -28,6 +28,7 @@
   gap: 16px;
   width: max-content;
   min-width: 100%;
+  height: 100%;
   padding: 0 4px;
 }
 
@@ -42,11 +43,64 @@
   overflow: clip;
 }
 
-.track__name {
+.track__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 16px 16px 12px;
+}
+
+.track__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 24px;
   line-height: 1;
   font-weight: 500;
+  cursor: pointer;
+}
+
+.track__name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.track__delete {
+  display: flex;
+  flex-shrink: 0;
+  padding: 4px;
+  background-color: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+}
+
+@media (pointer: fine) {
+  .track__delete {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--ease-out-quint) 0.3s;
+  }
+
+  .track:hover .track__delete {
+    opacity: 1;
+    pointer-events: initial;
+    transition: none;
+  }
 }
 
 .track .button--add-task {
