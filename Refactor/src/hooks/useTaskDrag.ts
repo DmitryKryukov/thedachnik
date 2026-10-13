@@ -14,13 +14,32 @@ interface DragInfo {
 const DRAG_THRESHOLD_PX = 6;
 const CLICK_SUPPRESS_MS = 200;
 
-function findTrackIdAtPoint(x: number, y: number): string | null {
-  const element = document.elementFromPoint(x, y);
-  return element?.closest<HTMLElement>('[data-track-id]')?.dataset.trackId ?? null;
+function findTrackElementAtPoint(x: number, y: number): HTMLElement | null {
+  return (
+    document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-track-id]') ??
+    null
+  );
+}
+
+function findDropIndex(
+  trackElement: HTMLElement,
+  y: number,
+  draggedTaskId: string,
+): number {
+  const cards = trackElement.querySelectorAll<HTMLElement>('[data-task-id]');
+  let index = 0;
+  for (const card of cards) {
+    if (card.dataset.taskId === draggedTaskId) continue;
+    const rect = card.getBoundingClientRect();
+    if (y > rect.top + rect.height / 2) {
+      index += 1;
+    }
+  }
+  return index;
 }
 
 interface UseTaskDragOptions {
-  onMoveTask: (taskId: string, trackId: string) => void;
+  onMoveTask: (taskId: string, trackId: string, index?: number) => void;
 }
 
 export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
@@ -77,7 +96,8 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
           ghostRef.current.style.left = `${e.clientX - (startX - rect.left)}px`;
           ghostRef.current.style.top = `${e.clientY - (startY - rect.top)}px`;
         }
-        const nextTrackId = findTrackIdAtPoint(e.clientX, e.clientY);
+        const nextTrackId =
+          findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
         setTargetTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
       };
 
@@ -85,9 +105,11 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
         finish();
         if (moved) {
           lastDragEndRef.current = Date.now();
-          const trackId = findTrackIdAtPoint(e.clientX, e.clientY);
-          if (trackId && trackId !== task.trackId) {
-            onMoveTask(task.id, trackId);
+          const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
+          const trackId = trackElement?.dataset.trackId;
+          if (trackElement && trackId) {
+            const index = findDropIndex(trackElement, e.clientY, task.id);
+            onMoveTask(task.id, trackId, index);
           }
         }
         reset();

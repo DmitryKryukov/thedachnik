@@ -45,6 +45,7 @@ export function TaskItem({
   return (
     <li
       className={taskClassNames}
+      data-task-id={task.id}
       onClick={handleTaskClick}
       onPointerDown={(event) => onCardPointerDown?.(event, task)}
     >

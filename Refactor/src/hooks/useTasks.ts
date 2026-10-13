@@ -48,11 +48,38 @@ export function useTasks(tracks: ITrack[]) {
     setTasks((prev) => prev.filter((task) => task.id !== id));
   }, []);
 
-  const moveTask = useCallback((id: string, trackId: string): void => {
-    setTasks((prev) =>
-      prev.map((task) => (task.id === id ? { ...task, trackId } : task)),
-    );
-  }, []);
+  const moveTask = useCallback(
+    (id: string, trackId: string, index?: number): void => {
+      setTasks((prev) => {
+        const moving = prev.find((task) => task.id === id);
+        if (!moving) return prev;
+
+        const rest = prev.filter((task) => task.id !== id);
+        const targetTasks = rest.filter((task) => task.trackId === trackId);
+        const insertIndex = Math.max(
+          0,
+          Math.min(index ?? targetTasks.length, targetTasks.length),
+        );
+        const anchorId = targetTasks[targetTasks.length - insertIndex]?.id;
+        const moved: ITask = { ...moving, trackId };
+
+        const result: ITask[] = [];
+        let inserted = false;
+        for (const task of rest) {
+          if (task.id === anchorId) {
+            result.push(moved);
+            inserted = true;
+          }
+          result.push(task);
+        }
+        if (!inserted) {
+          result.push(moved);
+        }
+        return result;
+      });
+    },
+    [],
+  );
 
   const toggleTaskStatus = useCallback((id: string): void => {
     setTasks((prev) =>
