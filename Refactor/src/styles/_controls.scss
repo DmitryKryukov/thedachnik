@@ -73,26 +73,29 @@
   justify-content: center;
 }
 
-.button--secondary {
-  justify-content: center;
-  padding: 12px 32px;
-  background-color: var(--background-card);
-  color: var(--foreground-body);
-  transition: background-color 0.3s var(--ease-out-quint);
-
-  &:hover,
-  &:focus {
-    transition: none;
-    background-color: var(--background-ghost);
-  }
-}
-
 .button__shortcut {
   position: absolute;
   top: calc(50% + 1px);
   right: 16px;
   translate: 0 -50%;
   pointer-events: none;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field__label {
+  font-size: 16px;
+  color: var(--foreground-muted);
+}
+
+.form-field__error {
+  margin: 0;
+  color: var(--accent-danger);
+  font-size: 16px;
 }
 
 .input {

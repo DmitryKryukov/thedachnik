@@ -23,13 +23,6 @@ export interface TaskDraft {
   dueDate?: Date;
 }
 
-export type TaskFilter = {
-  searchValue: string;
-  status: TaskStatus | '';
-};
-
-export const ALL_STATUSES = '' as const;
-
 export function getTaskStatuses(): TaskStatus[] {
   return Object.values(TaskStatus);
 }

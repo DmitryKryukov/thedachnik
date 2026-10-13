@@ -1,0 +1,46 @@
+import type { RefObject } from 'react';
+import { useEffect, useRef } from 'react';
+import { useIsDesktop } from './useIsDesktop';
+
+interface UseModalFocusOptions {
+  open: boolean;
+  onClose: () => void;
+  firstFieldRef: RefObject<HTMLElement>;
+}
+
+export function useModalFocus({
+  open,
+  onClose,
+  firstFieldRef,
+}: UseModalFocusOptions) {
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const isDesktop = useIsDesktop();
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement;
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus?.();
+      previousFocusRef.current = null;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !isDesktop) return;
+    const focusTimer = requestAnimationFrame(() => {
+      firstFieldRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(focusTimer);
+  }, [open, isDesktop, firstFieldRef]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+}

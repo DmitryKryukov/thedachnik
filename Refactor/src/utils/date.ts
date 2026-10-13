@@ -44,7 +44,3 @@ export function parseFormattedDateTime(formattedDateTime: string): Date {
 export function isBeforeNow(date: Date): boolean {
   return date > new Date();
 }
-
-export function toDateTimeLocalValue(date: Date): string {
-  return formatDate(date);
-}

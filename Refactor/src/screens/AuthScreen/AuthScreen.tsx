@@ -1,6 +1,9 @@
-import { FormEvent, KeyboardEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button/Button';
+import { FormField } from '../../components/FormField/FormField';
 import { Logo } from '../../components/Graphics';
+import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 
 interface AuthScreenProps {
   isRegistered: boolean;
@@ -21,6 +24,9 @@ export function AuthScreen({
   const [nameError, setNameError] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const isDesktop = useIsDesktop();
+
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'F3') {
@@ -36,6 +42,14 @@ export function AuthScreen({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    const focusTimer = requestAnimationFrame(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(focusTimer);
+  }, [isDesktop]);
 
   const isRegister = mode === 'register';
 
@@ -73,16 +87,7 @@ export function AuthScreen({
     handleSubmit();
   };
 
-  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      return;
-    }
-    if (event.shiftKey && event.key === 'Enter') {
-      event.preventDefault();
-      handleSubmit();
-    }
-  };
+  const handleFormKeyDown = useFormShortcuts(handleSubmit);
 
   return (
     <div className="auth">
@@ -95,29 +100,24 @@ export function AuthScreen({
         <Logo className="auth__logo" />
 
         <fieldset className="modal-content-group">
-          <div className="form-field">
+          <FormField label="Логин" error={nameError}>
             <input
+              ref={nameInputRef}
               className="input"
               type="text"
-              placeholder="Логин"
               autoComplete="off"
-              autoFocus
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
                 if (nameError) setNameError('');
               }}
             />
-            {nameError && (
-              <span className="form-field__error">{nameError}</span>
-            )}
-          </div>
+          </FormField>
 
-          <div className="form-field">
+          <FormField label="Пароль" error={passwordError}>
             <input
               className="input"
               type="password"
-              placeholder="Пароль"
               autoComplete="off"
               value={password}
               onChange={(event) => {
@@ -125,10 +125,7 @@ export function AuthScreen({
                 if (passwordError) setPasswordError('');
               }}
             />
-            {passwordError && (
-              <span className="form-field__error">{passwordError}</span>
-            )}
-          </div>
+          </FormField>
         </fieldset>
 
         <footer className="auth-footer">

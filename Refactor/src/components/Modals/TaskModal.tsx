@@ -1,9 +1,12 @@
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ITask, TaskDraft } from '../../types/task';
 import { formatDate, parseFormattedDateTime } from '../../utils/date';
-import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { Button } from '../Button/Button';
-import { IconCross, IconDeadline } from '../Icons';
+import { FormField } from '../FormField/FormField';
+import { ModalShell } from '../ModalShell/ModalShell';
+import { IconDeadline } from '../Icons';
+import { useModalFocus } from '../../hooks/useModalFocus';
+import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 
 interface TaskModalProps {
   open: boolean;
@@ -23,18 +26,8 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
 
   const prevOpenRef = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const isDesktop = useIsDesktop();
 
-  const modalTitle = isEditing ? 'Редактировать задачу' : 'Новая задача';
-  const submitLabel = isEditing ? 'Сохранить задачу' : 'Добавить задачу';
-
-  useEffect(() => {
-    if (wrapperRef.current) {
-      wrapperRef.current.inert = !open;
-    }
-  }, [open]);
+  useModalFocus({ open, onClose, firstFieldRef: titleInputRef });
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
@@ -47,33 +40,8 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
     prevOpenRef.current = open;
   }, [open, task]);
 
-  useEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement;
-    } else if (previousFocusRef.current) {
-      previousFocusRef.current.focus?.();
-      previousFocusRef.current = null;
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const focusTimer = requestAnimationFrame(() => {
-      titleInputRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(focusTimer);
-  }, [open, isDesktop]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  const modalTitle = isEditing ? 'Редактировать задачу' : 'Новая задача';
+  const submitLabel = isEditing ? 'Сохранить задачу' : 'Добавить задачу';
 
   const handleSubmit = () => {
     if (!title.trim()) {
@@ -97,51 +65,22 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
     handleSubmit();
   };
 
-  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      return;
-    }
-    if (event.shiftKey && event.key === 'Enter') {
-      event.preventDefault();
-      handleSubmit();
-    }
-  };
+  const handleFormKeyDown = useFormShortcuts(handleSubmit);
 
   return (
-    <div
-      ref={wrapperRef}
-      className={`modal-wrapper${open ? ' modal-wrapper--open' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={modalTitle}
-      aria-hidden={!open}
-    >
-      <div className="modal-wrapper__overlay" onClick={onClose} />
-      <div className="modal">
-        <header className="modal-header">
-          <h2 className="modal__title">{modalTitle}</h2>
-          <button
-            type="button"
-            className="modal__close"
-            aria-label="Закрыть"
-            onClick={onClose}
-          >
-            <IconCross />
-          </button>
-        </header>
-
-        <form
-          className="modal-content"
-          onSubmit={handleFormSubmit}
-          onKeyDown={handleFormKeyDown}
-        >
-          <fieldset className="modal-content-group">
+    <ModalShell open={open} title={modalTitle} onClose={onClose}>
+      <form
+        className="modal-content"
+        autoComplete="off"
+        onSubmit={handleFormSubmit}
+        onKeyDown={handleFormKeyDown}
+      >
+        <fieldset className="modal-content-group">
+          <FormField label="Название">
             <div className="field-fade">
               <input
                 ref={titleInputRef}
                 className={`input${isTitleInvalid ? ' input--error' : ''}`}
-                placeholder="Название"
                 required
                 autoComplete="off"
                 value={title}
@@ -151,48 +90,50 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
                 }}
               />
             </div>
+          </FormField>
+
+          <FormField label="Описание">
             <textarea
               className="input input--textarea"
-              placeholder="Описание"
               rows={7}
               autoComplete="off"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
-          </fieldset>
+          </FormField>
+        </fieldset>
 
-          <fieldset className="modal-content-group">
-            <div className="modal-content-toogle-group">
-              <label className="toggle__lable" htmlFor="js-checkbox-deadline">
-                Дедлайн
-                <IconDeadline className="icon--deadline" />
-              </label>
-              <input
-                id="js-checkbox-deadline"
-                type="checkbox"
-                className="toggle"
-                name="checkbox-deadline"
-                checked={hasDeadline}
-                onChange={(event) => setHasDeadline(event.target.checked)}
-              />
-            </div>
+        <fieldset className="modal-content-group">
+          <div className="modal-content-toogle-group">
+            <label className="toggle__lable" htmlFor="js-checkbox-deadline">
+              Дедлайн
+              <IconDeadline className="icon--deadline" />
+            </label>
             <input
-              id="js-input-deadline-datetime"
-              type="datetime-local"
-              className={`input${hasDeadline ? '' : ' hide'}`}
-              value={dueDateValue}
-              min={formatDate(new Date())}
-              onChange={(event) => setDueDateValue(event.target.value)}
+              id="js-checkbox-deadline"
+              type="checkbox"
+              className="toggle"
+              name="checkbox-deadline"
+              checked={hasDeadline}
+              onChange={(event) => setHasDeadline(event.target.checked)}
             />
-          </fieldset>
+          </div>
+          <input
+            id="js-input-deadline-datetime"
+            type="datetime-local"
+            className={`input${hasDeadline ? '' : ' hide'}`}
+            value={dueDateValue}
+            min={formatDate(new Date())}
+            onChange={(event) => setDueDateValue(event.target.value)}
+          />
+        </fieldset>
 
-          <footer className="modal-footer">
-            <Button type="submit" showShortcut>
-              {submitLabel}
-            </Button>
-          </footer>
-        </form>
-      </div>
-    </div>
+        <footer className="modal-footer">
+          <Button type="submit" showShortcut>
+            {submitLabel}
+          </Button>
+        </footer>
+      </form>
+    </ModalShell>
   );
 }
