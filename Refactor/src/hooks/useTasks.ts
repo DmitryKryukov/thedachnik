@@ -89,6 +89,10 @@ export function useTasks(tracks: ITrack[]) {
     );
   }, []);
 
+  const deleteTasksFromTrack = useCallback((trackId: string): void => {
+    setTasks((prev) => prev.filter((task) => task.trackId !== trackId));
+  }, []);
+
   const toggleTaskStatus = useCallback((id: string): void => {
     setTasks((prev) =>
       prev.map((task) =>
@@ -110,6 +114,7 @@ export function useTasks(tracks: ITrack[]) {
     createTask,
     updateTask,
     deleteTask,
+    deleteTasksFromTrack,
     toggleTaskStatus,
     moveTask,
     reassignTasks,

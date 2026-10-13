@@ -11,6 +11,10 @@ import { useTracks } from '../../hooks/useTracks';
 import { useTaskDrag } from '../../hooks/useTaskDrag';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ThemeMode } from '../../types/theme';
+import {
+  loadDeleteTasksWithTrack,
+  saveDeleteTasksWithTrack,
+} from '../../utils/settingsStorage';
 
 interface TaskManagerProps {
   userName: string;
@@ -33,6 +37,7 @@ export function TaskManager({
     createTask,
     updateTask,
     deleteTask,
+    deleteTasksFromTrack,
     toggleTaskStatus,
     moveTask,
     reassignTasks,
@@ -47,6 +52,9 @@ export function TaskManager({
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [deleteTasksWithTrack, setDeleteTasksWithTrack] = useState<boolean>(() =>
+    loadDeleteTasksWithTrack(),
+  );
 
   const now = useNow(60_000);
 
@@ -102,11 +110,20 @@ export function TaskManager({
     closeTrackModal();
   };
 
+  const handleDeleteTasksWithTrackChange = (next: boolean) => {
+    setDeleteTasksWithTrack(next);
+    saveDeleteTasksWithTrack(next);
+  };
+
   const handleDeleteTrack = (trackId: string) => {
     if (tracks.length <= 1) return;
     const fallbackTrack = tracks.find((track) => track.id !== trackId);
     if (!fallbackTrack) return;
-    reassignTasks(trackId, fallbackTrack.id);
+    if (deleteTasksWithTrack) {
+      deleteTasksFromTrack(trackId);
+    } else {
+      reassignTasks(trackId, fallbackTrack.id);
+    }
     deleteTrack(trackId);
   };
 
@@ -170,7 +187,9 @@ export function TaskManager({
         open={isSettingsOpen}
         userName={userName}
         theme={theme}
+        deleteTasksWithTrack={deleteTasksWithTrack}
         onThemeChange={onThemeChange}
+        onDeleteTasksWithTrackChange={handleDeleteTasksWithTrackChange}
         onSave={onUpdateUser}
         onClose={closeSettings}
       />

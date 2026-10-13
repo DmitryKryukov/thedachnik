@@ -17,7 +17,9 @@ interface SettingsModalProps {
   open: boolean;
   userName: string;
   theme: ThemeMode;
+  deleteTasksWithTrack: boolean;
   onThemeChange: (theme: ThemeMode) => void;
+  onDeleteTasksWithTrackChange: (value: boolean) => void;
   onSave: (name: string, password?: string) => void;
   onClose: () => void;
 }
@@ -26,7 +28,9 @@ export function SettingsModal({
   open,
   userName,
   theme,
+  deleteTasksWithTrack,
   onThemeChange,
+  onDeleteTasksWithTrackChange,
   onSave,
   onClose,
 }: SettingsModalProps) {
@@ -34,15 +38,18 @@ export function SettingsModal({
   const [password, setPassword] = useState('');
   const [nameError, setNameError] = useState('');
   const [themeDraft, setThemeDraft] = useState<ThemeMode>(theme);
+  const [deleteTasksDraft, setDeleteTasksDraft] = useState(deleteTasksWithTrack);
 
   const themeOnOpenRef = useRef<ThemeMode>(theme);
+  const deleteTasksOnOpenRef = useRef(deleteTasksWithTrack);
   const prevOpenRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const closeWithoutSaving = useCallback(() => {
     onThemeChange(themeOnOpenRef.current);
+    onDeleteTasksWithTrackChange(deleteTasksOnOpenRef.current);
     onClose();
-  }, [onThemeChange, onClose]);
+  }, [onThemeChange, onDeleteTasksWithTrackChange, onClose]);
 
   useModalFocus({ open, onClose: closeWithoutSaving, firstFieldRef: nameInputRef });
 
@@ -53,13 +60,20 @@ export function SettingsModal({
       setNameError('');
       setThemeDraft(theme);
       themeOnOpenRef.current = theme;
+      setDeleteTasksDraft(deleteTasksWithTrack);
+      deleteTasksOnOpenRef.current = deleteTasksWithTrack;
     }
     prevOpenRef.current = open;
-  }, [open, userName, theme]);
+  }, [open, userName, theme, deleteTasksWithTrack]);
 
   const handleThemeChange = (next: ThemeMode) => {
     setThemeDraft(next);
     onThemeChange(next);
+  };
+
+  const handleDeleteTasksChange = (next: boolean) => {
+    setDeleteTasksDraft(next);
+    onDeleteTasksWithTrackChange(next);
   };
 
   const handleSubmit = () => {
@@ -120,6 +134,22 @@ export function SettingsModal({
               onChange={(event) => setPassword(event.target.value)}
             />
           </FormField>
+        </fieldset>
+
+        <fieldset className="modal-content-group">
+          <div className="modal-content-toogle-group">
+            <label className="toggle__lable" htmlFor="js-checkbox-delete-tasks">
+              При удалении трека удалять задачи
+            </label>
+            <input
+              id="js-checkbox-delete-tasks"
+              type="checkbox"
+              className="toggle"
+              name="checkbox-delete-tasks"
+              checked={deleteTasksDraft}
+              onChange={(event) => handleDeleteTasksChange(event.target.checked)}
+            />
+          </div>
         </fieldset>
 
         <fieldset className="modal-content-group">
