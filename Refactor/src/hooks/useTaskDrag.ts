@@ -1,0 +1,117 @@
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ITask } from '../types/task';
+
+interface DragInfo {
+  task: ITask;
+  width: number;
+  x: number;
+  y: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+const DRAG_THRESHOLD_PX = 6;
+const CLICK_SUPPRESS_MS = 200;
+
+function findTrackIdAtPoint(x: number, y: number): string | null {
+  const element = document.elementFromPoint(x, y);
+  return element?.closest<HTMLElement>('[data-track-id]')?.dataset.trackId ?? null;
+}
+
+interface UseTaskDragOptions {
+  onMoveTask: (taskId: string, trackId: string) => void;
+}
+
+export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
+  const [drag, setDrag] = useState<DragInfo | null>(null);
+  const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const lastDragEndRef = useRef(0);
+
+  const startDrag = useCallback(
+    (event: ReactPointerEvent<HTMLElement>, task: ITask) => {
+      if (event.button !== 0) return;
+      const target = event.target as HTMLElement;
+      if (target.closest('button, input')) return;
+      const card = target.closest('.task');
+      if (!card) return;
+
+      const rect = card.getBoundingClientRect();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      let moved = false;
+
+      const finish = () => {
+        document.removeEventListener('pointermove', handleMove);
+        document.removeEventListener('pointerup', handleUp);
+        document.removeEventListener('pointercancel', handleCancel);
+        document.body.classList.remove('is-dragging');
+        cleanupRef.current = null;
+      };
+
+      const reset = () => {
+        setDrag(null);
+        setTargetTrackId(null);
+      };
+
+      const handleMove = (e: PointerEvent) => {
+        if (!moved) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) {
+            return;
+          }
+          moved = true;
+          document.body.classList.add('is-dragging');
+          setDrag({
+            task,
+            width: rect.width,
+            x: e.clientX,
+            y: e.clientY,
+            offsetX: startX - rect.left,
+            offsetY: startY - rect.top,
+          });
+          return;
+        }
+        if (ghostRef.current) {
+          ghostRef.current.style.left = `${e.clientX - (startX - rect.left)}px`;
+          ghostRef.current.style.top = `${e.clientY - (startY - rect.top)}px`;
+        }
+        const nextTrackId = findTrackIdAtPoint(e.clientX, e.clientY);
+        setTargetTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
+      };
+
+      const handleUp = (e: PointerEvent) => {
+        finish();
+        if (moved) {
+          lastDragEndRef.current = Date.now();
+          const trackId = findTrackIdAtPoint(e.clientX, e.clientY);
+          if (trackId && trackId !== task.trackId) {
+            onMoveTask(task.id, trackId);
+          }
+        }
+        reset();
+      };
+
+      const handleCancel = () => {
+        finish();
+        reset();
+      };
+
+      document.addEventListener('pointermove', handleMove);
+      document.addEventListener('pointerup', handleUp);
+      document.addEventListener('pointercancel', handleCancel);
+      cleanupRef.current = finish;
+    },
+    [onMoveTask],
+  );
+
+  useEffect(() => () => cleanupRef.current?.(), []);
+
+  const wasDragging = useCallback(
+    () => Date.now() - lastDragEndRef.current < CLICK_SUPPRESS_MS,
+    [],
+  );
+
+  return { drag, targetTrackId, ghostRef, startDrag, wasDragging };
+}

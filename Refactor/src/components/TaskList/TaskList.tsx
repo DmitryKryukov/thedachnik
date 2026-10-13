@@ -1,3 +1,4 @@
+import type { PointerEvent } from 'react';
 import { ITask } from '../../types/task';
 import { EmptyState } from './EmptyState';
 import { TaskItem } from './TaskItem';
@@ -6,18 +7,22 @@ interface TaskListProps {
   tasks: ITask[];
   now: Date;
   emptyMessage?: string;
+  draggingTaskId?: string | null;
   onEdit: (task: ITask) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
+  onCardPointerDown?: (event: PointerEvent<HTMLElement>, task: ITask) => void;
 }
 
 export function TaskList({
   tasks,
   now,
   emptyMessage,
+  draggingTaskId,
   onEdit,
   onDelete,
   onToggleStatus,
+  onCardPointerDown,
 }: TaskListProps) {
   if (tasks.length === 0) {
     return <EmptyState message={emptyMessage} />;
@@ -30,9 +35,11 @@ export function TaskList({
           key={task.id}
           task={task}
           now={now}
+          draggingTaskId={draggingTaskId}
           onEdit={onEdit}
           onDelete={onDelete}
           onToggleStatus={onToggleStatus}
+          onCardPointerDown={onCardPointerDown}
         />
       ))}
     </ul>

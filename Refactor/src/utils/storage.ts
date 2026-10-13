@@ -1,4 +1,6 @@
 import { ITask, TaskStatus } from '../types/task';
+import { ITrack } from '../types/track';
+import { DEFAULT_TRACK_ID } from './tracksStorage';
 
 export const STORAGE_KEY = 'tasks';
 
@@ -43,12 +45,19 @@ export function parseTask(data: Record<string, unknown>): ITask {
     status: data.status as TaskStatus,
     createdAt: new Date(data.createdAt as string),
     dueDate: data.dueDate ? new Date(data.dueDate as string) : undefined,
+    trackId:
+      typeof data.trackId === 'string' && data.trackId
+        ? data.trackId
+        : DEFAULT_TRACK_ID,
   };
 }
 
-export function loadTasksFromStorage(): ITask[] {
+export function loadTasksFromStorage(tracks: ITrack[]): ITask[] {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) return [];
+
+  const knownTrackIds = new Set(tracks.map((track) => track.id));
+  const fallbackTrackId = tracks[0]?.id ?? DEFAULT_TRACK_ID;
 
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -64,7 +73,10 @@ export function loadTasksFromStorage(): ITask[] {
       })
       .map((task) => {
         if (!isPlainTask(task)) throw new Error('Некорректный формат задачи');
-        return parseTask(task);
+        const parsedTask = parseTask(task);
+        return knownTrackIds.has(parsedTask.trackId)
+          ? parsedTask
+          : { ...parsedTask, trackId: fallbackTrackId };
       });
   } catch (error) {
     console.error('Ошибка загрузки данных из localStorage:', error);

@@ -15,6 +15,7 @@ export interface ITask {
   status: TaskStatus;
   createdAt: Date;
   dueDate?: Date;
+  trackId: string;
 }
 
 export interface TaskDraft {

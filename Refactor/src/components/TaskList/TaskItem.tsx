@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
 import { ITask, TaskStatus } from '../../types/task';
 import { isBeforeNow, relativeTimeFormat } from '../../utils/date';
 import { IconDeadline, IconDelete } from '../Icons';
@@ -6,17 +6,21 @@ import { IconDeadline, IconDelete } from '../Icons';
 interface TaskItemProps {
   task: ITask;
   now: Date;
+  draggingTaskId?: string | null;
   onEdit: (task: ITask) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
+  onCardPointerDown?: (event: PointerEvent<HTMLElement>, task: ITask) => void;
 }
 
 export function TaskItem({
   task,
   now,
+  draggingTaskId,
   onEdit,
   onDelete,
   onToggleStatus,
+  onCardPointerDown,
 }: TaskItemProps) {
   const isClosed = task.status === TaskStatus.Closed;
   const isOverdue = Boolean(task.dueDate && !isBeforeNow(task.dueDate));
@@ -25,6 +29,7 @@ export function TaskItem({
   const taskClassNames = [
     'task',
     isOverdue ? 'task--overdue' : '',
+    task.id === draggingTaskId ? 'task--drag-source' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -38,7 +43,11 @@ export function TaskItem({
   };
 
   return (
-    <li className={taskClassNames} onClick={handleTaskClick}>
+    <li
+      className={taskClassNames}
+      onClick={handleTaskClick}
+      onPointerDown={(event) => onCardPointerDown?.(event, task)}
+    >
       <div className="task-info">
         <h3 className="task__title">{title}</h3>
 

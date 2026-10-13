@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Header } from '../../components/Header/Header';
-import { TaskList } from '../../components/TaskList/TaskList';
+import { Track } from '../../components/Track/Track';
 import { TaskModal } from '../../components/Modals/TaskModal';
 import { SettingsModal } from '../../components/Modals/SettingsModal';
+import { TrackModal } from '../../components/Modals/TrackModal';
 import { IconPlus } from '../../components/Icons';
 import { useNow } from '../../hooks/useNow';
 import { useTasks } from '../../hooks/useTasks';
+import { useTracks } from '../../hooks/useTracks';
+import { useTaskDrag } from '../../hooks/useTaskDrag';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ThemeMode } from '../../types/theme';
 
@@ -24,12 +27,18 @@ export function TaskManager({
   theme,
   onThemeChange,
 }: TaskManagerProps) {
-  const { tasks, createTask, updateTask, deleteTask, toggleTaskStatus } =
-    useTasks();
+  const { tracks, createTrack } = useTracks();
+  const { tasks, createTask, updateTask, deleteTask, toggleTaskStatus, moveTask } =
+    useTasks(tracks);
+  const { drag, targetTrackId, ghostRef, startDrag, wasDragging } = useTaskDrag({
+    onMoveTask: moveTask,
+  });
 
   const [searchValue, setSearchValue] = useState('');
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [modalTask, setModalTask] = useState<ITask | null | undefined>(undefined);
+  const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
+  const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const now = useNow(60_000);
@@ -46,21 +55,44 @@ export function TaskManager({
     });
   }, [tasks, searchValue, status]);
 
+  const tasksByTrack = useMemo(() => {
+    const map = new Map<string, ITask[]>();
+    for (const track of tracks) {
+      map.set(track.id, []);
+    }
+    for (const task of filteredTasks) {
+      map.get(task.trackId)?.push(task);
+    }
+    return map;
+  }, [tracks, filteredTasks]);
+
   const isFiltering = Boolean(searchValue.trim()) || Boolean(status);
   const emptyMessage = isFiltering ? 'Ничего не нашлось' : 'Нет задач';
 
-  const openNewTaskModal = () => setModalTask(null);
-  const openEditTaskModal = (task: ITask) => setModalTask(task);
+  const openNewTaskModal = (trackId: string) => {
+    setActiveTrackId(trackId);
+    setModalTask(null);
+  };
+  const openEditTaskModal = (task: ITask) => {
+    if (wasDragging()) return;
+    setModalTask(task);
+  };
   const closeModal = () => setModalTask(undefined);
   const closeSettings = () => setIsSettingsOpen(false);
+  const closeTrackModal = () => setIsTrackModalOpen(false);
 
   const handleModalSubmit = (draft: TaskDraft) => {
     if (modalTask === null) {
-      createTask(draft);
+      createTask(draft, activeTrackId ?? tracks[0].id);
     } else if (modalTask) {
       updateTask(modalTask.id, draft);
     }
     closeModal();
+  };
+
+  const handleTrackCreate = (name: string) => {
+    createTrack(name);
+    closeTrackModal();
   };
 
   return (
@@ -77,23 +109,35 @@ export function TaskManager({
 
       <main className="main-content-wrapper">
         <div className="main-content">
-          <button
-            type="button"
-            className="button button--add-task"
-            onClick={openNewTaskModal}
-          >
-            Добавить задачу
-            <IconPlus className="button__icon button__icon--right button__icon--plus" />
-          </button>
+          <div className="tracks-scroller">
+            <div className="tracks">
+              {tracks.map((track) => (
+                <Track
+                  key={track.id}
+                  track={track}
+                  tasks={tasksByTrack.get(track.id) ?? []}
+                  now={now}
+                  emptyMessage={emptyMessage}
+                  isDropTarget={targetTrackId === track.id}
+                  draggingTaskId={drag?.task.id ?? null}
+                  onAddTask={() => openNewTaskModal(track.id)}
+                  onEdit={openEditTaskModal}
+                  onDelete={deleteTask}
+                  onToggleStatus={toggleTaskStatus}
+                  onCardPointerDown={startDrag}
+                />
+              ))}
 
-          <TaskList
-            tasks={filteredTasks}
-            now={now}
-            emptyMessage={emptyMessage}
-            onEdit={openEditTaskModal}
-            onDelete={deleteTask}
-            onToggleStatus={toggleTaskStatus}
-          />
+              <button
+                type="button"
+                className="track track--new"
+                onClick={() => setIsTrackModalOpen(true)}
+              >
+                <IconPlus className="track__new-icon" />
+                Новый трек
+              </button>
+            </div>
+          </div>
         </div>
       </main>
 
@@ -112,6 +156,33 @@ export function TaskManager({
         onSave={onUpdateUser}
         onClose={closeSettings}
       />
+
+      <TrackModal
+        open={isTrackModalOpen}
+        onClose={closeTrackModal}
+        onSubmit={handleTrackCreate}
+      />
+
+      {drag && (
+        <div
+          ref={ghostRef}
+          className="drag-ghost"
+          style={{
+            width: drag.width,
+            left: drag.x - drag.offsetX,
+            top: drag.y - drag.offsetY,
+          }}
+        >
+          <div className="task">
+            <div className="task-info">
+              <h3 className="task__title">{drag.task.title || 'Без названия'}</h3>
+              {drag.task.description && (
+                <div className="task__description">{drag.task.description}</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
