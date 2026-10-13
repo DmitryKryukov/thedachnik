@@ -31,7 +31,7 @@
   transition: background-color var(--ease-out-quint) 0.3s;
   cursor: pointer;
 
-  &:not(:first-child) {
+  .task-wrapper &:not(:first-child) {
     border-bottom: 1px solid var(--background-ghost);
   }
 
