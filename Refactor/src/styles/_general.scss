@@ -36,19 +36,18 @@ body {
 body {
   display: flex;
   flex-direction: column;
-  min-height: 100lvh;
+  height: 100lvh;
+  overflow: hidden;
   background-color: var(--background-body);
   color: var(--foreground-body);
   font-size: 24px;
   line-height: 1;
-  overflow-x: hidden;
 }
 
 #root {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 100lvh;
+  height: 100lvh;
 }
 
 body:has(.modal-wrapper--open) {
