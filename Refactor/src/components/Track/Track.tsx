@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent } from 'react';
 import { ITrack, TrackSort } from '../../types/track';
 import { ITask } from '../../types/task';
@@ -6,6 +6,7 @@ import { TaskList } from '../TaskList/TaskList';
 import { IconDotsVertical, IconPencilFill, IconPlus20, IconPlusSmall } from '../Icons';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { usePopover } from '../../hooks/usePopover';
+import { useSmartAnchor } from '../../hooks/useSmartAnchor';
 
 interface TrackProps {
   track: ITrack;
@@ -92,6 +93,20 @@ export function Track({
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
+  const trackMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const { targetRef: trackMenuRef, style: trackMenuStyle } = useSmartAnchor({
+    anchor: isOpen
+      ? trackMenuTriggerRef.current?.getBoundingClientRect() ?? {
+          top: 0,
+          left: 0,
+          bottom: 0,
+          right: 0,
+        }
+      : { top: 0, left: 0, bottom: 0, right: 0 },
+    placement: { side: 'bottom', align: 'end' },
+    offset: 6,
+  });
+
   const handleTrackContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     if (
@@ -106,6 +121,22 @@ export function Track({
   };
 
   const closeContextMenu = () => setContextMenu(null);
+
+  const anchorRect =
+    contextMenu !== null
+      ? {
+          top: contextMenu.y,
+          left: contextMenu.x,
+          bottom: contextMenu.y,
+          right: contextMenu.x,
+        }
+      : null;
+
+  const { targetRef: contextMenuRef, style: contextMenuStyle } = useSmartAnchor({
+    anchor: anchorRect ?? { top: 0, left: 0, bottom: 0, right: 0 },
+    placement: { side: 'bottom', align: 'start' },
+    offset: 0,
+  });
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -330,6 +361,7 @@ export function Track({
             onMouseLeave={handleMouseLeave}
           >
             <button
+              ref={trackMenuTriggerRef}
               type="button"
               className="track-header__menu-btn"
               aria-label="Меню трека"
@@ -343,7 +375,16 @@ export function Track({
             {isOpen && (
               <>
                 <div className="track-menu__bridge" aria-hidden="true" />
-                <div className="track-menu__popover" role="menu">
+                <div
+                  ref={trackMenuRef}
+                  className="track-menu__popover"
+                  role="menu"
+                  style={
+                    trackMenuStyle
+                      ? { left: trackMenuStyle.left, top: trackMenuStyle.top }
+                      : undefined
+                  }
+                >
                   {renderMenuItems(close)}
                 </div>
               </>
@@ -384,9 +425,14 @@ export function Track({
 
       {contextMenu && (
         <div
+          ref={contextMenuRef}
           className="track-context-menu"
           role="menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
+          style={
+            contextMenuStyle
+              ? { left: contextMenuStyle.left, top: contextMenuStyle.top }
+              : { left: -9999, top: -9999 }
+          }
           onClick={stopContextMenu}
           onContextMenu={stopContextMenu}
         >

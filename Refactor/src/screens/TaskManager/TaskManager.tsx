@@ -130,6 +130,7 @@ export function TaskManager({
   const { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging } =
     useTaskDrag({
       onMoveTask: handleMoveTask,
+      onDragStart: () => setContextMenu(null),
     });
 
   const {
@@ -146,6 +147,7 @@ export function TaskManager({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [modalTask, setModalTask] = useState<ITask | null | undefined>(undefined);
+  const [taskModalFromFocus, setTaskModalFromFocus] = useState(false);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [editingTrack, setEditingTrack] = useState<ITrack | null>(null);
@@ -158,8 +160,7 @@ export function TaskManager({
   );
   const [contextMenu, setContextMenu] = useState<{
     task: ITask;
-    x: number;
-    y: number;
+    rect: DOMRect;
   } | null>(null);
   const [clipboardTasks, setClipboardTasks] = useState<ITask[]>([]);
 
@@ -211,13 +212,17 @@ export function TaskManager({
 
   const openNewTaskModal = (trackId: string) => {
     setActiveTrackId(trackId);
+    setTaskModalFromFocus(false);
     setModalTask(null);
   };
   const openEditTaskModal = (task: ITask) => {
     if (wasDragging()) return;
     setModalTask(task);
   };
-  const closeModal = () => setModalTask(undefined);
+  const closeModal = () => {
+    setTaskModalFromFocus(false);
+    setModalTask(undefined);
+  };
   const closeSettings = () => setIsSettingsOpen(false);
   const closeTrackModal = () => setIsTrackModalOpen(false);
 
@@ -273,7 +278,9 @@ export function TaskManager({
   ) => {
     event.preventDefault();
     event.stopPropagation();
-    setContextMenu({ task, x: event.clientX, y: event.clientY });
+    if (contextMenu && contextMenu.task.id === task.id) return;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    setContextMenu({ task, rect });
   };
 
   const closeTaskContextMenu = () => setContextMenu(null);
@@ -285,6 +292,7 @@ export function TaskManager({
 
   const handleEditTaskFromMenu = () => {
     if (!contextMenu) return;
+    setTaskModalFromFocus(true);
     openEditTaskModal(contextMenu.task);
   };
 
@@ -496,7 +504,15 @@ export function TaskManager({
 
   useEffect(() => {
     if (!contextMenu) return;
-    const handlePointerDown = () => closeTaskContextMenu();
+    const handlePointerDown = (event: globalThis.PointerEvent) => {
+      const target = event.target as HTMLElement;
+      if (
+        target.closest('.task-focus-card, .task-context-menu')
+      ) {
+        return;
+      }
+      closeTaskContextMenu();
+    };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') closeTaskContextMenu();
     };
@@ -645,6 +661,7 @@ export function TaskManager({
       <TaskModal
         open={modalTask !== undefined}
         task={modalTask ?? null}
+        instantOverlay={taskModalFromFocus}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
         onDelete={(id) => {
@@ -745,9 +762,54 @@ export function TaskManager({
       )}
 
       {contextMenu && (
+        <div
+          className="task-focus-overlay"
+          onPointerDown={closeTaskContextMenu}
+        >
+          {(() => {
+            const focusTask =
+              tasks.find((item) => item.id === contextMenu.task.id) ??
+              contextMenu.task;
+            const focusColor = tracks.find(
+              (track) => track.id === focusTask.trackId,
+            )?.color;
+            return (
+              <div
+                className="task-focus-card"
+                style={{
+                  left: contextMenu.rect.left,
+                  top: contextMenu.rect.top,
+                  width: contextMenu.rect.width,
+                  ...(focusColor
+                    ? {
+                        ['--track-color' as string]: `var(--track-${focusColor})`,
+                      }
+                    : {}),
+                }}
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  startDrag(
+                    event,
+                    focusTask,
+                    event.currentTarget as HTMLElement,
+                  );
+                }}
+              >
+                <TaskCard
+                  task={focusTask}
+                  now={now}
+                  onToggleStatus={handleToggleTaskStatus}
+                />
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {contextMenu && (
         <TaskContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
+          rect={contextMenu.rect}
+          canPaste={clipboardTasks.length > 0}
           onClose={closeTaskContextMenu}
           onEdit={handleEditTaskFromMenu}
           onCut={handleCutTask}

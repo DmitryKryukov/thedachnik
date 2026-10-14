@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Avatar } from '../Graphics';
 import { IconArrowUpRight, IconLogOut, IconShareIos } from '../Icons';
 import { usePopover } from '../../hooks/usePopover';
+import { useSmartAnchor } from '../../hooks/useSmartAnchor';
 
 interface UserMenuProps {
   userName: string;
@@ -29,6 +30,20 @@ export function UserMenu({
 
   const email = `${userName}@rwb.ru`.toLowerCase();
   const importInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const { targetRef: popoverRef, style: popoverStyle } = useSmartAnchor({
+    anchor: isOpen
+      ? triggerRef.current?.getBoundingClientRect() ?? {
+          top: 0,
+          left: 0,
+          bottom: 0,
+          right: 0,
+        }
+      : { top: 0, left: 0, bottom: 0, right: 0 },
+    placement: { side: 'bottom', align: 'end' },
+    offset: 6,
+  });
 
   const handleImportClick = () => {
     close();
@@ -53,6 +68,7 @@ export function UserMenu({
       onMouseLeave={handleMouseLeave}
     >
       <button
+        ref={triggerRef}
         type="button"
         className="main-header__icon-btn main-header__icon-btn--avatar"
         aria-label="Меню пользователя"
@@ -74,7 +90,16 @@ export function UserMenu({
       {isOpen && (
         <>
           <div className="user-menu__bridge" aria-hidden="true" />
-          <div className="user-menu__popover" role="menu">
+          <div
+            ref={popoverRef}
+            className="user-menu__popover"
+            role="menu"
+            style={
+              popoverStyle
+                ? { left: popoverStyle.left, top: popoverStyle.top }
+                : undefined
+            }
+          >
             <div className="user-menu__account">
               <Avatar className="user-menu__avatar" />
               <div className="user-menu__account-text">

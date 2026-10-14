@@ -1,0 +1,228 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
+export type AnchorSide = 'top' | 'bottom' | 'left' | 'right';
+export type AnchorAlign = 'start' | 'end';
+
+export interface AnchorRect {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export interface SmartAnchorPlacement {
+  side: AnchorSide;
+  align: AnchorAlign;
+}
+
+const VIEWPORT_MARGIN = 8;
+
+interface UseSmartAnchorOptions {
+  /**
+   * Якорь, к которому привязываемся (обычно getBoundingClientRect()
+   * триггера или точки курсора). Меняется при открытии меню.
+   */
+  anchor: AnchorRect;
+  /** Предпочтительное расположение. */
+  placement: SmartAnchorPlacement;
+  /** Зазор между якорем и меню в px. */
+  offset?: number;
+}
+
+interface UseSmartAnchorReturn {
+  /** ref на сам попап — по нему измеряем ширину/высоту. */
+  targetRef: React.RefObject<HTMLDivElement>;
+  /** Готово к позиционированию (размеры измерены). */
+  ready: boolean;
+  /** Итоговые fixed-координаты. */
+  style: { left: number; top: number } | null;
+}
+
+function fits(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+) {
+  return (
+    left >= VIEWPORT_MARGIN &&
+    left + width <= viewportWidth - VIEWPORT_MARGIN &&
+    top >= VIEWPORT_MARGIN &&
+    top + height <= viewportHeight - VIEWPORT_MARGIN
+  );
+}
+
+function clamp(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+) {
+  const maxLeft = viewportWidth - width - VIEWPORT_MARGIN;
+  const maxTop = viewportHeight - height - VIEWPORT_MARGIN;
+  return {
+    left: Math.min(Math.max(left, VIEWPORT_MARGIN), maxLeft),
+    top: Math.min(Math.max(top, VIEWPORT_MARGIN), maxTop),
+  };
+}
+
+function positionFor(
+  side: AnchorSide,
+  align: AnchorAlign,
+  anchor: AnchorRect,
+  width: number,
+  height: number,
+  offset: number,
+) {
+  let left = 0;
+  let top = 0;
+
+  if (side === 'bottom') {
+    top = anchor.bottom + offset;
+    left = align === 'start' ? anchor.left : anchor.right - width;
+  } else if (side === 'top') {
+    top = anchor.top - height - offset;
+    left = align === 'start' ? anchor.left : anchor.right - width;
+  } else if (side === 'right') {
+    left = anchor.right + offset;
+    top = align === 'start' ? anchor.top : anchor.bottom - height;
+  } else {
+    left = anchor.left - width - offset;
+    top = align === 'start' ? anchor.top : anchor.bottom - height;
+  }
+
+  return { left, top };
+}
+
+/**
+ * Умный анкоринг попапа: подбирает сторону так, чтобы меню целиком
+ * помещалось во вьюпорт. Сначала пробуем предпочтительное расположение,
+ * затем переворачиваем по горизонтали/вертикали, в крайнем случае
+ * прижимаем к краю с отступом VIEWPORT_MARGIN.
+ */
+export function useSmartAnchor({
+  anchor,
+  placement,
+  offset = 6,
+}: UseSmartAnchorOptions): UseSmartAnchorReturn {
+  const targetRef = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<{ left: number; top: number } | null>(null);
+  const lastStyleRef = useRef<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = targetRef.current;
+    if (!el) return;
+
+    const apply = (next: { left: number; top: number }) => {
+      const last = lastStyleRef.current;
+      if (last && last.left === next.left && last.top === next.top) return;
+      lastStyleRef.current = next;
+      setStyle(next);
+    };
+
+    const measure = () => {
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      if (width === 0 || height === 0) return;
+
+      const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = document.documentElement.clientHeight;
+
+      const preferred = positionFor(
+        placement.side,
+        placement.align,
+        anchor,
+        width,
+        height,
+        offset,
+      );
+      if (
+        fits(
+          preferred.left,
+          preferred.top,
+          width,
+          height,
+          viewportWidth,
+          viewportHeight,
+        )
+      ) {
+        apply({ left: preferred.left, top: preferred.top });
+        return;
+      }
+
+      const flipHorizontal: AnchorSide =
+        placement.side === 'left' ? 'right' : 'left';
+      const flipVertical: AnchorSide =
+        placement.side === 'bottom' ? 'top' : 'bottom';
+
+      const flipped = positionFor(
+        flipHorizontal,
+        placement.align,
+        anchor,
+        width,
+        height,
+        offset,
+      );
+      if (
+        fits(
+          flipped.left,
+          flipped.top,
+          width,
+          height,
+          viewportWidth,
+          viewportHeight,
+        )
+      ) {
+        apply({ left: flipped.left, top: flipped.top });
+        return;
+      }
+
+      const vertical = positionFor(
+        flipVertical,
+        placement.align,
+        anchor,
+        width,
+        height,
+        offset,
+      );
+      if (
+        fits(
+          vertical.left,
+          vertical.top,
+          width,
+          height,
+          viewportWidth,
+          viewportHeight,
+        )
+      ) {
+        apply({ left: vertical.left, top: vertical.top });
+        return;
+      }
+
+      apply(
+        clamp(
+          preferred.left,
+          preferred.top,
+          width,
+          height,
+          viewportWidth,
+          viewportHeight,
+        ),
+      );
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [anchor, placement, offset]);
+
+  return {
+    targetRef,
+    ready: style !== null,
+    style,
+  };
+}

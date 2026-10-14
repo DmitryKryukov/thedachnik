@@ -1,8 +1,12 @@
 import { IconPencilFill } from '../Icons';
+import { useSmartAnchor } from '../../hooks/useSmartAnchor';
+
+const HORIZONTAL_OFFSET = 12;
+const VERTICAL_OFFSET = 3;
 
 interface TaskContextMenuProps {
-  x: number;
-  y: number;
+  rect: DOMRect;
+  canPaste?: boolean;
   onClose: () => void;
   onEdit: () => void;
   onCut: () => void;
@@ -13,8 +17,8 @@ interface TaskContextMenuProps {
 }
 
 export function TaskContextMenu({
-  x,
-  y,
+  rect,
+  canPaste = true,
   onClose,
   onEdit,
   onCut,
@@ -23,6 +27,17 @@ export function TaskContextMenu({
   onDuplicate,
   onArchive,
 }: TaskContextMenuProps) {
+  const { targetRef, style } = useSmartAnchor({
+    anchor: {
+      top: rect.top - VERTICAL_OFFSET,
+      left: rect.left,
+      bottom: rect.bottom - VERTICAL_OFFSET,
+      right: rect.right,
+    },
+    placement: { side: 'right', align: 'start' },
+    offset: HORIZONTAL_OFFSET,
+  });
+
   const stop = (event: React.MouseEvent) => {
     event.stopPropagation();
     event.preventDefault();
@@ -35,8 +50,9 @@ export function TaskContextMenu({
 
   return (
     <div
+      ref={targetRef}
       className="task-context-menu"
-      style={{ left: x, top: y }}
+      style={style ? { left: style.left, top: style.top } : { left: -9999, top: -9999 }}
       onClick={stop}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -58,7 +74,13 @@ export function TaskContextMenu({
         <span className="task-context-menu__item-label">Копировать</span>
       </button>
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
-      <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onPaste)}>
+      <button
+        type="button"
+        className="task-context-menu__item"
+        onPointerDown={stop}
+        onClick={run(onPaste)}
+        disabled={!canPaste}
+      >
         <span className="task-context-menu__item-label">Вставить</span>
       </button>
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />

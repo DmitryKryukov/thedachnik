@@ -1,13 +1,17 @@
 import type { ComponentType, SVGProps } from 'react';
 import { TrackIcon } from '../../types/track';
 import {
+  IconCalendar,
   IconCase,
   IconCodeBlock,
+  IconCrossCircle,
   IconFire,
   IconFlag,
   IconFlask,
   IconFolder,
+  IconPause,
   IconPencil,
+  IconPlay,
   IconRocket,
   IconSignal,
 } from './index';
@@ -17,6 +21,7 @@ export const trackIconComponents: Record<
   ComponentType<SVGProps<SVGSVGElement>>
 > = {
   folder: IconFolder,
+  calendar: IconCalendar,
   case: IconCase,
   flask: IconFlask,
   pencil: IconPencil,
@@ -25,4 +30,7 @@ export const trackIconComponents: Record<
   rocket: IconRocket,
   fire: IconFire,
   flag: IconFlag,
+  cross: IconCrossCircle,
+  pause: IconPause,
+  play: IconPlay,
 };

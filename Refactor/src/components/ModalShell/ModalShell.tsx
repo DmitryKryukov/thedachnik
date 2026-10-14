@@ -6,6 +6,7 @@ interface ModalShellProps {
   title: string;
   onClose: () => void;
   divider?: boolean;
+  instantOverlay?: boolean;
   children: ReactNode;
 }
 
@@ -14,6 +15,7 @@ export function ModalShell({
   title,
   onClose,
   divider,
+  instantOverlay,
   children,
 }: ModalShellProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -33,7 +35,15 @@ export function ModalShell({
       aria-label={title}
       aria-hidden={!open}
     >
-      <div className="modal-wrapper__overlay" onClick={onClose} />
+      <div
+        className="modal-wrapper__overlay"
+        onClick={onClose}
+        style={
+          instantOverlay
+            ? { backgroundColor: 'var(--modal-overlay)', transition: 'none' }
+            : undefined
+        }
+      />
       <div className="modal">
         <header className="modal-header">
           <h2 className="modal__title">{title}</h2>

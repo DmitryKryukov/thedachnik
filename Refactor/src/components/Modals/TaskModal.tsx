@@ -15,9 +15,10 @@ interface TaskModalProps {
   onClose: () => void;
   onSubmit: (draft: TaskDraft) => void;
   onDelete: (id: string) => void;
+  instantOverlay?: boolean;
 }
 
-export function TaskModal({ open, task, onClose, onSubmit, onDelete }: TaskModalProps) {
+export function TaskModal({ open, task, onClose, onSubmit, onDelete, instantOverlay }: TaskModalProps) {
   const isEditing = task !== null;
 
   const [title, setTitle] = useState('');
@@ -80,7 +81,7 @@ export function TaskModal({ open, task, onClose, onSubmit, onDelete }: TaskModal
   const handleFormKeyDown = useFormShortcuts(handleSubmit);
 
   return (
-    <ModalShell open={open} title={modalTitle} onClose={onClose}>
+    <ModalShell open={open} title={modalTitle} onClose={onClose} instantOverlay={instantOverlay}>
       <form
         className="modal-content"
         autoComplete="off"

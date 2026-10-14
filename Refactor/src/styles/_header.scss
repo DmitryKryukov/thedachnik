@@ -203,7 +203,7 @@
 }
 
 .user-menu__popover {
-  position: absolute;
+  position: fixed;
   top: calc(100% + 6px);
   right: 0;
   width: 300px;

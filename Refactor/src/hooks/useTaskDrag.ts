@@ -128,9 +128,10 @@ function findDropTarget(
 
 interface UseTaskDragOptions {
   onMoveTask: (taskId: string, trackId: string, index?: number) => void;
+  onDragStart?: () => void;
 }
 
-export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
+export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -139,11 +140,11 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
   const lastDragEndRef = useRef(0);
 
   const startDrag = useCallback(
-    (event: ReactPointerEvent<HTMLElement>, task: ITask) => {
+    (event: ReactPointerEvent<HTMLElement>, task: ITask, element?: HTMLElement) => {
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
       if (target.closest('button, input')) return;
-      const card = target.closest('.task');
+      const card = element ?? target.closest('.task');
       if (!card) return;
 
       const rect = card.getBoundingClientRect();
@@ -180,6 +181,7 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
             offsetX: startX - rect.left,
             offsetY: startY - rect.top,
           });
+          onDragStart?.();
           return;
         }
         if (ghostRef.current) {
@@ -229,7 +231,7 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTask],
+    [onMoveTask, onDragStart],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);

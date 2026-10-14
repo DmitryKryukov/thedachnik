@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { IconNotification, IconNotificationSlip } from '../Icons';
 import { IllustrationNotificationZeroState } from '../Illustration';
 import { usePopover } from '../../hooks/usePopover';
+import { useSmartAnchor } from '../../hooks/useSmartAnchor';
 import { loadDoNotDisturb, saveDoNotDisturb } from '../../utils/notificationStorage';
 
 export function NotificationButton() {
@@ -16,6 +17,20 @@ export function NotificationButton() {
 
   const [doNotDisturb, setDoNotDisturb] = useState(loadDoNotDisturb);
   const [isShaking, setIsShaking] = useState(false);
+
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { targetRef: popoverRef, style: popoverStyle } = useSmartAnchor({
+    anchor: isOpen
+      ? triggerRef.current?.getBoundingClientRect() ?? {
+          top: 0,
+          left: 0,
+          bottom: 0,
+          right: 0,
+        }
+      : { top: 0, left: 0, bottom: 0, right: 0 },
+    placement: { side: 'bottom', align: 'end' },
+    offset: 6,
+  });
 
   const toggleDoNotDisturb = () => {
     const next = !doNotDisturb;
@@ -32,6 +47,7 @@ export function NotificationButton() {
       onMouseLeave={handleMouseLeave}
     >
       <button
+        ref={triggerRef}
         type="button"
         className={`main-header__icon-btn${isShaking ? ' main-header__icon-btn--shake' : ''}`}
         aria-label="Уведомления"
@@ -47,9 +63,15 @@ export function NotificationButton() {
         <>
           <div className="user-menu__bridge" aria-hidden="true" />
           <div
+            ref={popoverRef}
             className="user-menu__popover user-menu__popover--notifications"
             role="dialog"
             aria-label="Уведомления"
+            style={
+              popoverStyle
+                ? { left: popoverStyle.left, top: popoverStyle.top }
+                : undefined
+            }
           >
             <div className="notification-zero">
               <p className="notification-zero__title">Уведомления</p>

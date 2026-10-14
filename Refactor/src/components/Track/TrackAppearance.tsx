@@ -18,7 +18,7 @@ export function TrackAppearance({
     <div className="track-appearance">
       <div className="track-appearance__section">
         <span className="track-appearance__label">Иконка</span>
-        <div className="track-appearance__row">
+        <div className="track-appearance__grid">
           <button
             type="button"
             aria-pressed={icon === undefined}
@@ -27,7 +27,7 @@ export function TrackAppearance({
             }`}
             onClick={() => onIconChange(undefined)}
           >
-            Нет
+            Без иконки
           </button>
           {TRACK_ICONS.map((id) => {
             const Icon = trackIconComponents[id];

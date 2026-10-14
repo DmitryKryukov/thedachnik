@@ -326,6 +326,12 @@
   gap: 4px;
 }
 
+.track-appearance__grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+
 .track-appearance__chip {
   display: flex;
   align-items: center;
@@ -352,14 +358,12 @@
 }
 
 .track-appearance__chip--none {
-  flex: 1 1 0;
-  min-width: 0;
+  grid-column: span 3;
   font-size: 16px;
   font-weight: 600;
 }
 
 .track-appearance__chip--icon {
-  flex: 0 0 auto;
   padding: 12px;
 }
 

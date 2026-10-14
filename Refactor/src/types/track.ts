@@ -13,6 +13,7 @@ export type TrackColor = (typeof TRACK_COLORS)[number];
 
 export const TRACK_ICONS = [
   'folder',
+  'calendar',
   'case',
   'flask',
   'pencil',
@@ -21,6 +22,9 @@ export const TRACK_ICONS = [
   'rocket',
   'fire',
   'flag',
+  'cross',
+  'pause',
+  'play',
 ] as const;
 
 export type TrackIcon = (typeof TRACK_ICONS)[number];

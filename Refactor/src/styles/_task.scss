@@ -250,6 +250,16 @@
   &:focus {
     background-color: var(--background-card);
   }
+
+  &:disabled {
+    color: var(--foreground-dim);
+    cursor: default;
+
+    &:hover,
+    &:focus {
+      background-color: transparent;
+    }
+  }
 }
 
 .task-context-menu__item-icon {
@@ -267,4 +277,55 @@
 
 .task-context-menu__item--danger {
   color: var(--accent-danger);
+}
+
+.task-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background-color: var(--modal-overlay);
+}
+
+.task-focus-card {
+  --track-color: var(--background-base);
+  position: fixed;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  padding: 10px 10px 11px 12px;
+  background-color: color-mix(
+    in srgb,
+    var(--track-color) 10%,
+    var(--background-base)
+  );
+  border-radius: 16px;
+  overflow: clip;
+  color: var(--foreground-body);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  filter: var(--drag-ghost-filter);
+  cursor: grab;
+  transform: scale(1.05);
+  animation: focus-card-in 0.3s var(--ease-out-quint) both;
+
+  & .checkbox {
+    opacity: 1;
+  }
+
+  &:has(.checkbox:checked) {
+    & .task__title {
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      text-decoration-color: var(--accent-danger);
+    }
+  }
+}
+
+@keyframes focus-card-in {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
+  }
 }
