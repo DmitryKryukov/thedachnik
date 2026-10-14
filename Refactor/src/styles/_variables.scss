@@ -5,8 +5,10 @@
   --background-base: #fff;
   --background-card: #ededed;
   --background-ghost: #f2f2f2;
+  --scrollbar-thumb: #323232;
   --foreground-body: #000;
   --foreground-muted: #808080;
+  --foreground-dim: #808080;
   --foreground-inverted: #fff;
   --accent-primary: #00a31b;
   --accent-primary: color(display-p3 0 0.64 0.1067);
@@ -15,6 +17,24 @@
   --modal-overlay: #000000cc;
   --icon-deadline: #131313;
   --icon-deadline: color(display-p3 0.0745 0.0745 0.0745);
+  --icon-muted: #808080;
+
+  --track-red: #e73535;
+  --track-red: color(display-p3 0.906 0.208 0.208);
+  --track-orange: #eb7932;
+  --track-orange: color(display-p3 0.922 0.475 0.196);
+  --track-yellow: #fcf452;
+  --track-yellow: color(display-p3 0.988 0.957 0.322);
+  --track-green: #c9fd50;
+  --track-green: color(display-p3 0.788 0.992 0.314);
+  --track-cyan: #74f7fc;
+  --track-cyan: color(display-p3 0.455 0.969 0.988);
+  --track-blue: #3260f2;
+  --track-blue: color(display-p3 0.196 0.376 0.949);
+  --track-violet: #9343f6;
+  --track-violet: color(display-p3 0.576 0.263 0.965);
+  --track-pink: #ec65f8;
+  --track-pink: color(display-p3 0.925 0.396 0.973);
 
   --container-padding: 16px;
 
@@ -30,12 +50,14 @@
   --background-ghost: #303030;
   --foreground-body: #fff;
   --foreground-inverted: #000;
+  --foreground-dim: #404040;
   --accent-primary: #c9ff00;
   --accent-primary: color(display-p3 0.8333 1 0);
   --accent-danger: #cc3d00;
   --accent-danger: color(display-p3 0.8 0.24 0);
   --icon-deadline: #ededed;
   --icon-deadline: color(display-p3 0.929 0.929 0.929);
+  --icon-muted: #808080;
 }
 
 :root[data-theme='dark'] {

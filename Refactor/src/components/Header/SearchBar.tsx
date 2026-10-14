@@ -1,16 +1,19 @@
+import type { Ref } from 'react';
 import { IconCross, IconSearch } from '../Icons';
 
 interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
-export function SearchBar({ value, onChange }: SearchBarProps) {
+export function SearchBar({ value, onChange, inputRef }: SearchBarProps) {
   return (
     <div className="main-header__search-wrapper field-fade">
       <input
+        ref={inputRef}
         type="search"
-        className="main-header__search input"
+        className="main-header__search"
         placeholder="Найти задачи"
         autoComplete="off"
         value={value}

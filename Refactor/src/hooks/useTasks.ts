@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITask, TaskDraft, TaskStatus } from '../types/task';
-import { ITrack } from '../types/track';
+import { ITrack, TrackSort } from '../types/track';
 import { loadTasksFromStorage, saveTasksToStorage } from '../utils/storage';
+
+const sortComparators: Record<TrackSort, (a: ITask, b: ITask) => number> = {
+  new: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+  old: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  alpha: (a, b) => b.title.localeCompare(a.title, 'ru'),
+};
 
 export function useTasks(tracks: ITrack[]) {
   const [tasks, setTasks] = useState<ITask[]>(() => loadTasksFromStorage(tracks));
@@ -18,14 +24,15 @@ export function useTasks(tracks: ITrack[]) {
   const createTask = useCallback((draft: TaskDraft, trackId: string): ITask => {
     const task: ITask = {
       id: crypto.randomUUID(),
-      title: draft.title.trim(),
+      title: draft.title.trim() || 'Новая задача',
       description: draft.description.trim(),
       status: TaskStatus.Open,
       createdAt: new Date(),
       dueDate: draft.dueDate,
       trackId,
+      type: draft.type,
     };
-    setTasks((prev) => [...prev, task]);
+    setTasks((prev) => [task, ...prev]);
     return task;
   }, []);
 
@@ -38,6 +45,7 @@ export function useTasks(tracks: ITrack[]) {
               title: draft.title.trim(),
               description: draft.description.trim(),
               dueDate: draft.dueDate,
+              type: draft.type,
             }
           : task,
       ),
@@ -60,7 +68,7 @@ export function useTasks(tracks: ITrack[]) {
           0,
           Math.min(index ?? targetTasks.length, targetTasks.length),
         );
-        const anchorId = targetTasks[targetTasks.length - insertIndex]?.id;
+        const anchorId = targetTasks[insertIndex]?.id;
         const moved: ITask = { ...moving, trackId };
 
         const result: ITask[] = [];
@@ -93,6 +101,34 @@ export function useTasks(tracks: ITrack[]) {
     setTasks((prev) => prev.filter((task) => task.trackId !== trackId));
   }, []);
 
+  const addTasks = useCallback((next: ITask[]): void => {
+    setTasks((prev) => [...prev, ...next]);
+  }, []);
+
+  const archiveTasksFromTrack = useCallback((trackId: string): void => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.trackId === trackId ? { ...task, archived: true } : task,
+      ),
+    );
+  }, []);
+
+  const sortTasksInTrack = useCallback((trackId: string, sort: TrackSort): void => {
+    setTasks((prev) => {
+      const comparator = sortComparators[sort];
+      const tracked = prev
+        .map((task, index) => ({ task, index }))
+        .filter(({ task }) => task.trackId === trackId && !task.archived);
+      if (tracked.length < 2) return prev;
+      const sorted = tracked.map(({ task }) => task).sort(comparator);
+      const result = [...prev];
+      tracked.forEach(({ index }, i) => {
+        result[index] = sorted[i];
+      });
+      return result;
+    });
+  }, []);
+
   const toggleTaskStatus = useCallback((id: string): void => {
     setTasks((prev) =>
       prev.map((task) =>
@@ -119,6 +155,9 @@ export function useTasks(tracks: ITrack[]) {
     updateTask,
     deleteTask,
     deleteTasksFromTrack,
+    addTasks,
+    archiveTasksFromTrack,
+    sortTasksInTrack,
     toggleTaskStatus,
     moveTask,
     reassignTasks,

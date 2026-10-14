@@ -10,13 +10,17 @@ import { Track } from '../../components/Track/Track';
 import { TaskModal } from '../../components/Modals/TaskModal';
 import { SettingsModal } from '../../components/Modals/SettingsModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
-import { IconPlus } from '../../components/Icons';
+import { TrackEditModal } from '../../components/Modals/TrackEditModal';
+import { IconTrackAdd } from '../../components/Icons';
 import { useNow } from '../../hooks/useNow';
 import { useTasks } from '../../hooks/useTasks';
 import { useTracks } from '../../hooks/useTracks';
 import { useTaskDrag } from '../../hooks/useTaskDrag';
+import { useTrackDrag } from '../../hooks/useTrackDrag';
 import { useUndo } from '../../hooks/useUndo';
+import { useToast } from '../../components/Toast/ToastContext';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
+import { ITrack, TrackColor, TrackIcon, TrackSort } from '../../types/track';
 import { ThemeMode } from '../../types/theme';
 import {
   loadDeleteTasksWithTrack,
@@ -38,45 +42,78 @@ export function TaskManager({
   theme,
   onThemeChange,
 }: TaskManagerProps) {
-  const { tracks, createTrack, renameTrack, deleteTrack, restoreTracks } =
-    useTracks();
+  const {
+    tracks,
+    createTrack,
+    renameTrack,
+    deleteTrack,
+    insertTrack,
+    archiveTrack,
+    moveTrack,
+    restoreTracks,
+  } = useTracks();
   const {
     tasks,
     createTask,
     updateTask,
     deleteTask,
     deleteTasksFromTrack,
+    addTasks,
+    archiveTasksFromTrack,
+    sortTasksInTrack,
     toggleTaskStatus,
     moveTask,
     reassignTasks,
     restoreTasks,
   } = useTasks(tracks);
-  const { capture, undo } = useUndo();
+  const { capture, undo, redo } = useUndo();
+  const { showToast } = useToast();
 
   const undoStateRef = useRef({ tasks, tracks });
   undoStateRef.current = { tasks, tracks };
 
-  const captureUndo = () => {
-    capture({
-      tasks: undoStateRef.current.tasks,
-      tracks: undoStateRef.current.tracks,
-    });
+  const captureUndo = (label: string) => {
+    capture(
+      {
+        tasks: undoStateRef.current.tasks,
+        tracks: undoStateRef.current.tracks,
+      },
+      label,
+    );
   };
 
   const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
-    captureUndo();
+    captureUndo('Перенос задачи отменён');
     moveTask(taskId, trackId, index);
   };
 
-  const { drag, targetTrackId, ghostRef, startDrag, wasDragging } = useTaskDrag({
-    onMoveTask: handleMoveTask,
+  const handleMoveTrack = (trackId: string, targetIndex: number) => {
+    captureUndo('Перенос трека отменён');
+    moveTrack(trackId, targetIndex);
+  };
+
+  const { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging } =
+    useTaskDrag({
+      onMoveTask: handleMoveTask,
+    });
+
+  const {
+    drag: trackDrag,
+    ghostRef: trackGhostRef,
+    startTrackDrag,
+    wasDragging: wasTrackDragging,
+    targetIndex: trackDropIndex,
+  } = useTrackDrag({
+    onMoveTrack: handleMoveTrack,
   });
 
   const [searchValue, setSearchValue] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const [modalTask, setModalTask] = useState<ITask | null | undefined>(undefined);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
+  const [editingTrack, setEditingTrack] = useState<ITrack | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [deleteTasksWithTrack, setDeleteTasksWithTrack] = useState<boolean>(() =>
     loadDeleteTasksWithTrack(),
@@ -84,9 +121,14 @@ export function TaskManager({
 
   const now = useNow(60_000);
 
+  const activeTasks = useMemo(
+    () => tasks.filter((task) => !task.archived),
+    [tasks],
+  );
+
   const filteredTasks = useMemo(() => {
     const query = searchValue.trim().toLowerCase();
-    return tasks.filter((task) => {
+    return activeTasks.filter((task) => {
       const searchMatches =
         !query ||
         task.title.toLowerCase().includes(query) ||
@@ -94,7 +136,7 @@ export function TaskManager({
       const statusMatches = !status || task.status === status;
       return searchMatches && statusMatches;
     });
-  }, [tasks, searchValue, status]);
+  }, [activeTasks, searchValue, status]);
 
   const tasksByTrack = useMemo(() => {
     const map = new Map<string, ITask[]>();
@@ -106,6 +148,17 @@ export function TaskManager({
     }
     return map;
   }, [tracks, filteredTasks]);
+
+  const totalTasksByTrack = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const track of tracks) {
+      map.set(track.id, 0);
+    }
+    for (const task of activeTasks) {
+      map.set(task.trackId, (map.get(task.trackId) ?? 0) + 1);
+    }
+    return map;
+  }, [tracks, activeTasks]);
 
   const isFiltering = Boolean(searchValue.trim()) || Boolean(status);
   const emptyMessage = isFiltering ? 'Ничего не нашлось' : 'Нет задач';
@@ -122,20 +175,28 @@ export function TaskManager({
   const closeSettings = () => setIsSettingsOpen(false);
   const closeTrackModal = () => setIsTrackModalOpen(false);
 
+  const openTrackEditModal = (track: ITrack) => {
+    if (wasTrackDragging()) return;
+    setEditingTrack(track);
+  };
+  const closeTrackEditModal = () => setEditingTrack(null);
+
   const handleModalSubmit = (draft: TaskDraft) => {
     if (modalTask === null) {
-      captureUndo();
+      captureUndo('Создание задачи отменено');
       createTask(draft, activeTrackId ?? tracks[0].id);
+      showToast('Задача создана');
     } else if (modalTask) {
-      captureUndo();
+      captureUndo('Изменение задачи отменено');
       updateTask(modalTask.id, draft);
     }
     closeModal();
   };
 
-  const handleTrackCreate = (name: string) => {
-    captureUndo();
-    createTrack(name);
+  const handleTrackCreate = (name: string, color?: TrackColor, icon?: TrackIcon) => {
+    captureUndo('Создание трека отменено');
+    createTrack(name, color, icon);
+    showToast('Трек создан');
     closeTrackModal();
   };
 
@@ -145,100 +206,226 @@ export function TaskManager({
   };
 
   const handleDeleteTask = (id: string) => {
-    captureUndo();
+    captureUndo('Удаление задачи отменено');
     deleteTask(id);
+    showToast('Задача удалена');
   };
 
   const handleToggleTaskStatus = (id: string) => {
-    captureUndo();
+    captureUndo('Изменение статуса задачи отменено');
     toggleTaskStatus(id);
   };
 
-  const handleRenameTrack = (trackId: string, name: string) => {
-    captureUndo();
-    renameTrack(trackId, name);
+  const handleRenameTrack = (trackId: string, name: string, color?: TrackColor, icon?: TrackIcon) => {
+    captureUndo('Переименование трека отменено');
+    renameTrack(trackId, name, color, icon);
   };
 
   const handleDeleteTrack = (trackId: string) => {
-    if (tracks.length <= 1) return;
+    captureUndo('Удаление трека отменено');
     const fallbackTrack = tracks.find((track) => track.id !== trackId);
-    if (!fallbackTrack) return;
-    captureUndo();
-    if (deleteTasksWithTrack) {
-      deleteTasksFromTrack(trackId);
+    if (fallbackTrack) {
+      if (deleteTasksWithTrack) {
+        deleteTasksFromTrack(trackId);
+      } else {
+        reassignTasks(trackId, fallbackTrack.id);
+      }
     } else {
-      reassignTasks(trackId, fallbackTrack.id);
+      deleteTasksFromTrack(trackId);
     }
     deleteTrack(trackId);
+    showToast('Трек удалён');
+  };
+
+  const handleDuplicateTrack = (track: ITrack) => {
+    captureUndo('Дублирование трека отменено');
+    const index = tracks.findIndex((item) => item.id === track.id);
+    const newTrackId = crypto.randomUUID();
+    const newTrack: ITrack = {
+      id: newTrackId,
+      name: `${track.name} (копия)`,
+      ...(track.color ? { color: track.color } : {}),
+      ...(track.icon ? { icon: track.icon } : {}),
+    };
+    const newTasks: ITask[] = tasks
+      .filter((task) => task.trackId === track.id && !task.archived)
+      .map((task) => ({ ...task, id: crypto.randomUUID(), trackId: newTrackId }));
+    insertTrack(newTrack, index + 1);
+    addTasks(newTasks);
+    showToast('Трек продублирован');
+  };
+
+  const handleTrackSort = (trackId: string, sort: TrackSort) => {
+    captureUndo('Сортировка задач отменена');
+    sortTasksInTrack(trackId, sort);
+  };
+
+  const handleArchiveTrack = (trackId: string) => {
+    captureUndo('Архивация трека отменена');
+    archiveTrack(trackId);
+    showToast('Трек архивирован');
+  };
+
+  const handleArchiveTasks = (trackId: string) => {
+    captureUndo('Архивация задач отменена');
+    archiveTasksFromTrack(trackId);
+    showToast('Задачи архивированы');
   };
 
   const handleUndo = useCallback(() => {
-    const snapshot = undo();
-    if (!snapshot) return;
-    restoreTasks(snapshot.tasks);
-    restoreTracks(snapshot.tracks);
-  }, [undo, restoreTasks, restoreTracks]);
+    const result = undo({
+      tasks: undoStateRef.current.tasks,
+      tracks: undoStateRef.current.tracks,
+    });
+    if (!result) return;
+    restoreTasks(result.snapshot.tasks);
+    restoreTracks(result.snapshot.tracks);
+    showToast(result.label);
+  }, [undo, restoreTasks, restoreTracks, showToast]);
+
+  const handleRedo = useCallback(() => {
+    const result = redo({
+      tasks: undoStateRef.current.tasks,
+      tracks: undoStateRef.current.tracks,
+    });
+    if (!result) return;
+    restoreTasks(result.snapshot.tasks);
+    restoreTracks(result.snapshot.tracks);
+    showToast(result.label);
+  }, [redo, restoreTasks, restoreTracks, showToast]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const key = event.key.toLowerCase();
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea')) return;
+      if (event.shiftKey && key === 'z') {
+        event.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (key === 'y') {
+        event.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (!event.shiftKey && key === 'z') {
+        event.preventDefault();
+        handleUndo();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!event.shiftKey || event.key.toLowerCase() !== 't') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea')) return;
+      event.preventDefault();
+      setIsTrackModalOpen(true);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.code !== 'Slash') return;
       if (
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== 'z'
+        modalTask !== undefined ||
+        isSettingsOpen ||
+        isTrackModalOpen ||
+        editingTrack !== null
       ) {
         return;
       }
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea')) return;
       event.preventDefault();
-      handleUndo();
+      searchInputRef.current?.focus();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo]);
+  }, [modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+
+  const activeTracks = useMemo(
+    () => tracks.filter((track) => !track.archived),
+    [tracks],
+  );
+
+  const sourceTrackIndex = trackDrag
+    ? activeTracks.findIndex((item) => item.id === trackDrag.track.id)
+    : -1;
+
+  const getTrackDropGapClass = (track: ITrack): string => {
+    if (!trackDrag || trackDropIndex == null) return '';
+    if (track.id === trackDrag.track.id) return '';
+    if (trackDropIndex === sourceTrackIndex) return '';
+    const others = activeTracks.filter((item) => item.id !== trackDrag.track.id);
+    const idx = others.findIndex((item) => item.id === track.id);
+    if (idx === trackDropIndex) return 'track--drop-gap';
+    if (trackDropIndex === others.length && idx === others.length - 1) {
+      return 'track--drop-gap-end';
+    }
+    return '';
+  };
 
   return (
     <>
       <Header
+        userName={userName}
         searchValue={searchValue}
         status={status}
-        userName={userName}
         onSearchChange={setSearchValue}
         onStatusChange={setStatus}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onLogout={onLogout}
+        searchInputRef={searchInputRef}
       />
 
       <main className="main-content-wrapper">
         <div className="main-content">
           <div className="tracks-scroller">
             <div className="tracks">
-              {tracks.map((track) => (
-                <Track
-                  key={track.id}
-                  track={track}
-                  tasks={tasksByTrack.get(track.id) ?? []}
-                  now={now}
-                  emptyMessage={emptyMessage}
-                  isDropTarget={targetTrackId === track.id}
-                  draggingTaskId={drag?.task.id ?? null}
-                  canDelete={tracks.length > 1}
-                  onAddTask={() => openNewTaskModal(track.id)}
-                  onEdit={openEditTaskModal}
-                  onDelete={handleDeleteTask}
-                  onToggleStatus={handleToggleTaskStatus}
-                  onCardPointerDown={startDrag}
-                  onRename={handleRenameTrack}
-                  onDeleteTrack={handleDeleteTrack}
-                />
-              ))}
+              {activeTracks.map((track) => {
+                return (
+                  <Track
+                    key={track.id}
+                    track={track}
+                    tasks={tasksByTrack.get(track.id) ?? []}
+                    taskCount={totalTasksByTrack.get(track.id) ?? 0}
+                    now={now}
+                    emptyMessage={emptyMessage}
+                    isDropTarget={targetTrackId === track.id}
+                    isDragSource={trackDrag?.track.id === track.id}
+                    draggingTaskId={drag?.task.id ?? null}
+                    taskDropTarget={targetTrackId === track.id ? dropTarget : null}
+                    dropGapClass={getTrackDropGapClass(track)}
+                    onAddTask={() => openNewTaskModal(track.id)}
+                    onEdit={openEditTaskModal}
+                    onDelete={handleDeleteTask}
+                    onToggleStatus={handleToggleTaskStatus}
+                    onCardPointerDown={startDrag}
+                    onHeaderPointerDown={(event) => startTrackDrag(event, track)}
+                    onEditTrack={openTrackEditModal}
+                    onDuplicateTrack={handleDuplicateTrack}
+                    onSortTrack={handleTrackSort}
+                    onArchiveTrack={handleArchiveTrack}
+                    onArchiveTasks={handleArchiveTasks}
+                  />
+                );
+              })}
 
               <button
                 type="button"
                 className="track track--new"
                 onClick={() => setIsTrackModalOpen(true)}
               >
-                <IconPlus className="track__new-icon" />
-                Новый трек
+                <span className="track__new-label">Новый трек</span>
+                <IconTrackAdd className="track__new-icon" />
               </button>
             </div>
           </div>
@@ -269,6 +456,14 @@ export function TaskManager({
         onSubmit={handleTrackCreate}
       />
 
+      <TrackEditModal
+        open={editingTrack !== null}
+        track={editingTrack ?? undefined}
+        onClose={closeTrackEditModal}
+        onSave={handleRenameTrack}
+        onDelete={handleDeleteTrack}
+      />
+
       {drag && (
         <div
           ref={ghostRef}
@@ -287,6 +482,39 @@ export function TaskManager({
               )}
             </div>
           </div>
+        </div>
+      )}
+    {trackDrag && (
+        <div
+          ref={trackGhostRef}
+          className="drag-ghost drag-ghost--track"
+          style={{
+            width: trackDrag.width,
+            left: trackDrag.x - trackDrag.offsetX,
+            top: trackDrag.y - trackDrag.offsetY,
+          }}
+        >
+          <Track
+            track={trackDrag.track}
+            tasks={tasksByTrack.get(trackDrag.track.id) ?? []}
+            taskCount={totalTasksByTrack.get(trackDrag.track.id) ?? 0}
+            now={now}
+            emptyMessage={emptyMessage}
+            isDropTarget={false}
+            isDragSource={false}
+            draggingTaskId={null}
+            onAddTask={() => {}}
+            onEdit={() => {}}
+            onDelete={() => {}}
+            onToggleStatus={() => {}}
+            onCardPointerDown={() => {}}
+            onHeaderPointerDown={() => {}}
+            onEditTrack={() => {}}
+            onDuplicateTrack={() => {}}
+            onSortTrack={() => {}}
+            onArchiveTrack={() => {}}
+            onArchiveTasks={() => {}}
+          />
         </div>
       )}
     </>

@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { ITask, TaskDraft } from '../../types/task';
+import { DEFAULT_TASK_TYPE, ITask, TaskDraft, TaskType } from '../../types/task';
 import { formatDate, parseFormattedDateTime } from '../../utils/date';
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
+import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
 import { IconDeadline } from '../Icons';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
@@ -20,6 +21,7 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [type, setType] = useState<TaskType>(DEFAULT_TASK_TYPE);
   const [hasDeadline, setHasDeadline] = useState(false);
   const [dueDateValue, setDueDateValue] = useState('');
   const [isTitleInvalid, setIsTitleInvalid] = useState(false);
@@ -33,6 +35,7 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
     if (open && !prevOpenRef.current) {
       setTitle(task?.title ?? '');
       setDescription(task?.description ?? '');
+      setType(task?.type ?? DEFAULT_TASK_TYPE);
       setHasDeadline(Boolean(task?.dueDate));
       setDueDateValue(task?.dueDate ? formatDate(task.dueDate) : '');
       setIsTitleInvalid(false);
@@ -44,15 +47,17 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
   const submitLabel = isEditing ? 'Сохранить задачу' : 'Добавить задачу';
 
   const handleSubmit = () => {
-    if (!title.trim()) {
+    const trimmedTitle = title.trim();
+    if (isEditing && !trimmedTitle) {
       setIsTitleInvalid(true);
       titleInputRef.current?.focus({ preventScroll: true });
       return;
     }
 
     onSubmit({
-      title: title.trim(),
+      title: trimmedTitle,
       description: description.trim(),
+      type,
       dueDate:
         hasDeadline && dueDateValue
           ? parseFormattedDateTime(dueDateValue)
@@ -82,7 +87,7 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
                 ref={titleInputRef}
                 className={`input${isTitleInvalid ? ' input--error' : ''}`}
                 placeholder="Название"
-                required
+                required={isEditing}
                 autoComplete="off"
                 value={title}
                 onChange={(event) => {
@@ -102,6 +107,12 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
+          </FormField>
+        </fieldset>
+
+        <fieldset className="modal-content-group">
+          <FormField label="Тип задачи">
+            <TaskTypeSelect value={type} onChange={setType} />
           </FormField>
         </fieldset>
 

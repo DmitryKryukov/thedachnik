@@ -7,6 +7,7 @@ interface TaskItemProps {
   task: ITask;
   now: Date;
   draggingTaskId?: string | null;
+  dropGapClass?: string;
   onEdit: (task: ITask) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
@@ -17,6 +18,7 @@ export function TaskItem({
   task,
   now,
   draggingTaskId,
+  dropGapClass = '',
   onEdit,
   onDelete,
   onToggleStatus,
@@ -30,6 +32,7 @@ export function TaskItem({
     'task',
     isOverdue ? 'task--overdue' : '',
     task.id === draggingTaskId ? 'task--drag-source' : '',
+    dropGapClass,
   ]
     .filter(Boolean)
     .join(' ');

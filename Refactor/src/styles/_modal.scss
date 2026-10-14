@@ -39,7 +39,7 @@
   width: min(560px, 100%);
   height: calc(100lvh - 200px);
   background-color: var(--background-base);
-  border-radius: 28px 28px 0 0;
+  border-radius: 32px 32px 0 0;
   overflow: hidden;
   translate: 0 100%;
   transition: translate 0.45s var(--ease-out-quint);
@@ -48,7 +48,7 @@
 .modal-header {
   position: relative;
   display: flex;
-  margin-right: -14px;
+  margin-right: -10px;
   padding-top: 16px;
   padding-bottom: 16px;
   align-items: center;
@@ -56,9 +56,15 @@
 
 .modal__title {
   flex: 1;
-  font-size: 24px;
+  font-size: 32px;
   line-height: 1;
   font-weight: 500;
+}
+
+.modal__divider {
+  height: 1px;
+  margin: 0 -16px 16px;
+  background-color: var(--background-card);
 }
 
 .modal__close {
@@ -80,8 +86,10 @@
 .modal-content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .modal-content-group {
@@ -103,9 +111,39 @@
   display: flex;
   align-items: end;
   justify-content: end;
-  gap: 12px;
+  gap: 10px;
   height: 100%;
   padding-bottom: 16px;
+
+  .button {
+    flex: 1;
+  }
+}
+
+.modal-footer__delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 16px;
+  color: var(--icon-muted);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+}
+
+.modal-footer--edit {
+  .modal-footer__delete,
+  .button {
+    border-radius: 16px;
+  }
 }
 
 .icon--deadline {

@@ -8,6 +8,7 @@ interface TaskListProps {
   now: Date;
   emptyMessage?: string;
   draggingTaskId?: string | null;
+  taskDropTarget?: { taskId: string; isEnd: boolean } | null;
   onEdit: (task: ITask) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
@@ -19,6 +20,7 @@ export function TaskList({
   now,
   emptyMessage,
   draggingTaskId,
+  taskDropTarget = null,
   onEdit,
   onDelete,
   onToggleStatus,
@@ -27,6 +29,11 @@ export function TaskList({
   if (tasks.length === 0) {
     return <EmptyState message={emptyMessage} />;
   }
+
+  const getDropGapClass = (taskId: string): string => {
+    if (!taskDropTarget || taskDropTarget.taskId !== taskId) return '';
+    return taskDropTarget.isEnd ? 'task--drop-gap-end' : 'task--drop-gap';
+  };
 
   return (
     <div className="task-scroller">
@@ -37,6 +44,7 @@ export function TaskList({
             task={task}
             now={now}
             draggingTaskId={draggingTaskId}
+            dropGapClass={getDropGapClass(task.id)}
             onEdit={onEdit}
             onDelete={onDelete}
             onToggleStatus={onToggleStatus}

@@ -1,4 +1,4 @@
-import { ITask, TaskStatus } from '../types/task';
+import { ITask, TASK_TYPES, TaskStatus } from '../types/task';
 import { ITrack } from '../types/track';
 import { DEFAULT_TRACK_ID } from './tracksStorage';
 
@@ -11,7 +11,7 @@ export function isPlainTask(data: unknown): data is Record<string, unknown> {
 export function isValidTask(task: unknown): boolean {
   if (!isPlainTask(task)) return false;
 
-  const { id, title, description, status, createdAt, dueDate } = task;
+  const { id, title, description, status, createdAt, dueDate, type, archived } = task;
 
   const isIdValid = typeof id === 'string';
   const isTitleValid = typeof title === 'string';
@@ -26,6 +26,11 @@ export function isValidTask(task: unknown): boolean {
     typeof dueDate === 'string' ||
     (typeof dueDate === 'boolean' && !dueDate) ||
     !isNaN(new Date(dueDate as string).getTime());
+  const isTypeValid =
+    type === undefined ||
+    (typeof type === 'string' &&
+      (TASK_TYPES as readonly string[]).includes(type));
+  const isArchivedValid = archived === undefined || typeof archived === 'boolean';
 
   return (
     isIdValid &&
@@ -33,7 +38,9 @@ export function isValidTask(task: unknown): boolean {
     isDescriptionValid &&
     isStatusValid &&
     isCreatedAtValid &&
-    isDueDateValid
+    isDueDateValid &&
+    isTypeValid &&
+    isArchivedValid
   );
 }
 
@@ -49,6 +56,11 @@ export function parseTask(data: Record<string, unknown>): ITask {
       typeof data.trackId === 'string' && data.trackId
         ? data.trackId
         : DEFAULT_TRACK_ID,
+    ...(typeof data.type === 'string' &&
+    (TASK_TYPES as readonly string[]).includes(data.type)
+      ? { type: data.type as ITask['type'] }
+      : {}),
+    ...(data.archived ? { archived: true } : {}),
   };
 }
 

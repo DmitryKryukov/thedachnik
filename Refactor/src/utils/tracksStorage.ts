@@ -1,20 +1,35 @@
-import { ITrack } from '../types/track';
+import { ITrack, TRACK_COLORS, TRACK_ICONS } from '../types/track';
 
 export const TRACKS_STORAGE_KEY = 'dk_tracks';
 export const DEFAULT_TRACK_ID = 'default';
-export const DEFAULT_TRACK_NAME = 'Задачи';
-
-export function createDefaultTrack(): ITrack {
-  return { id: DEFAULT_TRACK_ID, name: DEFAULT_TRACK_NAME };
-}
 
 function isValidTrack(value: unknown): value is ITrack {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as ITrack).id === 'string' &&
-    typeof (value as ITrack).name === 'string'
-  );
+  const track = value as ITrack;
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    typeof track.id !== 'string' ||
+    typeof track.name !== 'string'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function normalizeTrack(track: ITrack): ITrack {
+  const color = (TRACK_COLORS as readonly unknown[]).includes(track.color)
+    ? track.color
+    : undefined;
+  const icon = (TRACK_ICONS as readonly unknown[]).includes(track.icon)
+    ? track.icon
+    : undefined;
+  return {
+    id: track.id,
+    name: track.name,
+    ...(color ? { color } : {}),
+    ...(icon ? { icon } : {}),
+    ...(track.archived ? { archived: true } : {}),
+  };
 }
 
 export function loadTracksFromStorage(): ITrack[] {
@@ -25,7 +40,7 @@ export function loadTracksFromStorage(): ITrack[] {
       if (Array.isArray(parsed)) {
         const tracks = parsed
           .filter(isValidTrack)
-          .map((track) => ({ id: track.id, name: track.name }));
+          .map((track) => normalizeTrack(track));
         if (tracks.length > 0) {
           return tracks;
         }
@@ -35,7 +50,7 @@ export function loadTracksFromStorage(): ITrack[] {
     console.error('Ошибка чтения треков из localStorage:', error);
   }
 
-  return [createDefaultTrack()];
+  return [];
 }
 
 export function saveTracksToStorage(tracks: ITrack[]): void {

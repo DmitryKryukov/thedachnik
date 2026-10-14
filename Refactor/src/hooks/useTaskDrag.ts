@@ -13,12 +13,30 @@ interface DragInfo {
 
 const DRAG_THRESHOLD_PX = 6;
 const CLICK_SUPPRESS_MS = 200;
+const MAX_ROTATE_DEG = 10;
+const ROTATE_SCALE = 0.03;
+
+function rotationAngle(dx: number): number {
+  const angle = -dx * ROTATE_SCALE;
+  return Math.max(-MAX_ROTATE_DEG, Math.min(MAX_ROTATE_DEG, angle));
+}
 
 function findTrackElementAtPoint(x: number, y: number): HTMLElement | null {
-  return (
-    document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-track-id]') ??
-    null
-  );
+  const elements = document.querySelectorAll<HTMLElement>('[data-track-id]');
+  let best: HTMLElement | null = null;
+  let bestDistance = Infinity;
+  for (const el of elements) {
+    const rect = el.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      return el;
+    }
+    const dx = Math.abs(x - (rect.left + rect.width / 2));
+    if (dx < bestDistance) {
+      bestDistance = dx;
+      best = el;
+    }
+  }
+  return best;
 }
 
 function findDropIndex(
@@ -38,6 +56,57 @@ function findDropIndex(
   return index;
 }
 
+interface DropTarget {
+  taskId: string;
+  isEnd: boolean;
+}
+
+function findDropTarget(
+  trackElement: HTMLElement,
+  y: number,
+  draggedTaskId: string,
+): DropTarget | null {
+  const cards = Array.from(
+    trackElement.querySelectorAll<HTMLElement>('[data-task-id]'),
+  )
+    .filter((card) => card.dataset.taskId !== draggedTaskId)
+    .sort(
+      (a, b) =>
+        a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+    );
+
+  let index = 0;
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    if (y > rect.top + rect.height / 2) {
+      index += 1;
+    }
+  }
+
+  const draggedEl = trackElement.querySelector(
+    `[data-task-id="${draggedTaskId}"]`,
+  );
+  if (draggedEl) {
+    const draggedTop = draggedEl.getBoundingClientRect().top;
+    let originalIndex = 0;
+    for (const card of cards) {
+      if (card.getBoundingClientRect().top < draggedTop) {
+        originalIndex += 1;
+      }
+    }
+    if (index === originalIndex) return null;
+  }
+
+  if (cards.length === 0) return null;
+  if (index >= cards.length) {
+    return {
+      taskId: cards[cards.length - 1].dataset.taskId as string,
+      isEnd: true,
+    };
+  }
+  return { taskId: cards[index].dataset.taskId as string, isEnd: false };
+}
+
 interface UseTaskDragOptions {
   onMoveTask: (taskId: string, trackId: string, index?: number) => void;
 }
@@ -45,6 +114,7 @@ interface UseTaskDragOptions {
 export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const lastDragEndRef = useRef(0);
@@ -73,6 +143,7 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
       const reset = () => {
         setDrag(null);
         setTargetTrackId(null);
+        setDropTarget(null);
       };
 
       const handleMove = (e: PointerEvent) => {
@@ -95,10 +166,23 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
         if (ghostRef.current) {
           ghostRef.current.style.left = `${e.clientX - (startX - rect.left)}px`;
           ghostRef.current.style.top = `${e.clientY - (startY - rect.top)}px`;
+          ghostRef.current.style.transform = `rotate(${rotationAngle(
+            e.clientX - startX,
+          )}deg)`;
         }
         const nextTrackId =
           findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
         setTargetTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
+        if (nextTrackId) {
+          const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
+          if (trackElement) {
+            setDropTarget(
+              findDropTarget(trackElement, e.clientY, task.id),
+            );
+          }
+        } else {
+          setDropTarget(null);
+        }
       };
 
       const handleUp = (e: PointerEvent) => {
@@ -135,5 +219,5 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
     [],
   );
 
-  return { drag, targetTrackId, ghostRef, startDrag, wasDragging };
+  return { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging };
 }

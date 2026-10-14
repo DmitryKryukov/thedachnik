@@ -5,10 +5,17 @@ interface ModalShellProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  divider?: boolean;
   children: ReactNode;
 }
 
-export function ModalShell({ open, title, onClose, children }: ModalShellProps) {
+export function ModalShell({
+  open,
+  title,
+  onClose,
+  divider,
+  children,
+}: ModalShellProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,6 +46,7 @@ export function ModalShell({ open, title, onClose, children }: ModalShellProps) 
             <IconCross />
           </button>
         </header>
+        {divider && <div className="modal__divider" />}
         {children}
       </div>
     </div>

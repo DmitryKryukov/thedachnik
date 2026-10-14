@@ -1,3 +1,39 @@
 .hide {
   display: none;
 }
+
+.origin-top-left {
+  transform-origin: top left;
+}
+
+.origin-top-center {
+  transform-origin: top center;
+}
+
+.origin-top-right {
+  transform-origin: top right;
+}
+
+.origin-center-left {
+  transform-origin: left center;
+}
+
+.origin-center {
+  transform-origin: center;
+}
+
+.origin-center-right {
+  transform-origin: right center;
+}
+
+.origin-bottom-left {
+  transform-origin: bottom left;
+}
+
+.origin-bottom-center {
+  transform-origin: bottom center;
+}
+
+.origin-bottom-right {
+  transform-origin: bottom right;
+}
