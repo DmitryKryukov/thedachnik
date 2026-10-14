@@ -14,6 +14,8 @@ interface HeaderProps {
   onStatusChange: (value: TaskStatus | '') => void;
   onOpenSettings: () => void;
   onLogout: () => void;
+  onImportBoard: (file: File) => void;
+  onExportBoard: () => void;
   searchInputRef?: Ref<HTMLInputElement>;
 }
 
@@ -25,6 +27,8 @@ export function Header({
   onStatusChange,
   onOpenSettings,
   onLogout,
+  onImportBoard,
+  onExportBoard,
   searchInputRef,
 }: HeaderProps) {
   return (
@@ -40,7 +44,7 @@ export function Header({
       </div>
       <div className="main-header__aside">
         <NotificationButton />
-        <UserMenu userName={userName} onOpenSettings={onOpenSettings} onLogout={onLogout} />
+        <UserMenu userName={userName} onOpenSettings={onOpenSettings} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
       </div>
     </header>
   );

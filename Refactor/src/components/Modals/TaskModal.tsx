@@ -5,7 +5,7 @@ import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
 import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
-import { IconDeadline } from '../Icons';
+import { IconDeadline, IconTrash } from '../Icons';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 
@@ -14,9 +14,10 @@ interface TaskModalProps {
   task: ITask | null;
   onClose: () => void;
   onSubmit: (draft: TaskDraft) => void;
+  onDelete: (id: string) => void;
 }
 
-export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
+export function TaskModal({ open, task, onClose, onSubmit, onDelete }: TaskModalProps) {
   const isEditing = task !== null;
 
   const [title, setTitle] = useState('');
@@ -68,6 +69,12 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
   const handleFormSubmit = (event: FormEvent) => {
     event.preventDefault();
     handleSubmit();
+  };
+
+  const handleDelete = () => {
+    if (!task) return;
+    onDelete(task.id);
+    onClose();
   };
 
   const handleFormKeyDown = useFormShortcuts(handleSubmit);
@@ -141,7 +148,18 @@ export function TaskModal({ open, task, onClose, onSubmit }: TaskModalProps) {
           />
         </fieldset>
 
-        <footer className="modal-footer">
+        <footer className={`modal-footer${isEditing ? ' modal-footer--edit' : ''}`}>
+          {isEditing && (
+            <button
+              type="button"
+              className="modal-footer__delete"
+              aria-label="Удалить задачу"
+              title="Удалить задачу"
+              onClick={handleDelete}
+            >
+              <IconTrash />
+            </button>
+          )}
           <Button type="submit" showShortcut>
             {submitLabel}
           </Button>

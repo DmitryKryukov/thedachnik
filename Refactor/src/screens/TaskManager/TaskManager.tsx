@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { Header } from '../../components/Header/Header';
 import { Track } from '../../components/Track/Track';
+import { TaskCard } from '../../components/TaskList/TaskCard';
 import { TaskModal } from '../../components/Modals/TaskModal';
 import { SettingsModal } from '../../components/Modals/SettingsModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
@@ -18,6 +19,7 @@ import { useTracks } from '../../hooks/useTracks';
 import { useTaskDrag } from '../../hooks/useTaskDrag';
 import { useTrackDrag } from '../../hooks/useTrackDrag';
 import { useUndo } from '../../hooks/useUndo';
+import { useGrabScroll } from '../../hooks/useGrabScroll';
 import { useToast } from '../../components/Toast/ToastContext';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ITrack, TrackColor, TrackIcon, TrackSort } from '../../types/track';
@@ -25,7 +27,11 @@ import { ThemeMode } from '../../types/theme';
 import {
   loadDeleteTasksWithTrack,
   saveDeleteTasksWithTrack,
+  loadMarkCopyOnDuplicate,
+  saveMarkCopyOnDuplicate,
 } from '../../utils/settingsStorage';
+import { downloadBoard, readBoardFile, serializeBoard } from '../../utils/boardStorage';
+import { TaskContextMenu } from '../../components/TaskList/TaskContextMenu';
 
 interface TaskManagerProps {
   userName: string;
@@ -57,6 +63,7 @@ export function TaskManager({
     createTask,
     updateTask,
     deleteTask,
+    archiveTask,
     deleteTasksFromTrack,
     addTasks,
     archiveTasksFromTrack,
@@ -65,6 +72,7 @@ export function TaskManager({
     moveTask,
     reassignTasks,
     restoreTasks,
+    insertTaskAfter,
   } = useTasks(tracks);
   const { capture, undo, redo } = useUndo();
   const { showToast } = useToast();
@@ -80,6 +88,33 @@ export function TaskManager({
       },
       label,
     );
+  };
+
+  const handleExportBoard = () => {
+    const content = serializeBoard(
+      undoStateRef.current.tracks.filter((track) => !track.archived),
+      undoStateRef.current.tasks.filter((task) => !task.archived),
+    );
+    downloadBoard('board', content);
+  };
+
+  const handleImportBoard = (file: File) => {
+    void readBoardFile(file).then((board) => {
+      if (!board) {
+        showToast('Не удалось импортировать доску');
+        return;
+      }
+      const importedTracks = board.tracks.filter((track) => !track.archived);
+      const importedTasks = board.tasks.filter((task) => !task.archived);
+      captureUndo('Импорт доски отменён');
+      restoreTracks(importedTracks);
+      if (importedTasks.length > 0) {
+        restoreTasks(importedTasks);
+      }
+      showToast('Доска импортирована');
+    }).catch(() => {
+      showToast('Не удалось импортировать доску');
+    });
   };
 
   const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
@@ -118,6 +153,17 @@ export function TaskManager({
   const [deleteTasksWithTrack, setDeleteTasksWithTrack] = useState<boolean>(() =>
     loadDeleteTasksWithTrack(),
   );
+  const [markCopyOnDuplicate, setMarkCopyOnDuplicate] = useState<boolean>(() =>
+    loadMarkCopyOnDuplicate(),
+  );
+  const [contextMenu, setContextMenu] = useState<{
+    task: ITask;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [clipboardTasks, setClipboardTasks] = useState<ITask[]>([]);
+
+  const tracksScroller = useGrabScroll<HTMLDivElement>();
 
   const now = useNow(60_000);
 
@@ -205,6 +251,11 @@ export function TaskManager({
     saveDeleteTasksWithTrack(next);
   };
 
+  const handleMarkCopyOnDuplicateChange = (next: boolean) => {
+    setMarkCopyOnDuplicate(next);
+    saveMarkCopyOnDuplicate(next);
+  };
+
   const handleDeleteTask = (id: string) => {
     captureUndo('Удаление задачи отменено');
     deleteTask(id);
@@ -214,6 +265,112 @@ export function TaskManager({
   const handleToggleTaskStatus = (id: string) => {
     captureUndo('Изменение статуса задачи отменено');
     toggleTaskStatus(id);
+  };
+
+  const handleTaskContextMenu = (
+    event: React.MouseEvent<HTMLElement>,
+    task: ITask,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setContextMenu({ task, x: event.clientX, y: event.clientY });
+  };
+
+  const closeTaskContextMenu = () => setContextMenu(null);
+
+  const cloneTask = (task: ITask): ITask => ({
+    ...task,
+    id: crypto.randomUUID(),
+  });
+
+  const handleEditTaskFromMenu = () => {
+    if (!contextMenu) return;
+    openEditTaskModal(contextMenu.task);
+  };
+
+  const handleCopyTask = () => {
+    if (!contextMenu) return;
+    setClipboardTasks([contextMenu.task]);
+    showToast('Задача скопирована');
+  };
+
+  const handleCutTask = () => {
+    if (!contextMenu) return;
+    captureUndo('Вырезание задачи отменено');
+    setClipboardTasks([contextMenu.task]);
+    deleteTask(contextMenu.task.id);
+    showToast('Задача вырезана');
+  };
+
+  const handlePasteTask = () => {
+    if (!contextMenu || clipboardTasks.length === 0) return;
+    captureUndo('Вставка задачи отменена');
+    const pasted = {
+      ...cloneTask(clipboardTasks[0]),
+      trackId: contextMenu.task.trackId,
+    };
+    insertTaskAfter(contextMenu.task.id, pasted);
+    showToast('Задача вставлена');
+  };
+
+  const handleDuplicateTask = () => {
+    if (!contextMenu) return;
+    captureUndo('Дублирование задачи отменено');
+    const duplicate = cloneTask(contextMenu.task);
+    if (markCopyOnDuplicate) {
+      duplicate.title = `${duplicate.title} (копия)`;
+    }
+    insertTaskAfter(contextMenu.task.id, duplicate);
+    showToast('Задача продублирована');
+  };
+
+  const handleArchiveSingleTask = () => {
+    if (!contextMenu) return;
+    captureUndo('Архивация задачи отменена');
+    archiveTask(contextMenu.task.id);
+    setClipboardTasks((prev) =>
+      prev.some((task) => task.id === contextMenu.task.id)
+        ? prev.filter((task) => task.id !== contextMenu.task.id)
+        : prev,
+    );
+    showToast('Задача архивирована');
+  };
+
+  const handleCutTrackTasks = (track: ITrack) => {
+    const trackTasks = tasks.filter(
+      (task) => task.trackId === track.id && !task.archived,
+    );
+    if (trackTasks.length === 0) {
+      showToast('Нет задач для вырезания');
+      return;
+    }
+    captureUndo('Вырезание задач отменено');
+    setClipboardTasks(trackTasks);
+    trackTasks.forEach((task) => deleteTask(task.id));
+    showToast(`Задачи вырезаны: ${trackTasks.length}`);
+  };
+
+  const handleCopyTrackTasks = (track: ITrack) => {
+    const trackTasks = tasks.filter(
+      (task) => task.trackId === track.id && !task.archived,
+    );
+    if (trackTasks.length === 0) {
+      showToast('Нет задач для копирования');
+      return;
+    }
+    setClipboardTasks(trackTasks);
+    showToast(`Задачи скопированы: ${trackTasks.length}`);
+  };
+
+  const handlePasteTrackTasks = (track: ITrack) => {
+    if (clipboardTasks.length === 0) return;
+    captureUndo('Вставка задач отменена');
+    const pasted = clipboardTasks.map((task) => ({
+      ...cloneTask(task),
+      trackId: track.id,
+    }));
+    addTasks(pasted);
+    showToast(`Задачи вставлены: ${pasted.length}`);
   };
 
   const handleRenameTrack = (trackId: string, name: string, color?: TrackColor, icon?: TrackIcon) => {
@@ -241,15 +398,21 @@ export function TaskManager({
     captureUndo('Дублирование трека отменено');
     const index = tracks.findIndex((item) => item.id === track.id);
     const newTrackId = crypto.randomUUID();
+    const suffix = markCopyOnDuplicate ? ' (копия)' : '';
     const newTrack: ITrack = {
       id: newTrackId,
-      name: `${track.name} (копия)`,
+      name: `${track.name}${suffix}`,
       ...(track.color ? { color: track.color } : {}),
       ...(track.icon ? { icon: track.icon } : {}),
     };
     const newTasks: ITask[] = tasks
       .filter((task) => task.trackId === track.id && !task.archived)
-      .map((task) => ({ ...task, id: crypto.randomUUID(), trackId: newTrackId }));
+      .map((task) => ({
+        ...task,
+        id: crypto.randomUUID(),
+        trackId: newTrackId,
+        name: `${task.title}${suffix}`,
+      }));
     insertTrack(newTrack, index + 1);
     addTasks(newTasks);
     showToast('Трек продублирован');
@@ -332,6 +495,23 @@ export function TaskManager({
   }, []);
 
   useEffect(() => {
+    if (!contextMenu) return;
+    const handlePointerDown = () => closeTaskContextMenu();
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') closeTaskContextMenu();
+    };
+    const handleScroll = () => closeTaskContextMenu();
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.code !== 'Slash') return;
       if (
@@ -360,6 +540,16 @@ export function TaskManager({
     ? activeTracks.findIndex((item) => item.id === trackDrag.track.id)
     : -1;
 
+  const taskSourceTrack = drag
+    ? tracks.find((track) => track.id === drag.task.trackId)
+    : undefined;
+  const taskTargetTrack = drag
+    ? tracks.find((track) => track.id === targetTrackId)
+    : undefined;
+  const taskGhostTrackId = taskTargetTrack
+    ? taskTargetTrack.color
+    : taskSourceTrack?.color;
+
   const getTrackDropGapClass = (track: ITrack): string => {
     if (!trackDrag || trackDropIndex == null) return '';
     if (track.id === trackDrag.track.id) return '';
@@ -383,12 +573,21 @@ export function TaskManager({
         onStatusChange={setStatus}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onLogout={onLogout}
+        onImportBoard={handleImportBoard}
+        onExportBoard={handleExportBoard}
         searchInputRef={searchInputRef}
       />
 
       <main className="main-content-wrapper">
         <div className="main-content">
-          <div className="tracks-scroller">
+          <div
+            className="tracks-scroller"
+            ref={tracksScroller.ref}
+            onPointerDown={tracksScroller.onPointerDown}
+            onPointerCancel={tracksScroller.onPointerCancel}
+            data-grab={tracksScroller.isGrabMode}
+            data-grabbing={tracksScroller.isGrabbing}
+          >
             <div className="tracks">
               {activeTracks.map((track) => {
                 return (
@@ -408,10 +607,21 @@ export function TaskManager({
                     onEdit={openEditTaskModal}
                     onDelete={handleDeleteTask}
                     onToggleStatus={handleToggleTaskStatus}
-                    onCardPointerDown={startDrag}
-                    onHeaderPointerDown={(event) => startTrackDrag(event, track)}
+                    onCardPointerDown={(event, task) => {
+                      if (tracksScroller.isGrabMode) return;
+                      startDrag(event, task);
+                    }}
+                    onTaskContextMenu={handleTaskContextMenu}
+                    onHeaderPointerDown={(event) => {
+                      if (tracksScroller.isGrabMode) return;
+                      startTrackDrag(event, track);
+                    }}
                     onEditTrack={openTrackEditModal}
                     onDuplicateTrack={handleDuplicateTrack}
+                    onCutTrackTasks={handleCutTrackTasks}
+                    onCopyTrackTasks={handleCopyTrackTasks}
+                    onPasteTrackTasks={handlePasteTrackTasks}
+                    canPaste={clipboardTasks.length > 0}
                     onSortTrack={handleTrackSort}
                     onArchiveTrack={handleArchiveTrack}
                     onArchiveTasks={handleArchiveTasks}
@@ -437,6 +647,10 @@ export function TaskManager({
         task={modalTask ?? null}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
+        onDelete={(id) => {
+          handleDeleteTask(id);
+          closeModal();
+        }}
       />
 
       <SettingsModal
@@ -444,8 +658,10 @@ export function TaskManager({
         userName={userName}
         theme={theme}
         deleteTasksWithTrack={deleteTasksWithTrack}
+        markCopyOnDuplicate={markCopyOnDuplicate}
         onThemeChange={onThemeChange}
         onDeleteTasksWithTrackChange={handleDeleteTasksWithTrackChange}
+        onMarkCopyOnDuplicateChange={handleMarkCopyOnDuplicateChange}
         onSave={onUpdateUser}
         onClose={closeSettings}
       />
@@ -474,12 +690,18 @@ export function TaskManager({
             top: drag.y - drag.offsetY,
           }}
         >
-          <div className="task">
-            <div className="task-info">
-              <h3 className="task__title">{drag.task.title || 'Без названия'}</h3>
-              {drag.task.description && (
-                <div className="task__description">{drag.task.description}</div>
-              )}
+          <div
+            className="drag-task-backdrop"
+            style={
+              taskGhostTrackId
+                ? {
+                    ['--track-color' as string]: `var(--track-${taskGhostTrackId})`,
+                  }
+                : undefined
+            }
+          >
+            <div className="task task--drag-source">
+              <TaskCard task={drag.task} now={now} />
             </div>
           </div>
         </div>
@@ -508,14 +730,32 @@ export function TaskManager({
             onDelete={() => {}}
             onToggleStatus={() => {}}
             onCardPointerDown={() => {}}
+            onTaskContextMenu={() => {}}
             onHeaderPointerDown={() => {}}
             onEditTrack={() => {}}
             onDuplicateTrack={() => {}}
+            onCutTrackTasks={() => {}}
+            onCopyTrackTasks={() => {}}
+            onPasteTrackTasks={() => {}}
             onSortTrack={() => {}}
             onArchiveTrack={() => {}}
             onArchiveTasks={() => {}}
           />
         </div>
+      )}
+
+      {contextMenu && (
+        <TaskContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={closeTaskContextMenu}
+          onEdit={handleEditTaskFromMenu}
+          onCut={handleCutTask}
+          onCopy={handleCopyTask}
+          onPaste={handlePasteTask}
+          onDuplicate={handleDuplicateTask}
+          onArchive={handleArchiveSingleTask}
+        />
       )}
     </>
   );

@@ -1,14 +1,23 @@
+import { useRef } from 'react';
 import { Avatar } from '../Graphics';
-import { IconArrowUpRight, IconLogOut } from '../Icons';
+import { IconArrowUpRight, IconLogOut, IconShareIos } from '../Icons';
 import { usePopover } from '../../hooks/usePopover';
 
 interface UserMenuProps {
   userName: string;
   onOpenSettings: () => void;
   onLogout: () => void;
+  onImportBoard: (file: File) => void;
+  onExportBoard: () => void;
 }
 
-export function UserMenu({ userName, onOpenSettings, onLogout }: UserMenuProps) {
+export function UserMenu({
+  userName,
+  onOpenSettings,
+  onLogout,
+  onImportBoard,
+  onExportBoard,
+}: UserMenuProps) {
   const {
     isOpen,
     close,
@@ -19,6 +28,22 @@ export function UserMenu({ userName, onOpenSettings, onLogout }: UserMenuProps) 
   } = usePopover({ hoverDelayMs: 500, leaveDelayMs: 150 });
 
   const email = `${userName}@rwb.ru`.toLowerCase();
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportClick = () => {
+    close();
+    importInputRef.current?.click();
+  };
+
+  const handleImportFileChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      onImportBoard(file);
+    }
+    event.target.value = '';
+  };
 
   return (
     <div
@@ -37,6 +62,14 @@ export function UserMenu({ userName, onOpenSettings, onLogout }: UserMenuProps) 
       >
         <Avatar className="main-header__avatar" />
       </button>
+
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="user-menu__file-input"
+        onChange={handleImportFileChange}
+      />
 
       {isOpen && (
         <>
@@ -59,6 +92,8 @@ export function UserMenu({ userName, onOpenSettings, onLogout }: UserMenuProps) 
               <IconArrowUpRight className="user-menu__item-icon" />
             </button>
 
+            <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
+
             <button
               type="button"
               className="user-menu__item"
@@ -72,9 +107,28 @@ export function UserMenu({ userName, onOpenSettings, onLogout }: UserMenuProps) 
 
             <div className="user-menu__divider" aria-hidden="true" />
 
+            <button type="button" className="user-menu__item" onClick={handleImportClick}>
+              <span className="user-menu__item-label">Импортировать доску...</span>
+            </button>
+
+            <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
+
+            <button
+              type="button"
+              className="user-menu__item"
+              onClick={onExportBoard}
+            >
+              <span className="user-menu__item-label">Экспортировать...</span>
+              <IconShareIos className="user-menu__item-icon" width={16} height={16} />
+            </button>
+
+            <div className="user-menu__divider" aria-hidden="true" />
+
             <button type="button" className="user-menu__item" onClick={close}>
               <span className="user-menu__item-label">Помощь</span>
             </button>
+
+            <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
 
             <button type="button" className="user-menu__item" onClick={close}>
               <span className="user-menu__item-label">Горячие клавиши</span>

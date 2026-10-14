@@ -207,7 +207,6 @@
   top: calc(100% + 6px);
   right: 0;
   width: 300px;
-  height: 316px;
   background-color: var(--background-base);
   border-radius: 28px 16px 16px 16px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
@@ -409,13 +408,21 @@
 
 // Если пункт меню ховерится/нажимается/в фокусе, соседние с ним (выше/ниже)
 // дивайдеры «растворяются»: цвет уходит в прозрачность, но высота 1px
-// сохраняется, поэтому пункты не сдвигаются на пиксель вверх.
-.user-menu__item:hover + .user-menu__divider,
-.user-menu__item:active + .user-menu__divider,
-.user-menu__item:focus + .user-menu__divider,
-.user-menu__divider:has(+ .user-menu__item:hover),
-.user-menu__divider:has(+ .user-menu__item:active),
-.user-menu__divider:has(+ .user-menu__item:focus) {
+// сохраняется, поэтому пункты не сдвигаются на пиксель вверх. Дизейбл-пункты
+// не считаются: при наведении на них соседние дивайдеры остаются видимыми.
+.user-menu__item:not(:disabled):hover + .user-menu__divider,
+.user-menu__item:not(:disabled):active + .user-menu__divider,
+.user-menu__item:not(:disabled):focus + .user-menu__divider,
+.user-menu__divider:has(+ .user-menu__item:not(:disabled):hover),
+.user-menu__divider:has(+ .user-menu__item:not(:disabled):active),
+.user-menu__divider:has(+ .user-menu__item:not(:disabled):focus) {
+  background-color: transparent;
+}
+
+// Невидимый однопиксельный дивайдер: разделяет соседние пункты меню, но
+// остаётся прозрачным в состоянии покоя (анлогично «растворению» дивайдера
+// рядом с ховерящимся пунктом, но постоянно).
+.user-menu__divider--invisible {
   background-color: transparent;
 }
 
@@ -451,6 +458,17 @@
 .user-menu__item-icon {
   flex-shrink: 0;
   color: var(--foreground-muted);
+}
+
+.user-menu__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .user-menu__item--danger {

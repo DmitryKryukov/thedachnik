@@ -75,6 +75,8 @@ export function NotificationButton() {
               </button>
             </div>
 
+            <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
+
             <button type="button" className="notification-row" onClick={close}>
               <span className="notification-row__label">Настройки уведомлений</span>
             </button>

@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
 import { ITask } from '../../types/task';
 import { EmptyState } from './EmptyState';
 import { TaskItem } from './TaskItem';
@@ -13,6 +13,7 @@ interface TaskListProps {
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onCardPointerDown?: (event: PointerEvent<HTMLElement>, task: ITask) => void;
+  onContextMenu?: (event: MouseEvent<HTMLElement>, task: ITask) => void;
 }
 
 export function TaskList({
@@ -25,6 +26,7 @@ export function TaskList({
   onDelete,
   onToggleStatus,
   onCardPointerDown,
+  onContextMenu,
 }: TaskListProps) {
   if (tasks.length === 0) {
     return <EmptyState message={emptyMessage} />;
@@ -49,6 +51,7 @@ export function TaskList({
             onDelete={onDelete}
             onToggleStatus={onToggleStatus}
             onCardPointerDown={onCardPointerDown}
+            onContextMenu={onContextMenu}
           />
         ))}
       </ul>

@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent } from 'react';
 import { ITrack, TrackSort } from '../../types/track';
 import { ITask } from '../../types/task';
 import { TaskList } from '../TaskList/TaskList';
-import { IconDotsVertical, IconPlus20, IconPlusSmall } from '../Icons';
+import { IconDotsVertical, IconPencilFill, IconPlus20, IconPlusSmall } from '../Icons';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { usePopover } from '../../hooks/usePopover';
 
@@ -22,12 +23,17 @@ interface TrackProps {
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onCardPointerDown: (event: PointerEvent<HTMLElement>, task: ITask) => void;
+  onTaskContextMenu: (event: ReactMouseEvent<HTMLElement>, task: ITask) => void;
   onHeaderPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onEditTrack: (track: ITrack) => void;
   onDuplicateTrack: (track: ITrack) => void;
+  onCutTrackTasks: (track: ITrack) => void;
+  onCopyTrackTasks: (track: ITrack) => void;
+  onPasteTrackTasks: (track: ITrack) => void;
   onSortTrack: (trackId: string, sort: TrackSort) => void;
   onArchiveTrack: (trackId: string) => void;
   onArchiveTasks: (trackId: string) => void;
+  canPaste?: boolean;
 }
 
 export function Track({
@@ -46,12 +52,17 @@ export function Track({
   onDelete,
   onToggleStatus,
   onCardPointerDown,
+  onTaskContextMenu,
   onHeaderPointerDown,
   onEditTrack,
   onDuplicateTrack,
+  onCutTrackTasks,
+  onCopyTrackTasks,
+  onPasteTrackTasks,
   onSortTrack,
   onArchiveTrack,
   onArchiveTasks,
+  canPaste = true,
 }: TrackProps) {
   const className = [
     'track',
@@ -79,8 +90,224 @@ export function Track({
     rootRef,
   } = usePopover({ hoverDelayMs: 500, leaveDelayMs: 150 });
 
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const handleTrackContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (
+      target.closest(
+        '.track-menu, .track-header__count, .track__add-task, .task',
+      )
+    ) {
+      return;
+    }
+    event.preventDefault();
+    setContextMenu({ x: event.clientX, y: event.clientY });
+  };
+
+  const closeContextMenu = () => setContextMenu(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handlePointerDown = () => closeContextMenu();
+    const handleScroll = () => closeContextMenu();
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') closeContextMenu();
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('scroll', handleScroll, true);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('scroll', handleScroll, true);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [contextMenu]);
+
+  const stopContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  const renderMenuItems = (
+    onClose: () => void,
+    onPointerDown?: (event: ReactMouseEvent<HTMLElement>) => void,
+  ) => {
+    const isEmpty = tasks.length === 0;
+    return (
+      <>
+        <button
+          type="button"
+          className="track-menu__item"
+          onPointerDown={onPointerDown}
+          onClick={() => {
+            onClose();
+            onAddTask();
+          }}
+        >
+          <span className="track-menu__item-label">Добавить задачу</span>
+          <IconPlusSmall className="track-menu__item-icon" />
+        </button>
+        <div className="track-menu__divider" aria-hidden="true" />
+        {!isEmpty && (
+          <>
+            <button
+              type="button"
+              className="track-menu__item"
+              onPointerDown={onPointerDown}
+              onClick={() => {
+                onClose();
+                onCutTrackTasks(track);
+              }}
+            >
+              <span className="track-menu__item-label">Вырезать задачи</span>
+            </button>
+            <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+            <button
+              type="button"
+              className="track-menu__item"
+              onPointerDown={onPointerDown}
+              onClick={() => {
+                onClose();
+                onCopyTrackTasks(track);
+              }}
+            >
+              <span className="track-menu__item-label">Копировать задачи</span>
+            </button>
+            <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+          </>
+        )}
+        <button
+          type="button"
+          className="track-menu__item"
+          onPointerDown={onPointerDown}
+          onClick={() => {
+            onClose();
+            onPasteTrackTasks(track);
+          }}
+          disabled={!canPaste}
+        >
+          <span className="track-menu__item-label">Вставить задачи</span>
+        </button>
+        <div className="track-menu__divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="track-menu__item"
+          onPointerDown={onPointerDown}
+          onClick={() => {
+            onClose();
+            onEditTrack(track);
+          }}
+        >
+          <span className="track-menu__item-label">Редактировать трек</span>
+          <IconPencilFill className="track-menu__item-icon" />
+        </button>
+        <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+        <button
+          type="button"
+          className="track-menu__item"
+          onPointerDown={onPointerDown}
+          onClick={() => {
+            onClose();
+            onDuplicateTrack(track);
+          }}
+        >
+          <span className="track-menu__item-label">Дублировать трек</span>
+        </button>
+        {isEmpty ? (
+          <>
+            <div className="track-menu__divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="track-menu__item track-menu__item--danger"
+              onPointerDown={onPointerDown}
+              onClick={() => {
+                onClose();
+                onArchiveTrack(track.id);
+              }}
+            >
+              <span className="track-menu__item-label">Архивировать трек</span>
+            </button>
+          </>
+        ) : (
+          <>
+            {tasks.length > 1 && (
+              <>
+                <div className="track-menu__divider" aria-hidden="true" />
+                <div className="track-menu__subheader">Сортировать</div>
+                <button
+                  type="button"
+                  className="track-menu__item"
+                  onPointerDown={onPointerDown}
+                  onClick={() => {
+                    onClose();
+                    onSortTrack(track.id, 'new');
+                  }}
+                >
+                  <span className="track-menu__item-label">Сначала новые</span>
+                </button>
+                <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="track-menu__item"
+                  onPointerDown={onPointerDown}
+                  onClick={() => {
+                    onClose();
+                    onSortTrack(track.id, 'old');
+                  }}
+                >
+                  <span className="track-menu__item-label">Сначала старые</span>
+                </button>
+                <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="track-menu__item"
+                  onPointerDown={onPointerDown}
+                  onClick={() => {
+                    onClose();
+                    onSortTrack(track.id, 'alpha');
+                  }}
+                >
+                  <span className="track-menu__item-label">По алфавиту</span>
+                </button>
+              </>
+            )}
+            <div className="track-menu__divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="track-menu__item track-menu__item--danger"
+              onPointerDown={onPointerDown}
+              onClick={() => {
+                onClose();
+                onArchiveTrack(track.id);
+              }}
+            >
+              <span className="track-menu__item-label">Архивировать трек</span>
+            </button>
+            <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+            <button
+              type="button"
+              className="track-menu__item track-menu__item--danger"
+              onPointerDown={onPointerDown}
+              onClick={() => {
+                onClose();
+                onArchiveTasks(track.id);
+              }}
+            >
+              <span className="track-menu__item-label">Архивировать задачи</span>
+            </button>
+          </>
+        )}
+      </>
+    );
+  };
+
   return (
-    <section className={className} data-track-id={track.id}>
+    <section
+      className={className}
+      data-track-id={track.id}
+      onContextMenu={handleTrackContextMenu}
+    >
       <header
         className="track__header"
         onPointerDown={onHeaderPointerDown}
@@ -92,7 +319,9 @@ export function Track({
         </div>
 
         <div className="track__header-aside">
-          <span className="track-header__count">{taskCount}</span>
+          {taskCount > 0 && (
+            <span className="track-header__count">{taskCount}</span>
+          )}
 
           <div
             className="track-menu"
@@ -115,81 +344,7 @@ export function Track({
               <>
                 <div className="track-menu__bridge" aria-hidden="true" />
                 <div className="track-menu__popover" role="menu">
-                  <button
-                    type="button"
-                    className="track-menu__item"
-                    onClick={() => {
-                      close();
-                      onAddTask();
-                    }}
-                  >
-                    <span className="track-menu__item-label">Добавить задачу</span>
-                    <IconPlusSmall className="track-menu__item-icon" />
-                  </button>
-                  <div className="track-menu__divider" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="track-menu__item"
-                    onClick={() => {
-                      close();
-                      onDuplicateTrack(track);
-                    }}
-                  >
-                    <span className="track-menu__item-label">Дублировать трек</span>
-                  </button>
-                  <div className="track-menu__divider" aria-hidden="true" />
-                  <div className="track-menu__subheader">Сортировать</div>
-                  <button
-                    type="button"
-                    className="track-menu__item"
-                    onClick={() => {
-                      close();
-                      onSortTrack(track.id, 'new');
-                    }}
-                  >
-                    <span className="track-menu__item-label">Сначала новые</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="track-menu__item"
-                    onClick={() => {
-                      close();
-                      onSortTrack(track.id, 'old');
-                    }}
-                  >
-                    <span className="track-menu__item-label">Сначала старые</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="track-menu__item"
-                    onClick={() => {
-                      close();
-                      onSortTrack(track.id, 'alpha');
-                    }}
-                  >
-                    <span className="track-menu__item-label">По алфавиту</span>
-                  </button>
-                  <div className="track-menu__divider" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="track-menu__item track-menu__item--danger"
-                    onClick={() => {
-                      close();
-                      onArchiveTrack(track.id);
-                    }}
-                  >
-                    <span className="track-menu__item-label">Архивировать трек</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="track-menu__item track-menu__item--danger"
-                    onClick={() => {
-                      close();
-                      onArchiveTasks(track.id);
-                    }}
-                  >
-                    <span className="track-menu__item-label">Архивировать задачи</span>
-                  </button>
+                  {renderMenuItems(close)}
                 </div>
               </>
             )}
@@ -209,6 +364,7 @@ export function Track({
         onDelete={onDelete}
         onToggleStatus={onToggleStatus}
         onCardPointerDown={onCardPointerDown}
+        onContextMenu={onTaskContextMenu}
       />
 
       <div className="track__footer-divider" aria-hidden="true" />
@@ -225,6 +381,18 @@ export function Track({
           </span>
         </span>
       </button>
+
+      {contextMenu && (
+        <div
+          className="track-context-menu"
+          role="menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={stopContextMenu}
+          onContextMenu={stopContextMenu}
+        >
+          {renderMenuItems(closeContextMenu, stopContextMenu)}
+        </div>
+      )}
     </section>
   );
 }

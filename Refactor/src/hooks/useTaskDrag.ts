@@ -15,10 +15,29 @@ const DRAG_THRESHOLD_PX = 6;
 const CLICK_SUPPRESS_MS = 200;
 const MAX_ROTATE_DEG = 10;
 const ROTATE_SCALE = 0.03;
+const AUTO_SCROLL_MARGIN = 60;
+const AUTO_SCROLL_SPEED = 14;
 
 function rotationAngle(dx: number): number {
   const angle = -dx * ROTATE_SCALE;
   return Math.max(-MAX_ROTATE_DEG, Math.min(MAX_ROTATE_DEG, angle));
+}
+
+function autoScrollTrack(y: number): void {
+  const trackElements = document.querySelectorAll<HTMLElement>('[data-track-id]');
+  for (const el of trackElements) {
+    const scrollerEl = el.querySelector<HTMLElement>('.task-scroller');
+    if (!scrollerEl) continue;
+    if (scrollerEl.scrollHeight <= scrollerEl.clientHeight) continue;
+    const rect = scrollerEl.getBoundingClientRect();
+    if (y >= rect.top && y <= rect.bottom) {
+      if (y < rect.top + AUTO_SCROLL_MARGIN) {
+        scrollerEl.scrollTop -= AUTO_SCROLL_SPEED;
+      } else if (y > rect.bottom - AUTO_SCROLL_MARGIN) {
+        scrollerEl.scrollTop += AUTO_SCROLL_SPEED;
+      }
+    }
+  }
 }
 
 function findTrackElementAtPoint(x: number, y: number): HTMLElement | null {
@@ -172,6 +191,7 @@ export function useTaskDrag({ onMoveTask }: UseTaskDragOptions) {
         }
         const nextTrackId =
           findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
+        autoScrollTrack(e.clientY);
         setTargetTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
         if (nextTrackId) {
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);

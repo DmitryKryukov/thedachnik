@@ -6,7 +6,7 @@ import { loadTasksFromStorage, saveTasksToStorage } from '../utils/storage';
 const sortComparators: Record<TrackSort, (a: ITask, b: ITask) => number> = {
   new: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
   old: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-  alpha: (a, b) => b.title.localeCompare(a.title, 'ru'),
+  alpha: (a, b) => a.title.localeCompare(b.title, 'ru'),
 };
 
 export function useTasks(tracks: ITrack[]) {
@@ -56,6 +56,12 @@ export function useTasks(tracks: ITrack[]) {
     setTasks((prev) => prev.filter((task) => task.id !== id));
   }, []);
 
+  const archiveTask = useCallback((id: string): void => {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, archived: true } : task)),
+    );
+  }, []);
+
   const moveTask = useCallback(
     (id: string, trackId: string, index?: number): void => {
       setTasks((prev) => {
@@ -63,7 +69,9 @@ export function useTasks(tracks: ITrack[]) {
         if (!moving) return prev;
 
         const rest = prev.filter((task) => task.id !== id);
-        const targetTasks = rest.filter((task) => task.trackId === trackId);
+        const targetTasks = rest.filter(
+          (task) => task.trackId === trackId && !task.archived,
+        );
         const insertIndex = Math.max(
           0,
           Math.min(index ?? targetTasks.length, targetTasks.length),
@@ -103,6 +111,24 @@ export function useTasks(tracks: ITrack[]) {
 
   const addTasks = useCallback((next: ITask[]): void => {
     setTasks((prev) => [...prev, ...next]);
+  }, []);
+
+  const insertTaskAfter = useCallback((anchorId: string, next: ITask): void => {
+    setTasks((prev) => {
+      const result: ITask[] = [];
+      let inserted = false;
+      for (const task of prev) {
+        result.push(task);
+        if (task.id === anchorId) {
+          result.push(next);
+          inserted = true;
+        }
+      }
+      if (!inserted) {
+        result.push(next);
+      }
+      return result;
+    });
   }, []);
 
   const archiveTasksFromTrack = useCallback((trackId: string): void => {
@@ -154,6 +180,7 @@ export function useTasks(tracks: ITrack[]) {
     createTask,
     updateTask,
     deleteTask,
+    archiveTask,
     deleteTasksFromTrack,
     addTasks,
     archiveTasksFromTrack,
@@ -162,5 +189,6 @@ export function useTasks(tracks: ITrack[]) {
     moveTask,
     reassignTasks,
     restoreTasks,
+    insertTaskAfter,
   };
 }

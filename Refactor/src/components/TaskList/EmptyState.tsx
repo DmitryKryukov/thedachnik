@@ -6,7 +6,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ message = 'Нет задач' }: EmptyStateProps) {
   return (
-    <li className="task task--zero">
+    <li className="task--zero">
       <ZeroStateTop height={29} />
       <h2 className="task__title">{message}</h2>
     </li>
