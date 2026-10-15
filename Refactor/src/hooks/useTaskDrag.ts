@@ -18,6 +18,23 @@ const ROTATE_SCALE = 0.03;
 const AUTO_SCROLL_MARGIN = 60;
 const AUTO_SCROLL_SPEED = 14;
 
+function getNaturalRect(card: HTMLElement) {
+  const rect = card.getBoundingClientRect();
+  const transform = window.getComputedStyle(card).transform;
+  let scale = 1;
+  if (transform && transform !== 'none' && transform.startsWith('matrix')) {
+    const values = transform.slice(transform.indexOf('(') + 1, -1).split(',');
+    const first = parseFloat(values[0]);
+    if (!Number.isNaN(first)) scale = first;
+  }
+  if (scale === 1) return rect;
+  const width = rect.width / scale;
+  const height = rect.height / scale;
+  const left = rect.left + rect.width / 2 - width / 2;
+  const top = rect.top + rect.height / 2 - height / 2;
+  return { width, height, left, top };
+}
+
 function rotationAngle(dx: number): number {
   const angle = -dx * ROTATE_SCALE;
   return Math.max(-MAX_ROTATE_DEG, Math.min(MAX_ROTATE_DEG, angle));
@@ -189,10 +206,10 @@ export function useTaskDrag({
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
       if (target.closest('button, input')) return;
-      const card = element ?? target.closest('.task');
+      const card = element ?? (target.closest('.task') as HTMLElement | null);
       if (!card) return;
 
-      const rect = card.getBoundingClientRect();
+      const rect = getNaturalRect(card);
       const startX = event.clientX;
       const startY = event.clientY;
       let moved = false;
