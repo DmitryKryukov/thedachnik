@@ -5,6 +5,10 @@
   --background-base: #fff;
   --background-card: #ededed;
   --background-ghost: #f2f2f2;
+  --background-raised: #e3e4e3;
+  --dropdown-accent: #e5e5e5;
+  --chip-hover: #e3e4e3;
+  --chip-active: #d7d8d7;
   --scrollbar-thumb: #323232;
   --foreground-body: #000;
   --foreground-muted: #808080;
@@ -24,8 +28,6 @@
   --checkbox-checked-hover: #dbfe80;
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.15) saturate(1.2);
-  --icon-deadline: #131313;
-  --icon-deadline: color(display-p3 0.0745 0.0745 0.0745);
   --icon-muted: #808080;
 
   --track-red: #e73535;
@@ -57,6 +59,10 @@
   --background-base: #131313;
   --background-card: #212121;
   --background-ghost: #303030;
+  --background-raised: #333;
+  --dropdown-accent: #3d3d3d;
+  --chip-hover: #2a2a2a;
+  --chip-active: #333;
   --foreground-body: #fff;
   --foreground-inverted: #000;
   --foreground-dim: #404040;
@@ -64,8 +70,6 @@
   --accent-primary: color(display-p3 0.8333 1 0);
   --accent-danger: #cc3d00;
   --accent-danger: color(display-p3 0.8 0.24 0);
-  --icon-deadline: #ededed;
-  --icon-deadline: color(display-p3 0.929 0.929 0.929);
   --icon-muted: #808080;
   --checkbox-base: #212121;
   --checkbox-base-hover: #333;

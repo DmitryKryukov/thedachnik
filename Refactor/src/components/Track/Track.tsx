@@ -3,16 +3,21 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent } from 'react';
 import { ITrack, TrackSort } from '../../types/track';
 import { ITask } from '../../types/task';
 import { TaskList } from '../TaskList/TaskList';
-import { IconDotsVertical, IconPencilFill, IconPlus20, IconPlusSmall } from '../Icons';
+import {
+  IconChevronRight,
+  IconDotsVertical,
+  IconPencilFill,
+  IconPlus,
+  IconPlusBold,
+} from '../Icons';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { usePopover } from '../../hooks/usePopover';
-import { useSmartAnchor } from '../../hooks/useSmartAnchor';
+import { useSmartAnchor, AnchorRect } from '../../hooks/useSmartAnchor';
 
 interface TrackProps {
   track: ITrack;
   tasks: ITask[];
   taskCount?: number;
-  now: Date;
   emptyMessage?: string;
   isDropTarget: boolean;
   isDragSource?: boolean;
@@ -21,7 +26,6 @@ interface TrackProps {
   dropGapClass?: string;
   onAddTask: () => void;
   onEdit: (task: ITask) => void;
-  onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onCardPointerDown: (event: PointerEvent<HTMLElement>, task: ITask) => void;
   onTaskContextMenu: (event: ReactMouseEvent<HTMLElement>, task: ITask) => void;
@@ -41,7 +45,6 @@ export function Track({
   track,
   tasks,
   taskCount = 0,
-  now,
   emptyMessage,
   isDropTarget,
   isDragSource = false,
@@ -50,7 +53,6 @@ export function Track({
   dropGapClass = '',
   onAddTask,
   onEdit,
-  onDelete,
   onToggleStatus,
   onCardPointerDown,
   onTaskContextMenu,
@@ -84,6 +86,7 @@ export function Track({
 
   const {
     isOpen,
+    open,
     close,
     handleMouseEnter,
     handleMouseLeave,
@@ -106,6 +109,49 @@ export function Track({
     placement: { side: 'bottom', align: 'end' },
     offset: 6,
   });
+
+  const [sortMenu, setSortMenu] = useState<{ anchor: AnchorRect } | null>(null);
+  const sortTimerRef = useRef<number | undefined>(undefined);
+
+  const openSortMenu = (anchor: AnchorRect) => {
+    window.clearTimeout(sortTimerRef.current);
+    setSortMenu({ anchor });
+  };
+  const scheduleCloseSortMenu = () => {
+    window.clearTimeout(sortTimerRef.current);
+    sortTimerRef.current = window.setTimeout(() => setSortMenu(null), 150);
+  };
+  const cancelSortClose = () => window.clearTimeout(sortTimerRef.current);
+
+  const { targetRef: sortMenuRef, style: sortMenuStyle, side: sortMenuSide } =
+    useSmartAnchor({
+      anchor: sortMenu?.anchor ?? { top: 0, left: 0, bottom: 0, right: 0 },
+      placement: { side: 'right', align: 'start' },
+      offset: 6,
+    });
+
+  useEffect(() => {
+    if (!isOpen && !contextMenu) setSortMenu(null);
+  }, [isOpen, contextMenu]);
+
+  useEffect(() => () => window.clearTimeout(sortTimerRef.current), []);
+
+  const applySort = (sort: TrackSort) => {
+    onSortTrack(track.id, sort);
+    setSortMenu(null);
+    close();
+    closeContextMenu();
+  };
+
+  const handleSortHoverEnter = (event: ReactMouseEvent<HTMLElement>) => {
+    cancelSortClose();
+    openSortMenu(event.currentTarget.getBoundingClientRect());
+  };
+  const handleSortHoverEnterMenu = () => {
+    cancelSortClose();
+    if (isOpen) open();
+  };
+  const handleSortHoverLeaveMenu = () => scheduleCloseSortMenu();
 
   const handleTrackContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
@@ -177,7 +223,7 @@ export function Track({
           }}
         >
           <span className="track-menu__item-label">Добавить задачу</span>
-          <IconPlusSmall className="track-menu__item-icon" />
+          <IconPlusBold className="track-menu__item-icon icon-16" />
         </button>
         <div className="track-menu__divider" aria-hidden="true" />
         {!isEmpty && (
@@ -231,7 +277,7 @@ export function Track({
           }}
         >
           <span className="track-menu__item-label">Редактировать трек</span>
-          <IconPencilFill className="track-menu__item-icon" />
+          <IconPencilFill className="track-menu__item-icon icon-16" />
         </button>
         <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
         <button
@@ -265,41 +311,16 @@ export function Track({
             {tasks.length > 1 && (
               <>
                 <div className="track-menu__divider" aria-hidden="true" />
-                <div className="track-menu__subheader">Сортировать</div>
                 <button
                   type="button"
                   className="track-menu__item"
                   onPointerDown={onPointerDown}
-                  onClick={() => {
-                    onClose();
-                    onSortTrack(track.id, 'new');
-                  }}
+                  onMouseEnter={handleSortHoverEnter}
+                  onMouseLeave={scheduleCloseSortMenu}
+                  onClick={handleSortHoverEnter}
                 >
-                  <span className="track-menu__item-label">Сначала новые</span>
-                </button>
-                <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="track-menu__item"
-                  onPointerDown={onPointerDown}
-                  onClick={() => {
-                    onClose();
-                    onSortTrack(track.id, 'old');
-                  }}
-                >
-                  <span className="track-menu__item-label">Сначала старые</span>
-                </button>
-                <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="track-menu__item"
-                  onPointerDown={onPointerDown}
-                  onClick={() => {
-                    onClose();
-                    onSortTrack(track.id, 'alpha');
-                  }}
-                >
-                  <span className="track-menu__item-label">По алфавиту</span>
+                  <span className="track-menu__item-label">Сортировать</span>
+                  <IconChevronRight className="track-menu__item-icon icon-16" />
                 </button>
               </>
             )}
@@ -345,7 +366,7 @@ export function Track({
         onClick={handleHeaderClick}
       >
         <div className="track__header-name">
-          {TrackIcon && <TrackIcon className="track__icon" />}
+          {TrackIcon && <TrackIcon className="track__icon icon-24" />}
           <h2 className="track__name">{track.name}</h2>
         </div>
 
@@ -369,7 +390,7 @@ export function Track({
               aria-expanded={isOpen}
               onClick={handleClick}
             >
-              <IconDotsVertical />
+              <IconDotsVertical className="icon-16" />
             </button>
 
             {isOpen && (
@@ -397,12 +418,10 @@ export function Track({
 
       <TaskList
         tasks={tasks}
-        now={now}
         emptyMessage={emptyMessage}
         draggingTaskId={draggingTaskId}
         taskDropTarget={taskDropTarget}
         onEdit={onEdit}
-        onDelete={onDelete}
         onToggleStatus={onToggleStatus}
         onCardPointerDown={onCardPointerDown}
         onContextMenu={onTaskContextMenu}
@@ -418,7 +437,7 @@ export function Track({
         <span className="track__add-task-label">Добавить задачу</span>
         <span className="track__add-task-aside">
           <span className="track__add-task-icon-btn">
-            <IconPlus20 />
+            <IconPlus className="icon-20" />
           </span>
         </span>
       </button>
@@ -437,6 +456,55 @@ export function Track({
           onContextMenu={stopContextMenu}
         >
           {renderMenuItems(closeContextMenu, stopContextMenu)}
+        </div>
+      )}
+    {sortMenu && (
+        <div
+          ref={sortMenuRef}
+          className="track-sort-menu"
+          role="menu"
+          style={
+            sortMenuStyle
+              ? { left: sortMenuStyle.left, top: sortMenuStyle.top }
+              : { left: -9999, top: -9999 }
+          }
+          onMouseEnter={handleSortHoverEnterMenu}
+          onMouseLeave={handleSortHoverLeaveMenu}
+          onMouseDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          <div
+            className={`track-sort-menu__bridge track-sort-menu__bridge--${sortMenuSide}`}
+            aria-hidden="true"
+          />
+          <div className="track-sort-menu__box">
+            <button
+              type="button"
+              className="track-menu__item"
+              onClick={() => applySort('new')}
+            >
+              <span className="track-menu__item-label">Сначала новые</span>
+            </button>
+            <button
+              type="button"
+              className="track-menu__item"
+              onClick={() => applySort('old')}
+            >
+              <span className="track-menu__item-label">Сначала старые</span>
+            </button>
+            <button
+              type="button"
+              className="track-menu__item"
+              onClick={() => applySort('alpha')}
+            >
+              <span className="track-menu__item-label">По алфавиту</span>
+            </button>
+          </div>
         </div>
       )}
     </section>

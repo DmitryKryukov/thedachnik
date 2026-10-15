@@ -1,4 +1,4 @@
-import { ITask, TASK_TYPES, TaskStatus } from '../types/task';
+import { ITask, TASK_PRIORITIES, TASK_TYPES, TaskStatus } from '../types/task';
 import { ITrack } from '../types/track';
 import { DEFAULT_TRACK_ID } from './tracksStorage';
 
@@ -11,7 +11,7 @@ export function isPlainTask(data: unknown): data is Record<string, unknown> {
 export function isValidTask(task: unknown): boolean {
   if (!isPlainTask(task)) return false;
 
-  const { id, title, description, status, createdAt, dueDate, type, archived } = task;
+  const { id, title, description, status, createdAt, type, priority, assignee, archived } = task;
 
   const isIdValid = typeof id === 'string';
   const isTitleValid = typeof title === 'string';
@@ -21,15 +21,16 @@ export function isValidTask(task: unknown): boolean {
     (Object.values(TaskStatus) as string[]).includes(status);
   const isCreatedAtValid =
     typeof createdAt === 'string' && !isNaN(new Date(createdAt).getTime());
-  const isDueDateValid =
-    dueDate === undefined ||
-    typeof dueDate === 'string' ||
-    (typeof dueDate === 'boolean' && !dueDate) ||
-    !isNaN(new Date(dueDate as string).getTime());
   const isTypeValid =
     type === undefined ||
     (typeof type === 'string' &&
       (TASK_TYPES as readonly string[]).includes(type));
+  const isPriorityValid =
+    priority === undefined ||
+    (typeof priority === 'string' &&
+      (TASK_PRIORITIES as readonly string[]).includes(priority));
+  const isAssigneeValid =
+    assignee === undefined || assignee === null || typeof assignee === 'string';
   const isArchivedValid = archived === undefined || typeof archived === 'boolean';
 
   return (
@@ -38,8 +39,9 @@ export function isValidTask(task: unknown): boolean {
     isDescriptionValid &&
     isStatusValid &&
     isCreatedAtValid &&
-    isDueDateValid &&
     isTypeValid &&
+    isPriorityValid &&
+    isAssigneeValid &&
     isArchivedValid
   );
 }
@@ -51,7 +53,6 @@ export function parseTask(data: Record<string, unknown>): ITask {
     description: (data.description as string) || '',
     status: data.status as TaskStatus,
     createdAt: new Date(data.createdAt as string),
-    dueDate: data.dueDate ? new Date(data.dueDate as string) : undefined,
     trackId:
       typeof data.trackId === 'string' && data.trackId
         ? data.trackId
@@ -59,6 +60,13 @@ export function parseTask(data: Record<string, unknown>): ITask {
     ...(typeof data.type === 'string' &&
     (TASK_TYPES as readonly string[]).includes(data.type)
       ? { type: data.type as ITask['type'] }
+      : {}),
+    ...(typeof data.priority === 'string' &&
+    (TASK_PRIORITIES as readonly string[]).includes(data.priority)
+      ? { priority: data.priority as ITask['priority'] }
+      : {}),
+    ...(typeof data.assignee === 'string' && data.assignee
+      ? { assignee: data.assignee }
       : {}),
     ...(data.archived ? { archived: true } : {}),
   };

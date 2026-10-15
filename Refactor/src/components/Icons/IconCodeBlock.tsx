@@ -2,7 +2,7 @@ import type { SVGProps } from 'react';
 
 export function IconCodeBlock(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
       <path
         d="M15.908 5.91906C16.1394 5.4176 15.9205 4.82348 15.4191 4.59204C14.9176 4.3606 14.3235 4.57949 14.092 5.08094L8.09204 18.0809C7.8606 18.5824 8.07949 19.1765 8.58094 19.408C9.08239 19.6394 9.67652 19.4205 9.90796 18.9191L15.908 5.91906Z"
         fill="currentColor"

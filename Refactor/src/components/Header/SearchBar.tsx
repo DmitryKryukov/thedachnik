@@ -19,7 +19,7 @@ export function SearchBar({ value, onChange, inputRef }: SearchBarProps) {
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <IconSearch className="icon--search" />
+      <IconSearch className="icon--search icon-24" />
       {value && (
         <button
           type="button"
@@ -27,7 +27,7 @@ export function SearchBar({ value, onChange, inputRef }: SearchBarProps) {
           aria-label="Очистить поиск"
           onClick={() => onChange('')}
         >
-          <IconCross />
+          <IconCross className="icon-20" />
         </button>
       )}
     </div>

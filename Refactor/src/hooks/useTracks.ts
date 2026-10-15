@@ -40,10 +40,6 @@ export function useTracks() {
     [],
   );
 
-  const deleteTrack = useCallback((id: string): void => {
-    setTracks((prev) => prev.filter((track) => track.id !== id));
-  }, []);
-
   const insertTrack = useCallback((track: ITrack, index: number): void => {
     setTracks((prev) => {
       const next = [...prev];
@@ -73,6 +69,36 @@ export function useTracks() {
     });
   }, []);
 
+  const insertTrackForDuplicate = useCallback(
+    (newTrack: ITrack, activeIndex: number): void => {
+      setTracks((prev) => {
+        const actives = prev.filter((track) => !track.archived);
+        const clamped = Math.max(0, Math.min(activeIndex, actives.length));
+
+        let seen = 0;
+        let inserted = false;
+        const result: ITrack[] = [];
+        for (const track of prev) {
+          if (track.archived) {
+            result.push(track);
+            continue;
+          }
+          if (seen === clamped) {
+            result.push(newTrack);
+            inserted = true;
+          }
+          result.push(track);
+          seen += 1;
+        }
+        if (!inserted) {
+          result.push(newTrack);
+        }
+        return result;
+      });
+    },
+    [],
+  );
+
   const archiveTrack = useCallback((id: string): void => {
     setTracks((prev) =>
       prev.map((track) => (track.id === id ? { ...track, archived: true } : track)),
@@ -87,10 +113,10 @@ export function useTracks() {
     tracks,
     createTrack,
     renameTrack,
-    deleteTrack,
     insertTrack,
     archiveTrack,
     moveTrack,
+    insertTrackForDuplicate,
     restoreTracks,
   };
 }

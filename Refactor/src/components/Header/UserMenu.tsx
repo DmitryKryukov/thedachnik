@@ -114,7 +114,7 @@ export function UserMenu({
               onClick={close}
             >
               <span className="user-menu__item-label">Управление аккаунтом</span>
-              <IconArrowUpRight className="user-menu__item-icon" />
+              <IconArrowUpRight className="user-menu__item-icon icon-16" />
             </button>
 
             <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function UserMenu({
               onClick={onExportBoard}
             >
               <span className="user-menu__item-label">Экспортировать...</span>
-              <IconShareIos className="user-menu__item-icon" width={16} height={16} />
+              <IconShareIos className="user-menu__item-icon icon-16" />
             </button>
 
             <div className="user-menu__divider" aria-hidden="true" />
@@ -170,7 +170,7 @@ export function UserMenu({
               }}
             >
               <span className="user-menu__item-label">Выйти</span>
-              <IconLogOut className="user-menu__item-icon" width={16} height={16} />
+              <IconLogOut className="user-menu__item-icon icon-16" />
             </button>
           </div>
         </>

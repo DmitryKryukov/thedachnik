@@ -53,7 +53,7 @@ export function ModalShell({
             aria-label="Закрыть"
             onClick={onClose}
           >
-            <IconCross />
+            <IconCross className="icon-24" />
           </button>
         </header>
         {divider && <div className="modal__divider" />}

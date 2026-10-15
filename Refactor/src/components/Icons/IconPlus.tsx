@@ -2,32 +2,16 @@ import type { SVGProps } from 'react';
 
 export function IconPlus(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <g opacity="0.38" filter="url(#filter0_f_8_9)">
-        <path
-          d="M16 4L19.3941 12.6059L28 16L19.3941 19.3941L16 28L12.6059 19.3941L4 16L12.6059 12.6059L16 4Z"
-          style={{ fill: 'var(--accent-primary)' }}
-        />
-      </g>
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      {...props}
+    >
       <path
-        d="M15 17V26H17V17H26V15H17V6H15V15H6V17H15Z"
-        style={{ fill: 'var(--accent-primary)' }}
+        d="M10.8333 4.16667C10.8333 3.70643 10.4602 3.33333 10 3.33333C9.53976 3.33333 9.16667 3.70643 9.16667 4.16667V9.16667H4.16667C3.70643 9.16667 3.33333 9.53976 3.33333 10C3.33333 10.4602 3.70643 10.8333 4.16667 10.8333H9.16667V15.8333C9.16667 16.2936 9.53976 16.6667 10 16.6667C10.4602 16.6667 10.8333 16.2936 10.8333 15.8333V10.8333H15.8333C16.2936 10.8333 16.6667 10.4602 16.6667 10C16.6667 9.53976 16.2936 9.16667 15.8333 9.16667H10.8333V4.16667Z"
+        fill="currentColor"
       />
-      <defs>
-        <filter
-          id="filter0_f_8_9"
-          x="0"
-          y="0"
-          width="32"
-          height="32"
-          filterUnits="userSpaceOnUse"
-          colorInterpolationFilters="sRGB"
-        >
-          <feFlood floodOpacity="0" result="BackgroundImageFix" />
-          <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
-          <feGaussianBlur stdDeviation="2" result="effect1_foregroundBlur_8_9" />
-        </filter>
-      </defs>
     </svg>
   );
 }

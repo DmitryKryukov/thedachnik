@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export type AnchorSide = 'top' | 'bottom' | 'left' | 'right';
-export type AnchorAlign = 'start' | 'end';
+type AnchorSide = 'top' | 'bottom' | 'left' | 'right';
+type AnchorAlign = 'start' | 'end';
 
 export interface AnchorRect {
   top: number;
@@ -10,7 +10,7 @@ export interface AnchorRect {
   right: number;
 }
 
-export interface SmartAnchorPlacement {
+interface SmartAnchorPlacement {
   side: AnchorSide;
   align: AnchorAlign;
 }
@@ -36,6 +36,8 @@ interface UseSmartAnchorReturn {
   ready: boolean;
   /** Итоговые fixed-координаты. */
   style: { left: number; top: number } | null;
+  /** Сторона, которую реально выбрали (после флипов). */
+  side: AnchorSide;
 }
 
 function fits(
@@ -111,17 +113,22 @@ export function useSmartAnchor({
 }: UseSmartAnchorOptions): UseSmartAnchorReturn {
   const targetRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<{ left: number; top: number } | null>(null);
-  const lastStyleRef = useRef<{ left: number; top: number } | null>(null);
+  const [side, setSide] = useState<AnchorSide>(placement.side);
+  const lastRef = useRef<{ left: number; top: number; side: AnchorSide } | null>(
+    null,
+  );
 
   useLayoutEffect(() => {
     const el = targetRef.current;
     if (!el) return;
 
-    const apply = (next: { left: number; top: number }) => {
-      const last = lastStyleRef.current;
-      if (last && last.left === next.left && last.top === next.top) return;
-      lastStyleRef.current = next;
-      setStyle(next);
+    const apply = (left: number, top: number, chosenSide: AnchorSide) => {
+      const last = lastRef.current;
+      if (last && last.left === left && last.top === top && last.side === chosenSide)
+        return;
+      lastRef.current = { left, top, side: chosenSide };
+      setStyle({ left, top });
+      setSide(chosenSide);
     };
 
     const measure = () => {
@@ -150,7 +157,7 @@ export function useSmartAnchor({
           viewportHeight,
         )
       ) {
-        apply({ left: preferred.left, top: preferred.top });
+        apply(preferred.left, preferred.top, placement.side);
         return;
       }
 
@@ -177,7 +184,7 @@ export function useSmartAnchor({
           viewportHeight,
         )
       ) {
-        apply({ left: flipped.left, top: flipped.top });
+        apply(flipped.left, flipped.top, flipHorizontal);
         return;
       }
 
@@ -199,20 +206,19 @@ export function useSmartAnchor({
           viewportHeight,
         )
       ) {
-        apply({ left: vertical.left, top: vertical.top });
+        apply(vertical.left, vertical.top, flipVertical);
         return;
       }
 
-      apply(
-        clamp(
-          preferred.left,
-          preferred.top,
-          width,
-          height,
-          viewportWidth,
-          viewportHeight,
-        ),
+      const clamped = clamp(
+        preferred.left,
+        preferred.top,
+        width,
+        height,
+        viewportWidth,
+        viewportHeight,
       );
+      apply(clamped.left, clamped.top, placement.side);
     };
 
     measure();
@@ -224,5 +230,6 @@ export function useSmartAnchor({
     targetRef,
     ready: style !== null,
     style,
+    side,
   };
 }

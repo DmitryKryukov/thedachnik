@@ -30,7 +30,7 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
                 checked={value === mode}
                 onChange={() => onChange(mode)}
               />
-              <Icon className="theme-select__icon" />
+              <Icon className="theme-select__icon icon-40" />
               <span className="theme-select__label">{themeLabels[mode]}</span>
             </label>
           );

@@ -80,6 +80,46 @@ interface DropTarget {
   isEnd: boolean;
 }
 
+interface DuplicateDrop {
+  index: number;
+  target: DropTarget | null;
+}
+
+function findDuplicateDrop(
+  trackElement: HTMLElement,
+  y: number,
+): DuplicateDrop {
+  const cards = Array.from(
+    trackElement.querySelectorAll<HTMLElement>('[data-task-id]'),
+  ).sort(
+    (a, b) =>
+      a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+  );
+
+  let index = 0;
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    if (y > rect.top + rect.height / 2) {
+      index += 1;
+    }
+  }
+
+  if (cards.length === 0) return { index: 0, target: null };
+  if (index >= cards.length) {
+    return {
+      index,
+      target: {
+        taskId: cards[cards.length - 1].dataset.taskId as string,
+        isEnd: true,
+      },
+    };
+  }
+  return {
+    index,
+    target: { taskId: cards[index].dataset.taskId as string, isEnd: false },
+  };
+}
+
 function findDropTarget(
   trackElement: HTMLElement,
   y: number,
@@ -128,10 +168,15 @@ function findDropTarget(
 
 interface UseTaskDragOptions {
   onMoveTask: (taskId: string, trackId: string, index?: number) => void;
+  onDuplicateTask: (task: ITask, trackId: string, index: number) => void;
   onDragStart?: () => void;
 }
 
-export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
+export function useTaskDrag({
+  onMoveTask,
+  onDuplicateTask,
+  onDragStart,
+}: UseTaskDragOptions) {
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -157,6 +202,7 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
         document.removeEventListener('pointerup', handleUp);
         document.removeEventListener('pointercancel', handleCancel);
         document.body.classList.remove('is-dragging');
+        document.body.classList.remove('is-alt-copy');
         cleanupRef.current = null;
       };
 
@@ -173,6 +219,7 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
           }
           moved = true;
           document.body.classList.add('is-dragging');
+          document.body.classList.toggle('is-alt-copy', event.altKey);
           setDrag({
             task,
             width: rect.width,
@@ -191,6 +238,7 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
             e.clientX - startX,
           )}deg)`;
         }
+        document.body.classList.toggle('is-alt-copy', e.altKey);
         const nextTrackId =
           findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
         autoScrollTrack(e.clientY);
@@ -199,7 +247,9 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           if (trackElement) {
             setDropTarget(
-              findDropTarget(trackElement, e.clientY, task.id),
+              e.altKey
+                ? findDuplicateDrop(trackElement, e.clientY).target
+                : findDropTarget(trackElement, e.clientY, task.id),
             );
           }
         } else {
@@ -214,8 +264,16 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           const trackId = trackElement?.dataset.trackId;
           if (trackElement && trackId) {
-            const index = findDropIndex(trackElement, e.clientY, task.id);
-            onMoveTask(task.id, trackId, index);
+            if (e.altKey) {
+              const index = findDuplicateDrop(
+                trackElement,
+                e.clientY,
+              ).index;
+              onDuplicateTask(task, trackId, index);
+            } else {
+              const index = findDropIndex(trackElement, e.clientY, task.id);
+              onMoveTask(task.id, trackId, index);
+            }
           }
         }
         reset();
@@ -231,7 +289,7 @@ export function useTaskDrag({ onMoveTask, onDragStart }: UseTaskDragOptions) {
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTask, onDragStart],
+    [onMoveTask, onDuplicateTask, onDragStart],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);

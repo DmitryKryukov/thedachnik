@@ -2,7 +2,7 @@ import type { SVGProps } from 'react';
 
 export function IconPencil(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
       <path
         d="M15.0251 3.2678C16.3919 1.90097 18.608 1.90097 19.9748 3.2678L20.7322 4.02516C22.099 5.392 22.099 7.60808 20.7322 8.97491L19.0606 10.6465L13.3535 4.93938L15.0251 3.2678Z"
         fill="currentColor"

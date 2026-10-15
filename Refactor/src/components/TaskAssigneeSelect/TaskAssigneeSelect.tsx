@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { ASSIGNEES, Assignee } from '../../types/task';
+import { IconChevronDown } from '../Icons';
+import { assigneeAvatars, assigneeColorClass } from '../../utils/assigneeAvatars';
+
+interface TaskAssigneeSelectProps {
+  value: string | null;
+  onChange: (value: string | null) => void;
+}
+
+export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isOpen]);
+
+  const handleSelect = (assignee: string | null) => {
+    onChange(assignee);
+    setIsOpen(false);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setIsOpen(false);
+    }
+  };
+
+  return (
+    <div className="assignee-select" ref={rootRef} onKeyDown={handleKeyDown}>
+      <button
+        type="button"
+        className={`assignee-select__trigger${isOpen ? ' assignee-select__trigger--open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <span
+          className={`assignee-select__avatar${
+            value && assigneeColorClass[value as Assignee]
+              ? ` ${assigneeColorClass[value as Assignee]}`
+              : ''
+          }`}
+          aria-hidden="true"
+        >
+          {value ? (
+            assigneeAvatars[value as Assignee] ? (
+              <img src={assigneeAvatars[value as Assignee]} alt="" />
+            ) : (
+              value.charAt(0)
+            )
+          ) : (
+            ''
+          )}
+        </span>
+        <span
+          className={`assignee-select__label${
+            value ? '' : ' assignee-select__label--empty'
+          }`}
+        >
+          {value ?? 'Не назначен'}
+        </span>
+        <IconChevronDown className="assignee-select__chevron" />
+      </button>
+
+      {isOpen && (
+        <ul className="assignee-select__list" role="listbox">
+          <li className="assignee-select__item" role="option" aria-selected={value === null}>
+            <button
+              type="button"
+              className={`assignee-select__option${
+                value === null ? ' assignee-select__option--selected' : ''
+              }`}
+              onClick={() => handleSelect(null)}
+            >
+              <span className="assignee-select__option-avatar" aria-hidden="true" />
+              <span className="assignee-select__option-name">Не назначен</span>
+            </button>
+          </li>
+          {ASSIGNEES.map((name) => (
+            <li
+              key={name}
+              className="assignee-select__item"
+              role="option"
+              aria-selected={value === name}
+            >
+              <button
+                type="button"
+                className={`assignee-select__option${
+                  value === name ? ' assignee-select__option--selected' : ''
+                }`}
+                onClick={() => handleSelect(name)}
+              >
+                <span
+                  className={`assignee-select__option-avatar ${assigneeColorClass[name as Assignee]}`}
+                  aria-hidden="true"
+                >
+                  <img src={assigneeAvatars[name as Assignee]} alt="" />
+                </span>
+                <span className="assignee-select__option-name">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

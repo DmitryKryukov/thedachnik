@@ -148,6 +148,14 @@ export function useGrabScroll<T extends HTMLElement>(): UseGrabScrollReturn<T> {
   }, []);
 
   useEffect(() => {
+    const reset = () => {
+      shiftRef.current = false;
+      draggingRef.current = false;
+      setIsShift(false);
+      setIsDragging(false);
+      cancelAnimation();
+      clearRubber();
+    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Shift' && !shiftRef.current) {
         shiftRef.current = true;
@@ -156,19 +164,22 @@ export function useGrabScroll<T extends HTMLElement>(): UseGrabScrollReturn<T> {
     };
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.key === 'Shift' && shiftRef.current) {
-        shiftRef.current = false;
-        draggingRef.current = false;
-        setIsShift(false);
-        setIsDragging(false);
-        cancelAnimation();
-        clearRubber();
+        reset();
       }
     };
+    // Нативный диалог (например, системный файловый пикер) перехватывает
+    // keyup зажатого Shift, когда окно теряет фокус. Из-за этого режим
+    // перетаскивания остаётся «залипшим» после возврата в приложение.
+    // Сбрасываем состояние по blur: снятие Shift во внешнем диалоге — это
+    // всё равно отпускание клавиши.
+    const handleBlur = () => reset();
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
     };
   }, []);
 

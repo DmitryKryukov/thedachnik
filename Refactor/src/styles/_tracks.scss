@@ -103,8 +103,6 @@
 
 .track__icon {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
   transform: rotate(-6deg);
   color: var(--foreground-body);
 }
@@ -246,6 +244,41 @@
   animation: popover-in var(--ease-out-quint) 0.2s both;
 }
 
+.track-sort-menu {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+}
+
+.track-sort-menu__box {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background-base);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  animation: popover-in var(--ease-out-quint) 0.2s both;
+}
+
+.track-sort-menu__bridge {
+  position: absolute;
+  top: 0;
+  height: 48px;
+  width: 14px;
+  pointer-events: auto;
+}
+
+.track-sort-menu__bridge--right {
+  left: -14px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.track-sort-menu__bridge--left {
+  right: -14px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
 .track-menu__divider {
   height: 1px;
   min-width: 1px;
@@ -311,18 +344,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.track-menu__subheader {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 16px 16px 4px;
-  color: var(--foreground-dim);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 12px;
-  font-weight: 600;
 }
 
 .track-menu__item--danger {
@@ -454,8 +475,6 @@
 
 .track__new-icon {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
   color: var(--foreground-dim);
 }
 
@@ -538,5 +557,13 @@ body.is-dragging {
   * {
     cursor: grabbing;
     pointer-events: none;
+  }
+}
+
+body.is-dragging.is-alt-copy {
+  cursor: copy;
+
+  * {
+    cursor: copy;
   }
 }

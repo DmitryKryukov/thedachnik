@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const DESKTOP_QUERY = '(min-width: 1151px)';
+const DESKTOP_QUERY = '(min-width: 1151px)';
 
 export function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>

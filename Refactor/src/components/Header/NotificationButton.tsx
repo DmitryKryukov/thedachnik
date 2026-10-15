@@ -56,7 +56,7 @@ export function NotificationButton() {
         onClick={handleClick}
         onAnimationEnd={() => setIsShaking(false)}
       >
-        {doNotDisturb ? <IconNotificationSlip className="origin-top-center" /> : <IconNotification className="origin-top-center" />}
+        {doNotDisturb ? <IconNotificationSlip className="origin-top-center icon-24" /> : <IconNotification className="origin-top-center icon-24" />}
       </button>
 
       {isOpen && (

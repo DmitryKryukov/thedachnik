@@ -1,15 +1,12 @@
 import type { MouseEvent, PointerEvent } from 'react';
 import { ITask } from '../../types/task';
-import { isBeforeNow } from '../../utils/date';
 import { TaskCard } from './TaskCard';
 
 interface TaskItemProps {
   task: ITask;
-  now: Date;
   draggingTaskId?: string | null;
   dropGapClass?: string;
   onEdit: (task: ITask) => void;
-  onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onCardPointerDown?: (event: PointerEvent<HTMLElement>, task: ITask) => void;
   onContextMenu?: (event: MouseEvent<HTMLElement>, task: ITask) => void;
@@ -17,7 +14,6 @@ interface TaskItemProps {
 
 export function TaskItem({
   task,
-  now,
   draggingTaskId,
   dropGapClass = '',
   onEdit,
@@ -25,10 +21,8 @@ export function TaskItem({
   onCardPointerDown,
   onContextMenu,
 }: TaskItemProps) {
-  const isOverdue = Boolean(task.dueDate && !isBeforeNow(task.dueDate));
   const taskClassNames = [
     'task',
-    isOverdue ? 'task--overdue' : '',
     task.id === draggingTaskId ? 'task--drag-source' : '',
     dropGapClass,
   ]
@@ -51,7 +45,7 @@ export function TaskItem({
       onPointerDown={(event) => onCardPointerDown?.(event, task)}
       onContextMenu={(event) => onContextMenu?.(event, task)}
     >
-      <TaskCard task={task} now={now} onToggleStatus={onToggleStatus} />
+      <TaskCard task={task} onToggleStatus={onToggleStatus} />
     </li>
   );
 }

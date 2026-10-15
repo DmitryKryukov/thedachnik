@@ -13,7 +13,6 @@ import { SettingsModal } from '../../components/Modals/SettingsModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../components/Modals/TrackEditModal';
 import { IconTrackAdd } from '../../components/Icons';
-import { useNow } from '../../hooks/useNow';
 import { useTasks } from '../../hooks/useTasks';
 import { useTracks } from '../../hooks/useTracks';
 import { useTaskDrag } from '../../hooks/useTaskDrag';
@@ -25,12 +24,10 @@ import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ITrack, TrackColor, TrackIcon, TrackSort } from '../../types/track';
 import { ThemeMode } from '../../types/theme';
 import {
-  loadDeleteTasksWithTrack,
-  saveDeleteTasksWithTrack,
   loadMarkCopyOnDuplicate,
   saveMarkCopyOnDuplicate,
 } from '../../utils/settingsStorage';
-import { downloadBoard, readBoardFile, serializeBoard } from '../../utils/boardStorage';
+import { downloadBoard, isFileSystemAccessSupported, readBoardFile, saveBoardWithFilePicker, serializeBoard } from '../../utils/boardStorage';
 import { TaskContextMenu } from '../../components/TaskList/TaskContextMenu';
 
 interface TaskManagerProps {
@@ -52,26 +49,24 @@ export function TaskManager({
     tracks,
     createTrack,
     renameTrack,
-    deleteTrack,
     insertTrack,
     archiveTrack,
     moveTrack,
+    insertTrackForDuplicate,
     restoreTracks,
   } = useTracks();
   const {
     tasks,
     createTask,
     updateTask,
-    deleteTask,
     archiveTask,
-    deleteTasksFromTrack,
     addTasks,
     archiveTasksFromTrack,
     sortTasksInTrack,
     toggleTaskStatus,
     moveTask,
-    reassignTasks,
     restoreTasks,
+    insertTask,
     insertTaskAfter,
   } = useTasks(tracks);
   const { capture, undo, redo } = useUndo();
@@ -95,8 +90,40 @@ export function TaskManager({
       undoStateRef.current.tracks.filter((track) => !track.archived),
       undoStateRef.current.tasks.filter((task) => !task.archived),
     );
-    downloadBoard('board', content);
+    downloadBoard('Thedachnik', content);
   };
+
+  const RESERVE_TRACK_NAME = 'Резерв';
+  const RESERVE_EXPORT_FILENAME = 'Rezerv';
+
+  const handleExportReserve = useCallback(async () => {
+    const reserveTrack = undoStateRef.current.tracks.find(
+      (track) => !track.archived && track.name === RESERVE_TRACK_NAME,
+    );
+    if (!reserveTrack) {
+      showToast('Трек «Резерв» не найден');
+      return;
+    }
+    const reserveTasks = undoStateRef.current.tasks.filter(
+      (task) => !task.archived && task.trackId === reserveTrack.id,
+    );
+    const content = serializeBoard([reserveTrack], reserveTasks);
+
+    if (!isFileSystemAccessSupported()) {
+      downloadBoard(RESERVE_EXPORT_FILENAME, content);
+      showToast('Файл скачан в «Загрузки» — браузер не поддерживает запись в папку');
+      return;
+    }
+    try {
+      const saved = await saveBoardWithFilePicker(RESERVE_EXPORT_FILENAME, content);
+      if (saved) {
+        showToast('Трек «Резерв» экспортирован в файл');
+      }
+    } catch (error) {
+      console.error('Ошибка экспорта трека «Резерв»:', error);
+      showToast('Не удалось экспортировать трек «Резерв»');
+    }
+  }, [showToast]);
 
   const handleImportBoard = (file: File) => {
     void readBoardFile(file).then((board) => {
@@ -127,9 +154,47 @@ export function TaskManager({
     moveTrack(trackId, targetIndex);
   };
 
+  const handleDuplicateTaskDrag = (
+    task: ITask,
+    trackId: string,
+    index: number,
+  ) => {
+    captureUndo('Дублирование задачи отменено');
+    const duplicate = { ...cloneTask(task), trackId };
+    if (markCopyOnDuplicate) {
+      duplicate.title = `${duplicate.title} (копия)`;
+    }
+    insertTask(duplicate, trackId, index);
+    showToast('Задача продублирована');
+  };
+
+  const handleDuplicateTrackDrag = (track: ITrack, targetIndex: number) => {
+    captureUndo('Дублирование трека отменено');
+    const suffix = markCopyOnDuplicate ? ' (копия)' : '';
+    const newTrackId = crypto.randomUUID();
+    const newTrack: ITrack = {
+      id: newTrackId,
+      name: `${track.name}${suffix}`,
+      ...(track.color ? { color: track.color } : {}),
+      ...(track.icon ? { icon: track.icon } : {}),
+    };
+    const newTasks: ITask[] = tasks
+      .filter((task) => task.trackId === track.id && !task.archived)
+      .map((task) => ({
+        ...task,
+        id: crypto.randomUUID(),
+        trackId: newTrackId,
+        title: `${task.title}${suffix}`,
+      }));
+    insertTrackForDuplicate(newTrack, targetIndex);
+    addTasks(newTasks);
+    showToast('Трек продублирован');
+  };
+
   const { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging } =
     useTaskDrag({
       onMoveTask: handleMoveTask,
+      onDuplicateTask: handleDuplicateTaskDrag,
       onDragStart: () => setContextMenu(null),
     });
 
@@ -139,8 +204,11 @@ export function TaskManager({
     startTrackDrag,
     wasDragging: wasTrackDragging,
     targetIndex: trackDropIndex,
+    duplicateIndex: trackDuplicateIndex,
+    isCopy: trackIsCopy,
   } = useTrackDrag({
     onMoveTrack: handleMoveTrack,
+    onDuplicateTrack: handleDuplicateTrackDrag,
   });
 
   const [searchValue, setSearchValue] = useState('');
@@ -152,9 +220,6 @@ export function TaskManager({
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [editingTrack, setEditingTrack] = useState<ITrack | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [deleteTasksWithTrack, setDeleteTasksWithTrack] = useState<boolean>(() =>
-    loadDeleteTasksWithTrack(),
-  );
   const [markCopyOnDuplicate, setMarkCopyOnDuplicate] = useState<boolean>(() =>
     loadMarkCopyOnDuplicate(),
   );
@@ -165,8 +230,6 @@ export function TaskManager({
   const [clipboardTasks, setClipboardTasks] = useState<ITask[]>([]);
 
   const tracksScroller = useGrabScroll<HTMLDivElement>();
-
-  const now = useNow(60_000);
 
   const activeTasks = useMemo(
     () => tasks.filter((task) => !task.archived),
@@ -251,20 +314,15 @@ export function TaskManager({
     closeTrackModal();
   };
 
-  const handleDeleteTasksWithTrackChange = (next: boolean) => {
-    setDeleteTasksWithTrack(next);
-    saveDeleteTasksWithTrack(next);
-  };
-
   const handleMarkCopyOnDuplicateChange = (next: boolean) => {
     setMarkCopyOnDuplicate(next);
     saveMarkCopyOnDuplicate(next);
   };
 
-  const handleDeleteTask = (id: string) => {
-    captureUndo('Удаление задачи отменено');
-    deleteTask(id);
-    showToast('Задача удалена');
+  const handleArchiveTask = (id: string) => {
+    captureUndo('Архивация задачи отменена');
+    archiveTask(id);
+    showToast('Задача архивирована');
   };
 
   const handleToggleTaskStatus = (id: string) => {
@@ -306,7 +364,7 @@ export function TaskManager({
     if (!contextMenu) return;
     captureUndo('Вырезание задачи отменено');
     setClipboardTasks([contextMenu.task]);
-    deleteTask(contextMenu.task.id);
+    archiveTask(contextMenu.task.id);
     showToast('Задача вырезана');
   };
 
@@ -354,7 +412,7 @@ export function TaskManager({
     }
     captureUndo('Вырезание задач отменено');
     setClipboardTasks(trackTasks);
-    trackTasks.forEach((task) => deleteTask(task.id));
+    trackTasks.forEach((task) => archiveTask(task.id));
     showToast(`Задачи вырезаны: ${trackTasks.length}`);
   };
 
@@ -386,22 +444,6 @@ export function TaskManager({
     renameTrack(trackId, name, color, icon);
   };
 
-  const handleDeleteTrack = (trackId: string) => {
-    captureUndo('Удаление трека отменено');
-    const fallbackTrack = tracks.find((track) => track.id !== trackId);
-    if (fallbackTrack) {
-      if (deleteTasksWithTrack) {
-        deleteTasksFromTrack(trackId);
-      } else {
-        reassignTasks(trackId, fallbackTrack.id);
-      }
-    } else {
-      deleteTasksFromTrack(trackId);
-    }
-    deleteTrack(trackId);
-    showToast('Трек удалён');
-  };
-
   const handleDuplicateTrack = (track: ITrack) => {
     captureUndo('Дублирование трека отменено');
     const index = tracks.findIndex((item) => item.id === track.id);
@@ -419,7 +461,7 @@ export function TaskManager({
         ...task,
         id: crypto.randomUUID(),
         trackId: newTrackId,
-        name: `${task.title}${suffix}`,
+        title: `${task.title}${suffix}`,
       }));
     insertTrack(newTrack, index + 1);
     addTasks(newTasks);
@@ -468,20 +510,19 @@ export function TaskManager({
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey)) return;
-      const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea')) return;
-      if (event.shiftKey && key === 'z') {
+      if (event.shiftKey && event.code === 'KeyZ') {
         event.preventDefault();
         handleRedo();
         return;
       }
-      if (key === 'y') {
+      if (event.code === 'KeyY') {
         event.preventDefault();
         handleRedo();
         return;
       }
-      if (!event.shiftKey && key === 'z') {
+      if (!event.shiftKey && event.code === 'KeyZ') {
         event.preventDefault();
         handleUndo();
       }
@@ -492,7 +533,7 @@ export function TaskManager({
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!event.shiftKey || event.key.toLowerCase() !== 't') return;
+      if (!event.shiftKey || event.code !== 'KeyT') return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea')) return;
       event.preventDefault();
@@ -501,6 +542,18 @@ export function TaskManager({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!event.shiftKey || event.code !== 'KeyS') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea')) return;
+      event.preventDefault();
+      void handleExportReserve();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [handleExportReserve]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -567,7 +620,18 @@ export function TaskManager({
     : taskSourceTrack?.color;
 
   const getTrackDropGapClass = (track: ITrack): string => {
-    if (!trackDrag || trackDropIndex == null) return '';
+    if (!trackDrag) return '';
+    if (trackIsCopy && trackDuplicateIndex != null) {
+      const idx = activeTracks.findIndex((item) => item.id === track.id);
+      if (trackDuplicateIndex === idx) return 'track--drop-gap';
+      if (
+        trackDuplicateIndex === activeTracks.length &&
+        idx === activeTracks.length - 1
+      ) {
+        return 'track--drop-gap-end';
+      }
+      return '';
+    }
     if (track.id === trackDrag.track.id) return '';
     if (trackDropIndex === sourceTrackIndex) return '';
     const others = activeTracks.filter((item) => item.id !== trackDrag.track.id);
@@ -612,7 +676,6 @@ export function TaskManager({
                     track={track}
                     tasks={tasksByTrack.get(track.id) ?? []}
                     taskCount={totalTasksByTrack.get(track.id) ?? 0}
-                    now={now}
                     emptyMessage={emptyMessage}
                     isDropTarget={targetTrackId === track.id}
                     isDragSource={trackDrag?.track.id === track.id}
@@ -621,7 +684,6 @@ export function TaskManager({
                     dropGapClass={getTrackDropGapClass(track)}
                     onAddTask={() => openNewTaskModal(track.id)}
                     onEdit={openEditTaskModal}
-                    onDelete={handleDeleteTask}
                     onToggleStatus={handleToggleTaskStatus}
                     onCardPointerDown={(event, task) => {
                       if (tracksScroller.isGrabMode) return;
@@ -651,7 +713,7 @@ export function TaskManager({
                 onClick={() => setIsTrackModalOpen(true)}
               >
                 <span className="track__new-label">Новый трек</span>
-                <IconTrackAdd className="track__new-icon" />
+                <IconTrackAdd className="track__new-icon icon-24" />
               </button>
             </div>
           </div>
@@ -664,8 +726,8 @@ export function TaskManager({
         instantOverlay={taskModalFromFocus}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
-        onDelete={(id) => {
-          handleDeleteTask(id);
+        onArchive={(id) => {
+          handleArchiveTask(id);
           closeModal();
         }}
       />
@@ -674,10 +736,8 @@ export function TaskManager({
         open={isSettingsOpen}
         userName={userName}
         theme={theme}
-        deleteTasksWithTrack={deleteTasksWithTrack}
         markCopyOnDuplicate={markCopyOnDuplicate}
         onThemeChange={onThemeChange}
-        onDeleteTasksWithTrackChange={handleDeleteTasksWithTrackChange}
         onMarkCopyOnDuplicateChange={handleMarkCopyOnDuplicateChange}
         onSave={onUpdateUser}
         onClose={closeSettings}
@@ -694,7 +754,7 @@ export function TaskManager({
         track={editingTrack ?? undefined}
         onClose={closeTrackEditModal}
         onSave={handleRenameTrack}
-        onDelete={handleDeleteTrack}
+        onArchive={handleArchiveTrack}
       />
 
       {drag && (
@@ -718,7 +778,7 @@ export function TaskManager({
             }
           >
             <div className="task task--drag-source">
-              <TaskCard task={drag.task} now={now} />
+              <TaskCard task={drag.task} />
             </div>
           </div>
         </div>
@@ -737,14 +797,12 @@ export function TaskManager({
             track={trackDrag.track}
             tasks={tasksByTrack.get(trackDrag.track.id) ?? []}
             taskCount={totalTasksByTrack.get(trackDrag.track.id) ?? 0}
-            now={now}
             emptyMessage={emptyMessage}
             isDropTarget={false}
             isDragSource={false}
             draggingTaskId={null}
             onAddTask={() => {}}
             onEdit={() => {}}
-            onDelete={() => {}}
             onToggleStatus={() => {}}
             onCardPointerDown={() => {}}
             onTaskContextMenu={() => {}}
@@ -797,7 +855,6 @@ export function TaskManager({
               >
                 <TaskCard
                   task={focusTask}
-                  now={now}
                   onToggleStatus={handleToggleTaskStatus}
                 />
               </div>

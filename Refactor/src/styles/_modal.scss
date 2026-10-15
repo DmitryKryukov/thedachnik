@@ -37,7 +37,7 @@
   flex-direction: column;
   padding: 0 16px;
   width: min(560px, 100%);
-  height: calc(100lvh - 200px);
+  height: calc(100lvh - 16px);
   background-color: var(--background-base);
   border-radius: 32px 32px 0 0;
   overflow: hidden;
@@ -48,7 +48,7 @@
 .modal-header {
   position: relative;
   display: flex;
-  margin-right: -10px;
+  margin-right: -8px;
   padding-top: 16px;
   padding-bottom: 16px;
   align-items: center;
@@ -71,15 +71,24 @@
   position: absolute;
   right: 0;
   display: flex;
-  padding: 16px;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   background-color: transparent;
   border: none;
   border-radius: 50%;
   cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quint);
 
   &:hover,
   &:focus {
-    background-color: var(--background-body);
+    background-color: var(--background-card);
+
+    svg path {
+      fill: var(--foreground-body) !important;
+    }
   }
 }
 
@@ -105,6 +114,30 @@
   display: flex;
   align-items: center;
   margin-bottom: 8px;
+}
+
+// Раскладка модалки задачи: ряды «Тип задачи | Приоритет» и «Исполнитель».
+.task-modal {
+  gap: 12px;
+}
+
+.task-modal__row {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+
+  .form-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.task-modal__row--assignee {
+  margin-top: 8px;
+
+  .form-field {
+    flex: 0 1 262px;
+  }
 }
 
 .modal-footer {
@@ -147,8 +180,4 @@
   .button {
     border-radius: 16px;
   }
-}
-
-.icon--deadline {
-  scale: 1.25;
 }

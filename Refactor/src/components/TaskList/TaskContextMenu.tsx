@@ -61,7 +61,7 @@ export function TaskContextMenu({
     >
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onEdit)}>
         <span className="task-context-menu__item-label">Редактировать задачу</span>
-        <IconPencilFill className="task-context-menu__item-icon" />
+        <IconPencilFill className="task-context-menu__item-icon icon-16" />
       </button>
 
       <div className="task-context-menu__divider" aria-hidden="true" />

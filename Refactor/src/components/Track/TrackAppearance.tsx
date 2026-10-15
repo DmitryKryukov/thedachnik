@@ -41,7 +41,7 @@ export function TrackAppearance({
                 }`}
                 onClick={() => onIconChange(id)}
               >
-                <Icon className="track-appearance__chip-icon" />
+                <Icon className="track-appearance__chip-icon icon-24" />
               </button>
             );
           })}

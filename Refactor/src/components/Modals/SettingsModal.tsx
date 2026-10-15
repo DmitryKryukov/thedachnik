@@ -17,10 +17,8 @@ interface SettingsModalProps {
   open: boolean;
   userName: string;
   theme: ThemeMode;
-  deleteTasksWithTrack: boolean;
   markCopyOnDuplicate: boolean;
   onThemeChange: (theme: ThemeMode) => void;
-  onDeleteTasksWithTrackChange: (value: boolean) => void;
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSave: (name: string, password?: string) => void;
   onClose: () => void;
@@ -30,10 +28,8 @@ export function SettingsModal({
   open,
   userName,
   theme,
-  deleteTasksWithTrack,
   markCopyOnDuplicate,
   onThemeChange,
-  onDeleteTasksWithTrackChange,
   onMarkCopyOnDuplicateChange,
   onSave,
   onClose,
@@ -42,21 +38,18 @@ export function SettingsModal({
   const [password, setPassword] = useState('');
   const [nameError, setNameError] = useState('');
   const [themeDraft, setThemeDraft] = useState<ThemeMode>(theme);
-  const [deleteTasksDraft, setDeleteTasksDraft] = useState(deleteTasksWithTrack);
   const [markCopyDraft, setMarkCopyDraft] = useState(markCopyOnDuplicate);
 
   const themeOnOpenRef = useRef<ThemeMode>(theme);
-  const deleteTasksOnOpenRef = useRef(deleteTasksWithTrack);
   const markCopyOnOpenRef = useRef(markCopyOnDuplicate);
   const prevOpenRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const closeWithoutSaving = useCallback(() => {
     onThemeChange(themeOnOpenRef.current);
-    onDeleteTasksWithTrackChange(deleteTasksOnOpenRef.current);
     onMarkCopyOnDuplicateChange(markCopyOnOpenRef.current);
     onClose();
-  }, [onThemeChange, onDeleteTasksWithTrackChange, onMarkCopyOnDuplicateChange, onClose]);
+  }, [onThemeChange, onMarkCopyOnDuplicateChange, onClose]);
 
   useModalFocus({ open, onClose: closeWithoutSaving, firstFieldRef: nameInputRef });
 
@@ -67,22 +60,15 @@ export function SettingsModal({
       setNameError('');
       setThemeDraft(theme);
       themeOnOpenRef.current = theme;
-      setDeleteTasksDraft(deleteTasksWithTrack);
-      deleteTasksOnOpenRef.current = deleteTasksWithTrack;
       setMarkCopyDraft(markCopyOnDuplicate);
       markCopyOnOpenRef.current = markCopyOnDuplicate;
     }
     prevOpenRef.current = open;
-  }, [open, userName, theme, deleteTasksWithTrack, markCopyOnDuplicate]);
+  }, [open, userName, theme, markCopyOnDuplicate]);
 
   const handleThemeChange = (next: ThemeMode) => {
     setThemeDraft(next);
     onThemeChange(next);
-  };
-
-  const handleDeleteTasksChange = (next: boolean) => {
-    setDeleteTasksDraft(next);
-    onDeleteTasksWithTrackChange(next);
   };
 
   const handleMarkCopyChange = (next: boolean) => {
@@ -152,21 +138,7 @@ export function SettingsModal({
 
         <fieldset className="modal-content-group">
           <div className="modal-content-toogle-group">
-            <label className="toggle__lable" htmlFor="js-checkbox-delete-tasks">
-              При удалении трека удалять задачи
-            </label>
-            <input
-              id="js-checkbox-delete-tasks"
-              type="checkbox"
-              className="toggle"
-              name="checkbox-delete-tasks"
-              checked={deleteTasksDraft}
-              onChange={(event) => handleDeleteTasksChange(event.target.checked)}
-            />
-          </div>
-
-          <div className="modal-content-toogle-group">
-            <label className="toggle__lable" htmlFor="js-checkbox-mark-copy">
+            <label className="toggle__label" htmlFor="js-checkbox-mark-copy">
               Добавлять «копия» при дублировании
             </label>
             <input

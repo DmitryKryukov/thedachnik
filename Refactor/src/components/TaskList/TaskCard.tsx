@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_TASK_TYPE, ITask, TaskStatus, taskTypeLabels } from '../../types/task';
-import { relativeTimeFormat } from '../../utils/date';
-import { IconDeadline, IconShapeRhombus } from '../Icons';
+import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus, taskTypeLabels } from '../../types/task';
+import { taskTypeIcons } from '../Icons/taskTypeIcons';
+import { IconFireFill } from '../Icons';
+import { assigneeAvatars, assigneeColorClass } from '../../utils/assigneeAvatars';
 
 interface TaskCardProps {
   task: ITask;
-  now: Date;
   onToggleStatus?: (id: string) => void;
 }
 
-export function TaskCard({ task, now, onToggleStatus }: TaskCardProps) {
+export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || 'Без названия';
   const typeLabel = taskTypeLabels[task.type ?? DEFAULT_TASK_TYPE];
+  const TypeIcon = taskTypeIcons[task.type ?? DEFAULT_TASK_TYPE];
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [isTitleOverflow, setIsTitleOverflow] = useState(false);
@@ -40,21 +41,30 @@ export function TaskCard({ task, now, onToggleStatus }: TaskCardProps) {
           {title}
         </h3>
 
-        {task.description && (
-          <div className="task__description">{task.description}</div>
-        )}
-
         <div className="task__type">
-          <IconShapeRhombus className="task__type-icon" />
+          <TypeIcon className="task__type-icon icon-12" />
           <span className="task__type-label">{typeLabel}</span>
         </div>
 
-        {task.dueDate && (
-          <div className="task-due-date">
-            <span className="task-due-date__text">
-              {relativeTimeFormat(task.dueDate, now)}
+        {task.assignee && (
+          <div className="task__assignee">
+            <span
+              className={`task__assignee-avatar${
+                assigneeColorClass[task.assignee as Assignee]
+                  ? ` ${assigneeColorClass[task.assignee as Assignee]}`
+                  : ''
+              }`}
+              aria-hidden="true"
+            >
+              {assigneeAvatars[task.assignee as Assignee] ? (
+                <img
+                  src={assigneeAvatars[task.assignee as Assignee]}
+                  alt=""
+                />
+              ) : (
+                task.assignee.charAt(0)
+              )}
             </span>
-            <IconDeadline />
           </div>
         )}
       </div>
@@ -67,6 +77,12 @@ export function TaskCard({ task, now, onToggleStatus }: TaskCardProps) {
         onChange={() => onToggleStatus?.(task.id)}
         readOnly={!onToggleStatus}
       />
+
+      {task.priority === 'major' && (
+        <span className="task__priority" aria-label="Мажорный приоритет">
+          <IconFireFill className="icon-20" />
+        </span>
+      )}
     </>
   );
 }

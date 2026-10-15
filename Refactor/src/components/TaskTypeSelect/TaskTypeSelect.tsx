@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { TASK_TYPES, TaskType, taskTypeLabels } from '../../types/task';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
+import { IconChevronDown } from '../Icons';
 
 interface TaskTypeSelectProps {
   value: TaskType;
@@ -48,7 +49,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
       >
         <SelectedIcon className="task-type__trigger-icon" />
         <span className="task-type__trigger-label">{taskTypeLabels[value]}</span>
-        <span className="task-type__chevron" aria-hidden="true" />
+        <IconChevronDown className="task-type__chevron" />
       </button>
 
       {isOpen && (
@@ -56,7 +57,12 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
           {TASK_TYPES.map((type) => {
             const Icon = taskTypeIcons[type];
             return (
-              <li key={type} role="option" aria-selected={type === value}>
+              <li
+                key={type}
+                className="task-type__item"
+                role="option"
+                aria-selected={type === value}
+              >
                 <button
                   type="button"
                   className={`task-type__option${

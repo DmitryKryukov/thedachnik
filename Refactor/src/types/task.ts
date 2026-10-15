@@ -30,23 +30,41 @@ export const taskTypeLabels: Record<TaskType, string> = {
   other: 'Прочее',
 };
 
+export const TASK_PRIORITIES = ['minor', 'normal', 'major'] as const;
+
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const DEFAULT_TASK_PRIORITY: TaskPriority = 'normal';
+
+export const taskPriorityLabels: Record<TaskPriority, string> = {
+  minor: 'Мнр.',
+  normal: 'Норм.',
+  major: 'Мжр.',
+};
+
+export const ASSIGNEES = ['Ася', 'Влад', 'Дима', 'Оля'] as const;
+
+export type Assignee = (typeof ASSIGNEES)[number];
+
 export interface ITask {
   id: string;
   title: string;
   description: string;
   status: TaskStatus;
   createdAt: Date;
-  dueDate?: Date;
   trackId: string;
   type?: TaskType;
+  priority?: TaskPriority;
+  assignee?: string | null;
   archived?: boolean;
 }
 
 export interface TaskDraft {
   title: string;
   description: string;
-  dueDate?: Date;
   type?: TaskType;
+  priority?: TaskPriority;
+  assignee?: string | null;
 }
 
 export function getTaskStatuses(): TaskStatus[] {

@@ -28,9 +28,10 @@ export function useTasks(tracks: ITrack[]) {
       description: draft.description.trim(),
       status: TaskStatus.Open,
       createdAt: new Date(),
-      dueDate: draft.dueDate,
       trackId,
       type: draft.type,
+      priority: draft.priority,
+      assignee: draft.assignee,
     };
     setTasks((prev) => [task, ...prev]);
     return task;
@@ -44,16 +45,13 @@ export function useTasks(tracks: ITrack[]) {
               ...task,
               title: draft.title.trim(),
               description: draft.description.trim(),
-              dueDate: draft.dueDate,
               type: draft.type,
+              priority: draft.priority,
+              assignee: draft.assignee,
             }
           : task,
       ),
     );
-  }, []);
-
-  const deleteTask = useCallback((id: string): void => {
-    setTasks((prev) => prev.filter((task) => task.id !== id));
   }, []);
 
   const archiveTask = useCallback((id: string): void => {
@@ -97,17 +95,35 @@ export function useTasks(tracks: ITrack[]) {
     [],
   );
 
-  const reassignTasks = useCallback((fromTrackId: string, toTrackId: string): void => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.trackId === fromTrackId ? { ...task, trackId: toTrackId } : task,
-      ),
-    );
-  }, []);
+  const insertTask = useCallback(
+    (task: ITask, trackId: string, index?: number): void => {
+      setTasks((prev) => {
+        const targetTasks = prev.filter(
+          (item) => item.trackId === trackId && !item.archived,
+        );
+        const insertIndex = Math.max(
+          0,
+          Math.min(index ?? targetTasks.length, targetTasks.length),
+        );
+        const anchorId = targetTasks[insertIndex]?.id;
 
-  const deleteTasksFromTrack = useCallback((trackId: string): void => {
-    setTasks((prev) => prev.filter((task) => task.trackId !== trackId));
-  }, []);
+        const result: ITask[] = [];
+        let inserted = false;
+        for (const item of prev) {
+          if (item.id === anchorId) {
+            result.push(task);
+            inserted = true;
+          }
+          result.push(item);
+        }
+        if (!inserted) {
+          result.push(task);
+        }
+        return result;
+      });
+    },
+    [],
+  );
 
   const addTasks = useCallback((next: ITask[]): void => {
     setTasks((prev) => [...prev, ...next]);
@@ -179,16 +195,14 @@ export function useTasks(tracks: ITrack[]) {
     tasks,
     createTask,
     updateTask,
-    deleteTask,
     archiveTask,
-    deleteTasksFromTrack,
     addTasks,
     archiveTasksFromTrack,
     sortTasksInTrack,
     toggleTaskStatus,
     moveTask,
-    reassignTasks,
     restoreTasks,
+    insertTask,
     insertTaskAfter,
   };
 }

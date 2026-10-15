@@ -13,7 +13,7 @@ interface TrackEditModalProps {
   track?: ITrack;
   onClose: () => void;
   onSave: (trackId: string, name: string, color?: TrackColor, icon?: TrackIcon) => void;
-  onDelete: (trackId: string) => void;
+  onArchive: (trackId: string) => void;
 }
 
 export function TrackEditModal({
@@ -21,7 +21,7 @@ export function TrackEditModal({
   track,
   onClose,
   onSave,
-  onDelete,
+  onArchive,
 }: TrackEditModalProps) {
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -55,9 +55,9 @@ export function TrackEditModal({
     onClose();
   };
 
-  const handleDelete = () => {
+  const handleArchive = () => {
     if (!track) return;
-    onDelete(track.id);
+    onArchive(track.id);
     onClose();
   };
 
@@ -105,11 +105,11 @@ export function TrackEditModal({
           <button
             type="button"
             className="modal-footer__delete"
-            aria-label="Удалить трек"
-            title="Удалить трек"
-            onClick={handleDelete}
+            aria-label="Архивировать трек"
+            title="Архивировать трек"
+            onClick={handleArchive}
           >
-            <IconTrash />
+            <IconTrash className="icon-24" />
           </button>
           <Button type="submit" showShortcut>
             Сохранить

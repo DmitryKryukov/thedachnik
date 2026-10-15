@@ -23,11 +23,17 @@ function rotationAngle(dx: number): number {
 
 interface UseTrackDragOptions {
   onMoveTrack: (trackId: string, targetIndex: number) => void;
+  onDuplicateTrack: (track: ITrack, targetIndex: number) => void;
 }
 
-export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
+export function useTrackDrag({
+  onMoveTrack,
+  onDuplicateTrack,
+}: UseTrackDragOptions) {
   const [drag, setDrag] = useState<TrackDragInfo | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
+  const [duplicateIndex, setDuplicateIndex] = useState<number | null>(null);
+  const [isCopy, setIsCopy] = useState(false);
   const ghostRef = useRef<HTMLDivElement>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const lastDragEndRef = useRef(0);
@@ -39,6 +45,21 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
     )) {
       if (el === trackEl) continue;
       const rect = el.getBoundingClientRect();
+      if (x > rect.left + rect.width / 2) index += 1;
+    }
+    return index;
+  }, []);
+
+  const computeDuplicateIndex = useCallback((x: number, trackEl: HTMLElement) => {
+    let index = 0;
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '.tracks > [data-track-id]',
+    )) {
+      const rect = el.getBoundingClientRect();
+      if (el === trackEl) {
+        if (x > rect.left + rect.width / 2) index += 1;
+        continue;
+      }
       if (x > rect.left + rect.width / 2) index += 1;
     }
     return index;
@@ -64,12 +85,15 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
         document.removeEventListener('pointerup', handleUp);
         document.removeEventListener('pointercancel', handleCancel);
         document.body.classList.remove('is-dragging');
+        document.body.classList.remove('is-alt-copy');
         cleanupRef.current = null;
       };
 
       const reset = () => {
         setDrag(null);
         setTargetIndex(null);
+        setDuplicateIndex(null);
+        setIsCopy(false);
       };
 
       const handleMove = (e: PointerEvent) => {
@@ -82,6 +106,7 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
           }
           moved = true;
           document.body.classList.add('is-dragging');
+          document.body.classList.toggle('is-alt-copy', event.altKey);
           setDrag({
             track,
             width: rect.width,
@@ -99,14 +124,23 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
             e.clientX - startX,
           )}deg)`;
         }
+        document.body.classList.toggle('is-alt-copy', e.altKey);
         setTargetIndex(computeTargetIndex(e.clientX, trackEl));
+        setDuplicateIndex(
+          e.altKey ? computeDuplicateIndex(e.clientX, trackEl) : null,
+        );
+        setIsCopy(e.altKey);
       };
 
       const handleUp = (e: PointerEvent) => {
         finish();
         if (moved) {
           lastDragEndRef.current = Date.now();
-          onMoveTrack(track.id, computeTargetIndex(e.clientX, trackEl));
+          if (e.altKey) {
+            onDuplicateTrack(track, computeDuplicateIndex(e.clientX, trackEl));
+          } else {
+            onMoveTrack(track.id, computeTargetIndex(e.clientX, trackEl));
+          }
         }
         reset();
       };
@@ -121,7 +155,7 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTrack, computeTargetIndex],
+    [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);
@@ -131,5 +165,5 @@ export function useTrackDrag({ onMoveTrack }: UseTrackDragOptions) {
     [],
   );
 
-  return { drag, targetIndex, ghostRef, startTrackDrag, wasDragging };
+  return { drag, targetIndex, duplicateIndex, isCopy, ghostRef, startTrackDrag, wasDragging };
 }

@@ -110,3 +110,54 @@ export function readBoardFile(file: File): Promise<BoardData | null> {
     reader.readAsText(file);
   });
 }
+
+interface SaveFilePickerOptions {
+  suggestedName?: string;
+  types?: { description?: string; accept: Record<string, string[]> }[];
+}
+interface SaveFileHandle {
+  createWritable(): Promise<SaveFileWritable>;
+}
+interface SaveFileWritable {
+  write(data: string): Promise<void>;
+  close(): Promise<void>;
+}
+type ShowSaveFilePicker = (options?: SaveFilePickerOptions) => Promise<SaveFileHandle>;
+
+export function isFileSystemAccessSupported(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker ===
+    'function'
+  );
+}
+
+export async function saveBoardWithFilePicker(
+  filename: string,
+  content: string,
+): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const picker = (
+    window as unknown as { showSaveFilePicker?: ShowSaveFilePicker }
+  ).showSaveFilePicker;
+  if (!picker) return false;
+  try {
+    const handle = await picker({
+      suggestedName: `${filename}.${BOARD_FILE_EXTENSION}`,
+      types: [
+        {
+          description: 'JSON',
+          accept: { 'application/json': ['.json'] },
+        },
+      ],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(content);
+    await writable.close();
+    return true;
+  } catch (error) {
+    if ((error as DOMException)?.name === 'AbortError') return false;
+    console.error('Ошибка записи файла доски:', error);
+    throw error;
+  }
+}

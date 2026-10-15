@@ -5,12 +5,10 @@ import { TaskItem } from './TaskItem';
 
 interface TaskListProps {
   tasks: ITask[];
-  now: Date;
   emptyMessage?: string;
   draggingTaskId?: string | null;
   taskDropTarget?: { taskId: string; isEnd: boolean } | null;
   onEdit: (task: ITask) => void;
-  onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
   onCardPointerDown?: (event: PointerEvent<HTMLElement>, task: ITask) => void;
   onContextMenu?: (event: MouseEvent<HTMLElement>, task: ITask) => void;
@@ -18,12 +16,10 @@ interface TaskListProps {
 
 export function TaskList({
   tasks,
-  now,
   emptyMessage,
   draggingTaskId,
   taskDropTarget = null,
   onEdit,
-  onDelete,
   onToggleStatus,
   onCardPointerDown,
   onContextMenu,
@@ -44,11 +40,9 @@ export function TaskList({
           <TaskItem
             key={task.id}
             task={task}
-            now={now}
             draggingTaskId={draggingTaskId}
             dropGapClass={getDropGapClass(task.id)}
             onEdit={onEdit}
-            onDelete={onDelete}
             onToggleStatus={onToggleStatus}
             onCardPointerDown={onCardPointerDown}
             onContextMenu={onContextMenu}
