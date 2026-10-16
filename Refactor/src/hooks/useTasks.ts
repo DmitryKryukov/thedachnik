@@ -7,6 +7,14 @@ const sortComparators: Record<TrackSort, (a: ITask, b: ITask) => number> = {
   new: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
   old: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   alpha: (a, b) => a.title.localeCompare(b.title, 'ru'),
+  assignee: (a, b) => {
+    const aName = a.assignee ?? '';
+    const bName = b.assignee ?? '';
+    if (!aName && !bName) return 0;
+    if (!aName) return 1;
+    if (!bName) return -1;
+    return aName.localeCompare(bName, 'ru');
+  },
 };
 
 export function useTasks(tracks: ITrack[]) {

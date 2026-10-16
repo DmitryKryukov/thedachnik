@@ -1,0 +1,154 @@
+// Тема отформатированного просмотра markdown-описания задачи.
+// В стилизованном режиме поле — contenteditable, внутри сразу готовый HTML:
+// заголовки настоящих размеров, цитаты, списки, код, ссылки. Плейн-режим —
+// обычный textarea с исходником и управляющими символами.
+
+@use 'fonts' as *;
+
+.md-editor__styled {
+  min-height: 168px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  outline: none;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  @include md-weight(500);
+  line-height: 20px;
+  overflow-wrap: break-word;
+  scrollbar-width: thin;
+  cursor: text;
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--foreground-muted);
+    pointer-events: none;
+  }
+
+  // {{SAFE}} Не делаем этот контейнер флексом: contenteditable в flex-контейнере
+  // ломает каретку и вставку Enter, из-за чего «двойной перевод строки» в цитате
+  // и код-блоке перестал закрывать оформление. Отступ между блоками задаём
+  // обычным вертикальным марджином соседних блочных элементов.
+  h1,
+  h2,
+  h3,
+  p,
+  blockquote,
+  ul,
+  ol,
+  li,
+  pre {
+    margin: 0;
+  }
+
+  > :not(:first-child) {
+    margin-top: 4px;
+  }
+
+  h1 {
+    font-size: 24px;
+    line-height: 24px;
+    @include md-weight(500);
+
+    :is(strong, b) {
+      @include md-weight(700);
+      // Кнопка Bold крутится через document.execCommand('bold'), который
+      // читает вычисленный font-weight, чтобы понять, снять ли болд. md-weight
+      // держит font-weight: normal и задаёт вес осью 'wght', поэтому браузер
+      // болд не видит. Возвращаем реальный font-weight, равный визуальному весу
+      // (значение оси совпадает — итог не меняется), чтобы toggle работал.
+      font-weight: 700;
+    }
+  }
+
+  h2 {
+    font-size: 20px;
+    line-height: 22px;
+    @include md-weight(500);
+
+    :is(strong, b) {
+      @include md-weight(800);
+      font-weight: 800;
+    }
+  }
+
+  h3 {
+    font-size: 18px;
+    line-height: 20px;
+    @include md-weight(500);
+
+    :is(strong, b) {
+      @include md-weight(800);
+      font-weight: 800;
+    }
+  }
+
+  blockquote {
+    padding-left: 16px;
+    border-left: 2px solid var(--foreground-muted);
+  }
+
+  ul,
+  ol {
+    padding-left: 24px;
+  }
+
+  // Пункты списка задач: маркер-чекбокс через ::before, в тексте DOM его нет,
+  // поэтому сериализация читает только содержимое пункта.
+  li[data-done] {
+    list-style: none;
+
+    &::before {
+      content: '☐  ';
+    }
+  }
+
+  li[data-done='true']::before {
+    content: '☑  ';
+  }
+
+  code {
+    padding: 1px 4px;
+    background-color: var(--background-raised);
+    border-radius: 4px;
+    font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 14px;
+  }
+
+  pre {
+    padding: 16px 18px 18px;
+    background-color: var(--code-bg);
+    border-radius: 12px;
+    color: var(--code-foreground);
+    font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 16px;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+      background-color: transparent;
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 20px;
+      color: inherit;
+      white-space: pre-wrap;
+    }
+  }
+
+  a {
+    color: var(--accent-primary);
+  }
+
+  :is(strong, b) {
+    @include md-weight(700);
+    font-weight: 700;
+  }
+
+  s {
+    color: var(--foreground-muted);
+  }
+}

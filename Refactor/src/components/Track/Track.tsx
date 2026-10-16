@@ -504,6 +504,13 @@ export function Track({
             >
               <span className="track-menu__item-label">По алфавиту</span>
             </button>
+            <button
+              type="button"
+              className="track-menu__item"
+              onClick={() => applySort('assignee')}
+            >
+              <span className="track-menu__item-label">По исполнителю</span>
+            </button>
           </div>
         </div>
       )}

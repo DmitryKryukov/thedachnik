@@ -1,3 +1,5 @@
+@use 'fonts' as *;
+
 .main-header {
   display: flex;
   align-items: center;
@@ -247,7 +249,7 @@
   width: 100%;
   text-align: center;
   color: var(--foreground-body);
-  font-weight: 500;
+  @include md-weight(500);
   font-size: 24px;
   line-height: 24px;
 }
@@ -305,7 +307,7 @@
   flex: 1;
   min-width: 0;
   color: var(--foreground-body);
-  font-weight: 500;
+  @include md-weight(500);
   font-size: 16px;
   line-height: 16px;
 }
@@ -380,7 +382,7 @@
 
 .user-menu__account-name {
   color: var(--foreground-body);
-  font-weight: 500;
+  @include md-weight(500);
   font-size: 24px;
   line-height: 24px;
   white-space: nowrap;

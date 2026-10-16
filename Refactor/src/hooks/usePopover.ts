@@ -7,20 +7,19 @@ interface UsePopoverOptions {
 
 const OPEN_ANIMATION_MS = 250;
 
+const popovers = new Set<() => void>();
+
 export function usePopover({
   hoverDelayMs = 500,
-  leaveDelayMs = 150,
 }: UsePopoverOptions = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const openTimerRef = useRef<number | undefined>(undefined);
-  const closeTimerRef = useRef<number | undefined>(undefined);
   const openedAtRef = useRef(0);
   const prevOpenRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     window.clearTimeout(openTimerRef.current);
-    window.clearTimeout(closeTimerRef.current);
   }, []);
 
   const open = useCallback(() => {
@@ -32,6 +31,8 @@ export function usePopover({
     clearTimers();
     setIsOpen(false);
   }, [clearTimers]);
+
+  const closeSelf = useCallback(() => setIsOpen(false), []);
 
   const toggle = useCallback(() => {
     clearTimers();
@@ -45,15 +46,28 @@ export function usePopover({
     prevOpenRef.current = isOpen;
   }, [isOpen]);
 
+  useEffect(() => {
+    popovers.add(closeSelf);
+    return () => {
+      popovers.delete(closeSelf);
+    };
+  }, [closeSelf]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    popovers.forEach((closeOther) => {
+      if (closeOther !== closeSelf) closeOther();
+    });
+  }, [isOpen, closeSelf]);
+
   const handleMouseEnter = useCallback(() => {
-    window.clearTimeout(closeTimerRef.current);
+    window.clearTimeout(openTimerRef.current);
     openTimerRef.current = window.setTimeout(open, hoverDelayMs);
   }, [open, hoverDelayMs]);
 
   const handleMouseLeave = useCallback(() => {
     window.clearTimeout(openTimerRef.current);
-    closeTimerRef.current = window.setTimeout(close, leaveDelayMs);
-  }, [close, leaveDelayMs]);
+  }, []);
 
   const handleClick = useCallback(() => {
     if (Date.now() - openedAtRef.current < OPEN_ANIMATION_MS) return;

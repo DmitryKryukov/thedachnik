@@ -29,7 +29,7 @@ export const TRACK_ICONS = [
 
 export type TrackIcon = (typeof TRACK_ICONS)[number];
 
-export const TRACK_SORTS = ['new', 'old', 'alpha'] as const;
+export const TRACK_SORTS = ['new', 'old', 'alpha', 'assignee'] as const;
 
 export type TrackSort = (typeof TRACK_SORTS)[number];
 

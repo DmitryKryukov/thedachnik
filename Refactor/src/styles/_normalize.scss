@@ -31,9 +31,12 @@ a {
   background-color: transparent;
 }
 
+// Жирность текста управляется осью 'wght' начертания (см. md-weight в _fonts),
+// а не font-weight. Поэтому б/strong не должны сами утолщаться иначе пойдёт
+// «паразитный болд» поверх вариационных осей.
 b,
 strong {
-  font-weight: bolder;
+  font-weight: normal;
 }
 
 code,

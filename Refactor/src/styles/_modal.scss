@@ -1,3 +1,5 @@
+@use 'fonts' as *;
+
 .modal-wrapper {
   position: fixed;
   display: flex;
@@ -58,7 +60,7 @@
   flex: 1;
   font-size: 32px;
   line-height: 1;
-  font-weight: 500;
+  @include md-weight(500);
 }
 
 .modal__divider {

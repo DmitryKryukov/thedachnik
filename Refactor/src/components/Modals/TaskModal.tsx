@@ -13,6 +13,7 @@ import { ModalShell } from '../ModalShell/ModalShell';
 import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
 import { TaskPrioritySelect } from '../TaskPrioritySelect/TaskPrioritySelect';
 import { TaskAssigneeSelect } from '../TaskAssigneeSelect/TaskAssigneeSelect';
+import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor';
 import { IconTrash } from '../Icons';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
@@ -151,14 +152,12 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
           />
         </FormField>
 
-        <FormField>
-          <textarea
-            className="input input--textarea input--description"
+        <FormField as="div">
+          <MarkdownEditor
+            value={description}
+            onChange={setDescription}
             placeholder="Описание задачи"
             rows={7}
-            autoComplete="off"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
           />
         </FormField>
 

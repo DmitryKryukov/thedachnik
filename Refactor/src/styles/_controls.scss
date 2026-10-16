@@ -1,3 +1,5 @@
+@use 'fonts' as *;
+
 .button {
   position: relative;
   display: flex;
@@ -93,7 +95,7 @@
 .form-field__label {
   padding: 0 4px;
   font-size: 16px;
-  font-weight: 600;
+  @include md-weight(600);
   line-height: 16px;
   color: var(--foreground-dim);
 }
@@ -137,14 +139,9 @@
   padding: 12px 16px;
   font-size: 24px;
   line-height: 24px;
+  @include md-weight(500);
   min-height: 48px;
   text-indent: initial;
-}
-
-.input--description {
-  padding: 14px 16px;
-  font-size: 16px;
-  line-height: 20px;
 }
 
 .input--track {
@@ -152,11 +149,196 @@
   padding: 12px 16px;
   font-size: 24px;
   line-height: 1;
+  @include md-weight(500);
   text-indent: 0;
 }
 
 .input--error {
   outline: 1px solid var(--accent-danger);
+}
+
+// Markdown-редактор описания задачи: textarea с источником разметки
+// и панелью инструментов в нижней части поля.
+.md-editor {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background-card);
+  border-radius: 12px;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus-within {
+    background-color: var(--background-ghost);
+  }
+}
+
+.md-editor__surface {
+  position: relative;
+}
+
+.md-editor__area {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 20px;
+  resize: none;
+  scrollbar-width: thin;
+
+  &::placeholder {
+    color: var(--foreground-muted);
+    opacity: 1;
+  }
+
+  &:focus {
+    background-color: transparent;
+    transition: none;
+  }
+}
+
+.md-editor__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px 6px 6px;
+  mix-blend-mode: multiply;
+  // Тулбар «проявляется» из прозрачности и становится интерактивным только пока
+  // поле (поверхность редактора) в фокусе. Вне фокуса недоступен для кликов.
+  opacity: 0;
+  pointer-events: none;
+  // Исчезает плавно (0.3s ease-out-quint), появляется мгновенно: в фокусе
+  // transition сбрасывается, поэтому фокус не задерживает появление.
+  transition: opacity 0.3s var(--ease-out-quint);
+}
+
+.md-editor:focus-within .md-editor__toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+:root[data-theme='dark'] .md-editor__toolbar {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .md-editor__toolbar {
+    mix-blend-mode: screen;
+  }
+}
+
+.md-editor__tools {
+  display: flex;
+  align-items: center;
+}
+
+.md-editor__divider {
+  width: 10px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.md-editor__tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  background-color: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-out-quint),
+    color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--chip-hover);
+    color: var(--foreground-body);
+  }
+}
+
+.md-editor__tool-icon {
+  width: 16px;
+  height: 16px;
+}
+
+// Переключатель режима markdown («волшебная палочка» + тумблер) справа в тулбаре.
+.md-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.md-switch__wand {
+  width: 16px;
+  height: 16px;
+  color: #333333;
+}
+
+.md-switch__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  appearance: none;
+  pointer-events: none;
+}
+
+.md-switch__track {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  background-color: var(--foreground-muted);
+  border-radius: 20px;
+  transition: background-color 0.15s var(--ease-out-quint);
+}
+
+.md-switch__input:checked + .md-switch__track {
+  background-color: var(--accent-primary);
+}
+
+.md-switch__input:focus-visible + .md-switch__track {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.md-switch__knob {
+  width: 16px;
+  height: 16px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  transition: translate 0.15s var(--ease-out-quint);
+}
+
+:root[data-theme='dark'] .md-switch__knob {
+  background-color: #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .md-switch__knob {
+    background-color: #000000;
+  }
+}
+
+.md-switch__input:checked + .md-switch__track .md-switch__knob {
+  translate: 14px 0;
+}
+
+.md-switch:has(.md-switch__input:checked) .md-switch__wand {
+  color: var(--accent-primary);
 }
 
 // Плавное «растворение» длинного текста у правого края поля.
@@ -337,7 +519,7 @@
 .track-appearance__label {
   padding: 0 4px;
   font-size: 16px;
-  font-weight: 600;
+  @include md-weight(600);
   color: var(--foreground-dim);
 }
 
@@ -380,7 +562,7 @@
 .track-appearance__chip--none {
   grid-column: span 3;
   font-size: 16px;
-  font-weight: 600;
+  @include md-weight(500);
 }
 
 .track-appearance__chip--icon {
@@ -534,7 +716,7 @@
   color: var(--foreground-body);
   font-family: inherit;
   font-size: 18px;
-  font-weight: 500;
+  @include md-weight(500);
   line-height: 20px;
   text-align: left;
   cursor: pointer;
@@ -584,7 +766,7 @@
   color: var(--foreground-body);
   font-family: inherit;
   font-size: 16px;
-  font-weight: 600;
+  @include md-weight(500);
   line-height: 16px;
   white-space: nowrap;
   cursor: pointer;
@@ -600,7 +782,7 @@
   background-color: var(--chip-active);
 }
 
-.priority-select__chip:last-child .priority-select__label {
+.priority-select__chip:has(.priority-select__fire) .priority-select__label {
   color: var(--accent-danger);
 }
 
@@ -618,7 +800,6 @@
   margin-left: -2px;
   margin-bottom: 3px;
   color: var(--accent-danger);
-  opacity: 0.62;
 }
 
 .assignee-select {
@@ -657,9 +838,9 @@
   height: 36px;
   background-color: var(--assignee-color, var(--background-raised));
   border-radius: 8px;
-  rotate: -5deg;
+  rotate: var(--assignee-rotate, -5deg);
   font-size: 16px;
-  font-weight: 600;
+  @include md-weight(600);
   overflow: hidden;
 
   img {
@@ -724,7 +905,7 @@
   color: var(--foreground-body);
   font-family: inherit;
   font-size: 18px;
-  font-weight: 500;
+  @include md-weight(500);
   line-height: 20px;
   text-align: left;
   cursor: pointer;
@@ -745,7 +926,7 @@
   height: 36px;
   background-color: var(--assignee-color, transparent);
   border-radius: 8px;
-  rotate: -5deg;
+  rotate: var(--assignee-rotate, -4deg);
   overflow: hidden;
 
   img {
@@ -834,7 +1015,7 @@
 .theme-select__label {
   font-size: 24px;
   line-height: 32px;
-  font-weight: 400;
+  @include md-weight(400);
   white-space: nowrap;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;

@@ -29,6 +29,10 @@
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.15) saturate(1.2);
   --icon-muted: #808080;
+  // Блок кода — всегда светлая поверхность с тёмным текстом (инверсия карточки),
+  // поэтому значения не зависят от темы.
+  --code-bg: #fff;
+  --code-foreground: #212121;
 
   --track-red: #e73535;
   --track-red: color(display-p3 0.906 0.208 0.208);
@@ -79,6 +83,8 @@
   --checkbox-checked-hover: #dbfe80;
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.9) saturate(1.4) contrast(1.08);
+  --code-bg: #fff;
+  --code-foreground: #212121;
 }
 
 :root[data-theme='dark'] {

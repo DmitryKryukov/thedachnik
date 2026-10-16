@@ -10,6 +10,7 @@ export function useFormShortcuts(onSubmit: () => void) {
     if (event.key !== 'Enter') return;
     const target = event.target as HTMLElement;
     if (target.tagName === 'TEXTAREA') return;
+    if (target.isContentEditable) return;
     event.preventDefault();
   };
 }

@@ -534,6 +534,14 @@ export function TaskManager({
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!event.shiftKey || event.code !== 'KeyT') return;
+      if (
+        modalTask !== undefined ||
+        isSettingsOpen ||
+        isTrackModalOpen ||
+        editingTrack !== null
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea')) return;
       event.preventDefault();
@@ -541,11 +549,19 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!event.shiftKey || event.code !== 'KeyS') return;
+      if (
+        modalTask !== undefined ||
+        isSettingsOpen ||
+        isTrackModalOpen ||
+        editingTrack !== null
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea')) return;
       event.preventDefault();
@@ -553,7 +569,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleExportReserve]);
+  }, [handleExportReserve, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     if (!contextMenu) return;

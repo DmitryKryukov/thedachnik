@@ -1,3 +1,5 @@
+@use 'fonts' as *;
+
 .task-scroller {
   display: flex;
   flex-direction: column;
@@ -88,7 +90,7 @@
   overflow: hidden;
   max-height: 72px;
   font-size: 16px;
-  font-weight: 500;
+  @include md-weight(500);
   line-height: 18px;
   word-break: break-word;
 }
@@ -151,9 +153,9 @@
   height: 30px;
   background-color: var(--assignee-color, #808080);
   border-radius: 6px;
-  rotate: -4deg;
+  rotate: var(--assignee-rotate, -4deg);
   font-size: 16px;
-  font-weight: 500;
+  @include md-weight(500);
   line-height: 16px;
   color: #212121;
   overflow: hidden;
@@ -175,8 +177,7 @@
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  color: #de3021;
-  mix-blend-mode: multiply;
+  color: var(--accent-danger);
   pointer-events: none;
 
   svg {
@@ -184,21 +185,10 @@
   }
 }
 
-:root[data-theme='dark'] .task__priority {
-  mix-blend-mode: screen;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .task__priority {
-    mix-blend-mode: screen;
-  }
-}
-
 .task-focus-card .task__priority {
   position: absolute;
   right: 10px;
   bottom: 9px;
-  mix-blend-mode: normal !important;
 }
 
 .task--zero {
@@ -228,7 +218,7 @@
 .task--zero .task__title {
   margin-top: -4px;
   font-size: 24px;
-  font-weight: 400;
+  @include md-weight(400);
 }
 
 .task-context-menu {
@@ -278,7 +268,7 @@
   font-family: inherit;
   font-size: 16px;
   line-height: 16px;
-  font-weight: 500;
+  @include md-weight(500);
   text-align: left;
   cursor: pointer;
 

@@ -1,17 +1,18 @@
+// Жирность текста управляется ТОЛЬКО осью 'wght' начертания, а не font-weight.
+// font-weight всегда сбрасывается в normal: иначе значение font-weight и
+// вариационная ось 'wght' складываются и текст выходит жирнее макета.
+// 'wdth' 100 закрепляем (ширина), а 'slnt' намеренно не задаём — у Roboto Flex
+// курсив живёт в оси slnt, и если её закрепить, font-style: italic перестанет
+// наклонять текст.
+@mixin md-weight($w: 400) {
+  font-weight: normal;
+  font-variation-settings: 'wght' $w, 'wdth' 100;
+}
+
 body {
   font-family: 'Roboto Flex', sans-serif;
   font-optical-sizing: auto;
   font-synthesis: none;
-  font-variation-settings:
-    'slnt' 0,
-    'wdth' 100,
-    'GRAD' 0,
-    'XOPQ' 96,
-    'XTRA' 468,
-    'YOPQ' 79,
-    'YTAS' 750,
-    'YTDE' -203,
-    'YTFI' 738,
-    'YTLC' 514,
-    'YTUC' 712;
+  -webkit-font-smoothing: antialiased;
+  @include md-weight(400);
 }

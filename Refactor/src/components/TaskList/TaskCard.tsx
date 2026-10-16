@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus, taskTypeLabels } from '../../types/task';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
-import { assigneeAvatars, assigneeColorClass } from '../../utils/assigneeAvatars';
+import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
 
 interface TaskCardProps {
   task: ITask;
@@ -54,6 +54,7 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
                   ? ` ${assigneeColorClass[task.assignee as Assignee]}`
                   : ''
               }`}
+              style={assigneeRotate(task.assignee)}
               aria-hidden="true"
             >
               {assigneeAvatars[task.assignee as Assignee] ? (

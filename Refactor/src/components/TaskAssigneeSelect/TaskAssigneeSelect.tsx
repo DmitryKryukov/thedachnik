@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ASSIGNEES, Assignee } from '../../types/task';
 import { IconChevronDown } from '../Icons';
-import { assigneeAvatars, assigneeColorClass } from '../../utils/assigneeAvatars';
+import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
 
 interface TaskAssigneeSelectProps {
   value: string | null;
@@ -51,6 +51,7 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
               ? ` ${assigneeColorClass[value as Assignee]}`
               : ''
           }`}
+          style={assigneeRotate(value)}
           aria-hidden="true"
         >
           {value ? (
@@ -103,6 +104,7 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
               >
                 <span
                   className={`assignee-select__option-avatar ${assigneeColorClass[name as Assignee]}`}
+                  style={assigneeRotate(name)}
                   aria-hidden="true"
                 >
                   <img src={assigneeAvatars[name as Assignee]} alt="" />
