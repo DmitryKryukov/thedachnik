@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { TASK_TYPES, TaskType, taskTypeLabels } from '../../types/task';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconChevronDown } from '../Icons';
+import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
 
 interface TaskTypeSelectProps {
   value: TaskType;
@@ -12,6 +13,10 @@ interface TaskTypeSelectProps {
 export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const { targetRef: listRef, side, maxHeight } = useDropdownAnchor({
+    open: isOpen,
+    anchorRef: rootRef,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,7 +58,14 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
       </button>
 
       {isOpen && (
-        <ul className="task-type__list" role="listbox">
+        <ul
+          ref={listRef}
+          className={`task-type__list${
+            side === 'top' ? ' task-type__list--up' : ''
+          }`}
+          role="listbox"
+          style={maxHeight !== null ? { maxHeight } : undefined}
+        >
           {TASK_TYPES.map((type) => {
             const Icon = taskTypeIcons[type];
             return (

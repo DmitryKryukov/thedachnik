@@ -28,7 +28,8 @@ interface TaskModalProps {
 }
 
 export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOverlay }: TaskModalProps) {
-  const isEditing = task !== null;
+  const [editingTask, setEditingTask] = useState<ITask | null>(null);
+  const isEditing = editingTask !== null;
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -44,6 +45,7 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
+      setEditingTask(task ?? null);
       setTitle(task?.title ?? '');
       setDescription(task?.description ?? '');
       setType(task?.type ?? DEFAULT_TASK_TYPE);
@@ -98,8 +100,8 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
   };
 
   const handleArchive = () => {
-    if (!task) return;
-    onArchive(task.id);
+    if (!editingTask) return;
+    onArchive(editingTask.id);
     onClose();
   };
 

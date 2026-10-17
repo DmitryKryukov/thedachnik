@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { ASSIGNEES, Assignee } from '../../types/task';
 import { IconChevronDown } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
+import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
 
 interface TaskAssigneeSelectProps {
   value: string | null;
@@ -12,6 +13,10 @@ interface TaskAssigneeSelectProps {
 export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const { targetRef: listRef, side, maxHeight } = useDropdownAnchor({
+    open: isOpen,
+    anchorRef: rootRef,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -75,7 +80,14 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
       </button>
 
       {isOpen && (
-        <ul className="assignee-select__list" role="listbox">
+        <ul
+          ref={listRef}
+          className={`assignee-select__list${
+            side === 'top' ? ' assignee-select__list--up' : ''
+          }`}
+          role="listbox"
+          style={maxHeight !== null ? { maxHeight } : undefined}
+        >
           <li className="assignee-select__item" role="option" aria-selected={value === null}>
             <button
               type="button"

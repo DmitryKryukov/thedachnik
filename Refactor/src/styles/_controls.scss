@@ -655,14 +655,21 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  max-height: none;
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
   background-color: var(--background-ghost);
   border-radius: 12px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
   z-index: 6;
-  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.task-type__list--up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 // Дивидеры между пунктами дропдаунов селектов: линия с отступом слева.
@@ -884,14 +891,21 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
+  max-height: none;
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
   background-color: var(--background-ghost);
   border-radius: 12px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
   z-index: 6;
-  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.assignee-select__list--up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .assignee-select__option {

@@ -20,6 +20,16 @@ import {
 type TransformResult = { value: string; start: number; end: number };
 type Transform = (value: string, start: number, end: number) => TransformResult;
 type EditorMode = 'styled' | 'plain';
+
+/** Снимок стилизованного редактора для своей истории undo/redo. */
+type HistorySnapshot = {
+  html: string;
+  anchor: number[];
+  anchorOffset: number;
+  focus: number[];
+  focusOffset: number;
+};
+
 type StyledAction =
   | 'bold'
   | 'italic'
@@ -38,17 +48,58 @@ type StyledAction =
 // --- Трансформации плейн-режима (работают по выделению textarea) ---
 
 // Префикс блочной разметки в начале строки: заголовки, цитата, списки.
-const BLOCK_PATTERN = /^(#{1,3}|>|[-*+]\s\[[ xX]\]|[-*+]|\d{1,3}\.)\s+/;
+// Отступ входит в альтернативы: пустая задача без хвостового пробела (`- [ ]`)
+// тоже распознаётся, а `>` — и без пробела, как в рендере.
+const BLOCK_PATTERN = /^(#{1,3}\s|>\s?|[-*+]\s\[[ xX]\]\s?|[-*+]\s|\d{1,3}\.\s)/;
+
+/** Число целых маркеров, идущих подряд от позиции вперёд (step 1) или назад (step -1). */
+function markerRun(text: string, pos: number, step: 1 | -1, marker: string): number {
+  let count = 0;
+  for (;;) {
+    const start = step === 1 ? pos + count * marker.length : pos - (count + 1) * marker.length;
+    if (start < 0 || start + marker.length > text.length) break;
+    if (text.slice(start, start + marker.length) !== marker) break;
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * Возвращает содержимое, если текст целиком обёрнут маркером (нечётное число
+ * слоёв с каждого края), иначе null. Нечётность отличает слои самого маркера
+ * от вложенного другого: **bold** — два слоя звёздочек, а не обёртка курсива,
+ * поэтому тоггл * его не снимает.
+ */
+function unwrapWrapped(text: string, marker: string): string | null {
+  let lead = 0;
+  while (text.slice(lead, lead + marker.length) === marker) lead += marker.length;
+  let trail = 0;
+  while (text.slice(text.length - trail - marker.length, text.length - trail) === marker) {
+    trail += marker.length;
+  }
+  if (
+    lead === 0 ||
+    trail === 0 ||
+    lead + trail > text.length ||
+    (lead / marker.length) % 2 !== 1 ||
+    (trail / marker.length) % 2 !== 1
+  ) {
+    return null;
+  }
+  // Снимаем ровно один слой: ***bi*** для курсива — это **bi**, а не bi.
+  return text.slice(marker.length, text.length - marker.length);
+}
 
 /** Обёртка выделения парным маркером (**bold**, *italic*, ~~strike~~, `code`). */
 function wrapTransform(marker: string): Transform {
   return (value, selStart, selEnd) => {
     const selected = value.slice(selStart, selEnd);
-    const before = value.slice(Math.max(0, selStart - marker.length), selStart);
-    const after = value.slice(selEnd, selEnd + marker.length);
 
-    // Маркер уже стоит вплотную снаружи — снять.
-    if (before === marker && after === marker) {
+    // Маркер стоит вплотную снаружи нечётным числом слоёв — снять один слой.
+    // Чётное число (например ** вокруг курсива) — это другой маркер: обёртку добавляем.
+    const before = markerRun(value, selStart, -1, marker);
+    const after = markerRun(value, selEnd, 1, marker);
+    if (before > 0 && after > 0 && before % 2 === 1 && after % 2 === 1) {
       const nextValue =
         value.slice(0, selStart - marker.length) +
         selected +
@@ -60,13 +111,9 @@ function wrapTransform(marker: string): Transform {
       };
     }
 
-    // Внутри выделения уже есть обёртка — снять её.
-    if (
-      selected.length >= marker.length * 2 &&
-      selected.startsWith(marker) &&
-      selected.endsWith(marker)
-    ) {
-      const inner = selected.slice(marker.length, selected.length - marker.length);
+    // Внутри выделения уже есть обёртка маркером — снять её.
+    const inner = unwrapWrapped(selected, marker);
+    if (inner !== null) {
       return {
         value: value.slice(0, selStart) + inner + value.slice(selEnd),
         start: selStart,
@@ -103,9 +150,10 @@ function lineWrapTransform(marker: string): Transform {
 
     const caretInContent = Math.max(0, selStart - inlineStart);
 
-    // Вся текстовая часть уже обёрнута — снимаем маркеры.
-    if (content.startsWith(marker) && content.endsWith(marker) && content.length >= marker.length * 2) {
-      const inner = content.slice(marker.length, content.length - marker.length);
+    // Вся текстовая часть уже обёрнута маркером — снимаем один слой
+    // (нечётность слоёв отличает ** от *: **bold** курсивом не считается).
+    const inner = unwrapWrapped(content, marker);
+    if (inner !== null) {
       const nextValue = value.slice(0, inlineStart) + inner + value.slice(lineEnd);
       const caret = inlineStart + Math.max(0, caretInContent - marker.length);
       return { value: nextValue, start: caret, end: caret };
@@ -225,6 +273,63 @@ function inlineToHtml(text: string): string {
     .replace(/\[([^\]\n]*)\]\(([^)\n]*)\)/g, '<a href="$2">$1</a>');
 }
 
+/**
+ * Группа строк цитаты → HTML: подряд идущие строки с маркером собираются в
+ * ul/ol (пункты задач несут data-done), одиночный заголовок остаётся заголовком,
+ * остальной текст — абзац с <br> между строками.
+ */
+function quoteGroupToHtml(lines: string[]): string {
+  const parts: string[] = [];
+  let list: { items: string[]; done: (string | null)[]; ordered: boolean } | null = null;
+  let text: string[] = [];
+
+  const flushText = () => {
+    if (!text.length) return;
+    const heading = text.length === 1 ? /^(#{1,3})\s+(.*)$/.exec(text[0]) : null;
+    parts.push(
+      heading
+        ? `<h${heading[1].length}>${inlineToHtml(heading[2])}</h${heading[1].length}>`
+        : `<p>${text.map((quoteLine) => inlineToHtml(quoteLine)).join('<br>')}</p>`,
+    );
+    text = [];
+  };
+
+  const flushList = () => {
+    if (!list) return;
+    const current = list;
+    const items = current.items
+      .map((item, index) =>
+        current.done[index] === null
+          ? `<li>${item}</li>`
+          : `<li data-done="${current.done[index]}">${item}</li>`,
+      )
+      .join('');
+    parts.push(`<${current.ordered ? 'ol' : 'ul'}>${items}</${current.ordered ? 'ol' : 'ul'}>`);
+    list = null;
+  };
+
+  lines.forEach((line) => {
+    const task = /^ {0,3}[-*+]\s\[([ xX])\]\s?(.*)$/.exec(line);
+    const bullet = task ? null : /^ {0,3}[-*+]\s+(.*)$/.exec(line);
+    const ordered = task || bullet ? null : /^ {0,3}\d{1,3}\.\s+(.*)$/.exec(line);
+    if (task || bullet || ordered) {
+      flushText();
+      const wantOrdered = Boolean(ordered);
+      if (list && list.ordered !== wantOrdered) flushList();
+      if (!list) list = { items: [], done: [], ordered: wantOrdered };
+      const itemText = task ? task[2] : (bullet ?? ordered)![1];
+      list.items.push(inlineToHtml(itemText));
+      list.done.push(task ? (task[1] === ' ' ? 'false' : 'true') : null);
+      return;
+    }
+    flushList();
+    text.push(line);
+  });
+  flushText();
+  flushList();
+  return parts.join('');
+}
+
 function markdownToHtml(value: string): string {
   const lines = value.split('\n');
   const blocks: string[] = [];
@@ -233,11 +338,11 @@ function markdownToHtml(value: string): string {
 
   const flushLists = () => {
     if (ulItems.length) {
-      blocks.push(`<ul>${ulItems.map((item) => `<li>${item}</li>`).join('')}</ul>`);
+      blocks.push(`<ul>${ulItems.join('')}</ul>`);
       ulItems = [];
     }
     if (olItems.length) {
-      blocks.push(`<ol>${olItems.map((item) => `<li>${item}</li>`).join('')}</ol>`);
+      blocks.push(`<ol>${olItems.join('')}</ol>`);
       olItems = [];
     }
   };
@@ -290,19 +395,13 @@ function markdownToHtml(value: string): string {
         }
       });
       if (group.length) groups.push(group);
-      const inner = (groups.length ? groups : [[]]).map((lines) => {
-        const innerHeading =
-          lines.length === 1 ? /^(#{1,3})\s+(.*)$/.exec(lines[0]) : null;
-        return innerHeading
-          ? `<h${innerHeading[1].length}>${inlineToHtml(innerHeading[2])}</h${innerHeading[1].length}>`
-          : `<p>${lines.map((quoteLine) => inlineToHtml(quoteLine)).join('<br>')}</p>`;
-      }).join('');
+      const inner = (groups.length ? groups : [[]]).map(quoteGroupToHtml).join('');
       blocks.push(`<blockquote>${inner}</blockquote>`);
       i += 1;
       continue;
     }
 
-    const task = /^[-*+]\s\[([ xX])\]\s+(.*)$/.exec(line);
+    const task = /^ {0,3}[-*+]\s\[([ xX])\]\s?(.*)$/.exec(line);
     if (task) {
       if (olItems.length) flushLists();
       ulItems.push(
@@ -312,18 +411,18 @@ function markdownToHtml(value: string): string {
       continue;
     }
 
-    const bullet = /^[-*+]\s+(.*)$/.exec(line);
+    const bullet = /^ {0,3}[-*+]\s+(.*)$/.exec(line);
     if (bullet) {
       if (olItems.length) flushLists();
-      ulItems.push(inlineToHtml(bullet[1]));
+      ulItems.push(`<li>${inlineToHtml(bullet[1])}</li>`);
       i += 1;
       continue;
     }
 
-    const ordered = /^\d{1,3}\.\s+(.*)$/.exec(line);
+    const ordered = /^ {0,3}\d{1,3}\.\s+(.*)$/.exec(line);
     if (ordered) {
       if (ulItems.length) flushLists();
-      olItems.push(inlineToHtml(ordered[1]));
+      olItems.push(`<li>${inlineToHtml(ordered[1])}</li>`);
       i += 1;
       continue;
     }
@@ -372,6 +471,54 @@ function serializeInlineNode(node: Node): string {
   }
 }
 
+/** Содержимое код-блока без инлайн-обёрток: <br> → перевод строки. */
+function serializePreContent(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const el = node as HTMLElement;
+  if (el.tagName.toLowerCase() === 'br') return '\n';
+  return Array.from(el.childNodes).map(serializePreContent).join('');
+}
+
+/**
+ * Строки списка с отступом (вложенные списки — на два пробела глубже): каждый
+ * пункт — маркер и его инлайн-содержимое, вложенные ul/ol пункта — следом.
+ */
+function serializeListLines(list: HTMLElement, indent: string): string[] {
+  const ordered = list.tagName.toLowerCase() === 'ol';
+  const lines: string[] = [];
+  let counter = 0;
+  Array.from(list.children).forEach((node) => {
+    const li = node as HTMLElement;
+    if (li.tagName.toLowerCase() !== 'li') return;
+    counter += 1;
+    let inline = '';
+    const nested: HTMLElement[] = [];
+    Array.from(li.childNodes).forEach((child) => {
+      if (child.nodeType === Node.ELEMENT_NODE) {
+        const tag = (child as HTMLElement).tagName.toLowerCase();
+        if (tag === 'ul' || tag === 'ol') {
+          nested.push(child as HTMLElement);
+          return;
+        }
+      }
+      inline += serializeInlineNode(child);
+    });
+    const marker = ordered
+      ? `${counter}. `
+      : li.dataset.done !== undefined
+        ? li.dataset.done === 'true'
+          ? '- [x] '
+          : '- [ ] '
+        : '- ';
+    lines.push(`${indent}${marker}${inline}`);
+    nested.forEach((childList) => {
+      lines.push(...serializeListLines(childList, `${indent}  `));
+    });
+  });
+  return lines;
+}
+
 function serializeBlocks(container: HTMLElement): string {
   const out: string[] = [];
 
@@ -411,28 +558,17 @@ function serializeBlocks(container: HTMLElement): string {
         }
         break;
       }
-      case 'ul': {
-        Array.from(el.children).forEach((li) => {
-          if ((li as HTMLElement).dataset.done !== undefined) {
-            const done = (li as HTMLElement).dataset.done === 'true';
-            out.push(`${done ? '- [x] ' : '- [ ] '}${serializeInlineNode(li)}`);
-          } else {
-            out.push(`- ${serializeInlineNode(li)}`);
-          }
-        });
-        break;
-      }
+      case 'ul':
       case 'ol': {
-        let counter = 0;
-        Array.from(el.children).forEach((li) => {
-          counter += 1;
-          out.push(`${counter}. ${serializeInlineNode(li)}`);
-        });
+        // Вложенные списки сериализуются с отступом — пункты не теряются.
+        serializeListLines(el, '').forEach((line) => out.push(line));
         break;
       }
       case 'pre': {
+        // Содержимое код-блока — без инлайн-обёрток: вложенный <code> не должен
+        // добавлять бэктики внутрь ограждённого блока.
         out.push('```');
-        serializeInlineNode(el)
+        serializePreContent(el)
           .split('\n')
           .forEach((line) => out.push(line));
         out.push('```');
@@ -564,6 +700,180 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
   const serializedRef = useRef(value);
   const [mode, setMode] = useState<EditorMode>('styled');
 
+  // Пустой контент (Chrome оставляет <br>/<p><br></p>) — показываем плейсхолдер.
+  const markEmptyState = (el: HTMLElement) => {
+    el.dataset.empty = (el.textContent ?? '').trim() === '' ? 'true' : 'false';
+  };
+
+  // --- История отмены стилизованного режима ---
+  // Ручные правки DOM (цитата, инлайн-блоки, выход из блоков Enter'ом) не
+  // попадают в нативный undo-стек contenteditable, поэтому история своя:
+  // снапшоты HTML + каретки снимаются перед каждой мутацией.
+  const undoStackRef = useRef<HistorySnapshot[]>([]);
+  const redoStackRef = useRef<HistorySnapshot[]>([]);
+  const lastPushRef = useRef<{ type: string; time: number } | null>(null);
+  const restoringRef = useRef(false);
+
+  // Путь от корня редактора до узла — индексы childNodes на каждом уровне.
+  const getNodePath = (node: Node): number[] | null => {
+    const root = editorRef.current;
+    if (!root) return null;
+    const path: number[] = [];
+    let cursor: Node | null = node;
+    while (cursor && cursor !== root) {
+      const parent: Node | null = cursor.parentNode;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.childNodes, cursor));
+      cursor = parent;
+    }
+    return cursor === root ? path : null;
+  };
+
+  const resolvePath = (path: number[]): Node | null => {
+    const root = editorRef.current;
+    if (!root) return null;
+    let node: Node = root;
+    for (const index of path) {
+      if (node.nodeType !== Node.ELEMENT_NODE) return null;
+      const next = node.childNodes[index];
+      if (!next) return null;
+      node = next;
+    }
+    return node;
+  };
+
+  const captureSnapshot = (): HistorySnapshot | null => {
+    const el = editorRef.current;
+    const selection = window.getSelection();
+    if (!el || !selection || selection.rangeCount === 0) return null;
+    const range = selection.getRangeAt(0);
+    const anchor = getNodePath(range.startContainer);
+    const focus = getNodePath(range.endContainer);
+    if (!anchor || !focus) return null;
+    return {
+      html: el.innerHTML,
+      anchor,
+      anchorOffset: range.startOffset,
+      focus,
+      focusOffset: range.endOffset,
+    };
+  };
+
+  // Подряд идущий ввод текста схлопывается в один шаг истории.
+  const isGroupedInput = (type: string) => {
+    const last = lastPushRef.current;
+    return (
+      last !== null &&
+      last.type === type &&
+      (type === 'insertText' || type === 'insertCompositionText') &&
+      Date.now() - last.time < 500
+    );
+  };
+
+  const pushHistory = (inputType?: string) => {
+    if (restoringRef.current) return;
+    const type = inputType ?? 'manual';
+    if (isGroupedInput(type)) {
+      lastPushRef.current = { type, time: Date.now() };
+      return;
+    }
+    const snapshot = captureSnapshot();
+    if (!snapshot) return;
+    const top = undoStackRef.current[undoStackRef.current.length - 1];
+    if (top && top.html === snapshot.html) {
+      // Состояние не изменилось с прошлого пуша — не дублируем шаг.
+      lastPushRef.current = { type, time: Date.now() };
+      return;
+    }
+    undoStackRef.current.push(snapshot);
+    if (undoStackRef.current.length > 100) undoStackRef.current.shift();
+    redoStackRef.current = [];
+    lastPushRef.current = { type, time: Date.now() };
+  };
+
+  const applySnapshot = (snapshot: HistorySnapshot) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.innerHTML = snapshot.html;
+    el.dataset.hydrated = 'true';
+    markEmptyState(el);
+    const selection = window.getSelection();
+    const anchor = resolvePath(snapshot.anchor);
+    const focus = resolvePath(snapshot.focus);
+    let restored = false;
+    if (selection && anchor && focus) {
+      try {
+        const clampOffset = (node: Node, offset: number) =>
+          node.nodeType === Node.TEXT_NODE
+            ? Math.min(offset, (node as Text).length)
+            : Math.min(offset, node.childNodes.length);
+        const range = document.createRange();
+        range.setStart(anchor, clampOffset(anchor, snapshot.anchorOffset));
+        range.setEnd(focus, clampOffset(focus, snapshot.focusOffset));
+        selection.removeAllRanges();
+        selection.addRange(range);
+        restored = true;
+      } catch {
+        restored = false;
+      }
+    }
+    if (selection && !restored) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    handleStyledInput();
+  };
+
+  const undoStyled = () => {
+    const snapshot = undoStackRef.current.pop();
+    if (!snapshot) return;
+    const current = captureSnapshot();
+    if (current) redoStackRef.current.push(current);
+    restoringRef.current = true;
+    applySnapshot(snapshot);
+    restoringRef.current = false;
+    lastPushRef.current = null;
+  };
+
+  const redoStyled = () => {
+    const snapshot = redoStackRef.current.pop();
+    if (!snapshot) return;
+    const current = captureSnapshot();
+    if (current) undoStackRef.current.push(current);
+    restoringRef.current = true;
+    applySnapshot(snapshot);
+    restoringRef.current = false;
+    lastPushRef.current = null;
+  };
+
+  // Нативные undo/redo внутри contenteditable перехватываем: их стек не знает
+  // про ручные правки DOM. Слушатель вешаем напрямую — React-овский
+  // onBeforeInput синтезирует событие и не даёт надёжного inputType.
+  useEffect(() => {
+    if (mode !== 'styled') return;
+    const el = editorRef.current;
+    if (!el) return;
+    const handleBeforeInput = (event: Event) => {
+      const inputEvent = event as InputEvent;
+      if (inputEvent.inputType === 'historyUndo') {
+        event.preventDefault();
+        undoStyled();
+        return;
+      }
+      if (inputEvent.inputType === 'historyRedo') {
+        event.preventDefault();
+        redoStyled();
+        return;
+      }
+      pushHistory(inputEvent.inputType ?? 'input');
+    };
+    el.addEventListener('beforeinput', handleBeforeInput);
+    return () => el.removeEventListener('beforeinput', handleBeforeInput);
+  }, [mode]);
+
   // Стилизованный режим редактируется напрямую в contenteditable; React
   // перерисовывает его HTML только когда узел ещё не гидратирован (маунт,
   // переключение режима) либо value изменился снаружи (открытие задачи,
@@ -577,6 +887,11 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
     el.innerHTML = markdownToHtml(value);
     el.dataset.hydrated = 'true';
     serializedRef.current = value;
+    // Внешняя смена значения — новая сессия правок: история сбрасывается.
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    lastPushRef.current = null;
+    markEmptyState(el);
     const range = document.createRange();
     range.selectNodeContents(el);
     range.collapse(false);
@@ -612,6 +927,11 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
   const isBlockTag = (tag: string) =>
     tag === 'p' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'li';
 
+  // Единица переноса в цитату: блочный объект или список целиком — перенос
+  // отдельных пунктов дал бы blockquote внутри ul, это невалидный DOM.
+  const isQuoteUnitTag = (tag: string) =>
+    isBlockTag(tag) || tag === 'ul' || tag === 'ol';
+
   const toggleBlockquote = () => {
     const el = editorRef.current;
     if (!el) return;
@@ -620,74 +940,92 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
     if (!selection || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
 
-    // Блочные объекты (абзац/заголовок/пункт списка), задетые выделением —
-    // их соберём по границам, чтобы обработать сразу несколько объектов.
-    let start: HTMLElement | null = null;
-    let end: HTMLElement | null = null;
-    let node: Node | null = range.startContainer;
-    while (node && node !== el) {
-      if (node.nodeType === Node.ELEMENT_NODE && isBlockTag((node as HTMLElement).tagName.toLowerCase())) {
-        start = node as HTMLElement;
-        break;
+    // Ближайшая единица цитаты от узла вверх по дереву редактора.
+    const findUnit = (node: Node | null): HTMLElement | null => {
+      let cursor = node;
+      while (cursor && cursor !== el) {
+        if (
+          cursor.nodeType === Node.ELEMENT_NODE &&
+          isQuoteUnitTag((cursor as HTMLElement).tagName.toLowerCase())
+        ) {
+          return cursor as HTMLElement;
+        }
+        cursor = cursor.parentNode;
       }
-      node = node.parentNode;
-    }
-    node = range.endContainer;
-    while (node && node !== el) {
-      if (node.nodeType === Node.ELEMENT_NODE && isBlockTag((node as HTMLElement).tagName.toLowerCase())) {
-        end = node as HTMLElement;
-        break;
-      }
-      node = node.parentNode;
-    }
+      return null;
+    };
+
+    const start = findUnit(range.startContainer);
+    const end = findUnit(range.endContainer);
     if (!start || !end) return;
 
-    // Все объекты между start и end (в порядке документа).
-    const blocks: HTMLElement[] = [];
-    const walkerRoot = start.parentElement ?? el;
-    const walker = document.createTreeWalker(walkerRoot, NodeFilter.SHOW_ELEMENT, {
-      acceptNode(n) {
-        const t = (n as HTMLElement).tagName.toLowerCase();
-        return isBlockTag(t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    // Все единицы между start и end в порядке документа — собираем по всему
+    // редактору, чтобы выделение могло пересекать границу цитаты.
+    const units: HTMLElement[] = [];
+    const pushUnit = (block: HTMLElement) => {
+      const tag = block.tagName.toLowerCase();
+      const unit =
+        tag === 'li' ? ((block.closest('ul, ol') as HTMLElement | null) ?? block) : block;
+      if (!units.includes(unit)) units.push(unit);
+    };
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT, {
+      acceptNode(node) {
+        return isQuoteUnitTag((node as HTMLElement).tagName.toLowerCase())
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP;
       },
     });
     walker.currentNode = start;
     let cursor: Node | null = start;
     while (cursor) {
-      if (cursor.nodeType === Node.ELEMENT_NODE && isBlockTag((cursor as HTMLElement).tagName.toLowerCase())) {
-        blocks.push(cursor as HTMLElement);
-      }
+      if (cursor.nodeType === Node.ELEMENT_NODE) pushUnit(cursor as HTMLElement);
       if (cursor === end) break;
-      const next = walker.nextNode();
-      if (!next) break;
-      cursor = next;
+      cursor = walker.nextNode();
     }
-    if (!blocks.length || !blocks.every((b) => walkerRoot.contains(b))) return;
+    if (!units.length) return;
 
-    // Если все объекты уже внутри одной цитаты — снимаем её целиком.
-    const quote = start.closest('blockquote') as HTMLElement | null;
-    if (quote && blocks.every((b) => quote.contains(b))) {
-      quote.replaceWith(...Array.from(quote.childNodes));
+    const placeCaretAtEnd = (target: HTMLElement) => {
       const rangeAfter = document.createRange();
-      rangeAfter.selectNodeContents(blocks[0]);
+      rangeAfter.selectNodeContents(target);
       rangeAfter.collapse(false);
       selection.removeAllRanges();
       selection.addRange(rangeAfter);
+    };
+
+    pushHistory();
+
+    // Все задетые объекты уже внутри одной цитаты — снимаем её целиком.
+    const quote = units[0].closest('blockquote') as HTMLElement | null;
+    if (quote && units.every((unit) => quote.contains(unit))) {
+      quote.replaceWith(...Array.from(quote.childNodes));
+      placeCaretAtEnd(units[0]);
       el.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
 
-    // Иначе оборачиваем все выделенные объекты в одну новую цитату.
-    const wrap = document.createElement('blockquote');
-    const parent = blocks[0].parentNode;
-    if (!parent) return;
-    parent.insertBefore(wrap, blocks[0]);
-    blocks.forEach((b) => wrap.appendChild(b));
-    const rangeAfter = document.createRange();
-    rangeAfter.selectNodeContents(blocks[0]);
-    rangeAfter.collapse(false);
-    selection.removeAllRanges();
-    selection.addRange(rangeAfter);
+    // Иначе собираем все задетые объекты в одну цитату: если часть уже лежит
+    // в существующей — переносим остальные в неё (без вложенности), иначе
+    // создаём новую перед первой единицей.
+    const existing = units
+      .map((unit) => unit.closest('blockquote') as HTMLElement | null)
+      .find(Boolean);
+    const wrap = existing ?? document.createElement('blockquote');
+    if (!existing) {
+      const parent = units[0].parentNode;
+      if (!parent) return;
+      parent.insertBefore(wrap, units[0]);
+    }
+    // Единицы до цитаты вставляем в её начало, после — в конец: порядок сохраняется.
+    const firstChild = wrap.firstChild;
+    units.forEach((unit) => {
+      if (wrap.contains(unit)) return;
+      if (unit.compareDocumentPosition(wrap) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        wrap.insertBefore(unit, firstChild);
+      } else {
+        wrap.appendChild(unit);
+      }
+    });
+    placeCaretAtEnd(units[0]);
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
@@ -715,6 +1053,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
       node = node.parentNode;
     }
     if (!block) return;
+    pushHistory();
 
     const caretNode = selection.anchorNode;
     const caretOffset = selection.anchorOffset;
@@ -772,6 +1111,9 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
   const applyTaskList = () => {
     const el = editorRef.current;
     if (!el) return;
+    // Пуш до мутаций; execCommand-ветки снимут beforeinput-снапшот того же
+    // состояния — дубль отсечётся сравнением HTML.
+    pushHistory();
     let li = getSelectionBlock('li');
     if (!li) {
       document.execCommand('insertUnorderedList');
@@ -831,6 +1173,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
         } else if (selectedText) {
           document.execCommand('insertHTML', false, `<code>${escapeHtml(selectedText)}</code>`);
         } else if (pre) {
+          pushHistory();
           const code = pre.querySelector('code') ?? pre;
           const paragraph = document.createElement('p');
           paragraph.innerHTML = code.innerHTML;
@@ -875,13 +1218,23 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
     if (!el) return;
     const markdown = serializeBlocks(el);
     serializedRef.current = markdown;
+    markEmptyState(el);
     onChange(markdown);
   };
 
   const handleStyledPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
-    document.execCommand('insertText', false, text);
+    // insertText с \n теряет переводы строк, поэтому вставляем построчно:
+    // каждая следующая строка — новый абзац (в код-блоке — перенос строки).
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const inPre = getSelectionBlock('pre') !== null;
+    lines.forEach((line, index) => {
+      if (index > 0) {
+        document.execCommand(inPre ? 'insertLineBreak' : 'insertParagraph');
+      }
+      if (line) document.execCommand('insertText', false, line);
+    });
   };
 
   // Enter в заголовке начинает обычный абзац, а не продолжение заголовка:
@@ -890,6 +1243,18 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
   // перенос строки, а на пустой строке в конце блока — закрывает блок
   // (как в списках). Списки — нативное поведение.
   const handleStyledKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Своя история отмены: Cmd/Ctrl+Z — undo, Cmd/Ctrl+Shift+Z и Cmd/Ctrl+Y — redo.
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      (event.code === 'KeyZ' || event.code === 'KeyY')
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.shiftKey || event.code === 'KeyY') redoStyled();
+      else undoStyled();
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && (event.code === 'KeyB' || event.code === 'KeyI')) {
       // Без выделения Cmd/Ctrl+B и Cmd/Ctrl+I форматируют весь блок, а не
       // только выделение. С выделением оставляем нативное поведение (execCommand).
@@ -966,6 +1331,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
       .find(Boolean);
     if (heading) {
       event.preventDefault();
+      pushHistory();
       const rest = range.cloneRange();
       rest.selectNodeContents(heading);
       rest.setStart(range.endContainer, range.endOffset);
@@ -986,6 +1352,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
       const content = code.innerText;
       if (caretAtEnd(code) && (text === '' || content.endsWith('\n'))) {
         event.preventDefault();
+        pushHistory();
         dropTrailingEmptyLine(code);
         finishExit(pre, text === '');
         return;
@@ -1012,6 +1379,7 @@ export function MarkdownEditor({ value, onChange, placeholder, rows }: MarkdownE
       const innerIsEmpty = inner !== quote && !inner.textContent?.trim();
       if (innerIsEmpty && caretAtEnd(inner)) {
         event.preventDefault();
+        pushHistory();
         const paragraph = makeParagraph();
         quote.after(paragraph);
         placeCaretIn(paragraph);

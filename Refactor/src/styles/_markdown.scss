@@ -19,7 +19,10 @@
   scrollbar-width: thin;
   cursor: text;
 
-  &:empty::before {
+  // После очистки поля Chrome оставляет <br>/<p><br></p> и :empty перестаёт
+  // матчиться — пустоту дублируем атрибутом data-empty из редактора.
+  &:empty::before,
+  &[data-empty='true']::before {
     content: attr(data-placeholder);
     color: var(--foreground-muted);
     pointer-events: none;
