@@ -1,0 +1,106 @@
+@use 'fonts' as *;
+
+// Универсальный тултип (компонент Tooltip): балун с подписью и кейкапами
+// клавиш + хвостик-капля. Геометрия и цвета — по макету Tooltips; фон
+// балуна и хвостика — токен --background-base (как у всех попапов).
+// Рендерится порталом в <body> с position: fixed, поэтому z-index — как
+// у попапов MDXEditor: над модалкой (3), ниже фокус-оверлея задачи и тостов.
+
+// Обёртка триггера: не влияет на раскладку, но даёт ховер/фокус и доступ
+// к самому триггеру (первому потомку) для замера позиции.
+.tooltip-anchor {
+  display: contents;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 4px;
+  // Асимметрия появления/исчезновения (см. AGENTS.md): transition задаётся
+  // в скрытом состоянии — появление мгновенное, исчезновение плавное.
+  transition:
+    opacity 0.25s var(--ease-out-quint),
+    translate 0.25s var(--ease-out-quint);
+}
+
+.tooltip--visible {
+  opacity: 1;
+  translate: 0 0;
+  transition: none;
+}
+
+.tooltip__balloon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background-color: var(--background-base);
+  border-radius: 9px;
+}
+
+// С клавишами последний кейкап прижат ближе к краю (в макете справа 4px
+// вместо 8px — воздух даёт сам кейкап).
+.tooltip__balloon--keys {
+  padding-right: 4px;
+}
+
+.tooltip__label {
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--tooltip-label);
+  @include md-weight(500);
+}
+
+.tooltip__keys {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tooltip__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  background-color: var(--tooltip-key-bg);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--tooltip-key-fg);
+  @include md-weight(500);
+}
+
+.tooltip__key--icon {
+  padding: 0;
+
+  svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.tooltip__plus {
+  font-size: 11.667px;
+  line-height: 1;
+  color: var(--tooltip-key-fg);
+  @include md-weight(500);
+}
+
+.tooltip__tail {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 20px;
+  height: 7px;
+  translate: -50% 0;
+  color: var(--background-base);
+}

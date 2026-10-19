@@ -1,5 +1,6 @@
 import type { ComponentType, SVGProps } from 'react';
-import { THEME_MODES, ThemeMode, themeLabels } from '../../types/theme';
+import { THEME_MODES, ThemeMode } from '../../types/theme';
+import { useTranslation } from '../../i18n/LangContext';
 import { IconMoon, IconSun, IconSystem } from '../Icons';
 
 const themeIcons: Record<ThemeMode, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -14,9 +15,11 @@ interface ThemeSelectProps {
 }
 
 export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
+  const { t } = useTranslation();
+
   return (
     <fieldset className="theme-select">
-      <legend className="theme-select__legend">Тема</legend>
+      <legend className="theme-select__legend">{t('theme.legend')}</legend>
       <div className="theme-select__options">
         {THEME_MODES.map((mode) => {
           const Icon = themeIcons[mode];
@@ -31,7 +34,7 @@ export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
                 onChange={() => onChange(mode)}
               />
               <Icon className="theme-select__icon icon-40" />
-              <span className="theme-select__label">{themeLabels[mode]}</span>
+              <span className="theme-select__label">{t(`theme.${mode}`)}</span>
             </label>
           );
         })}

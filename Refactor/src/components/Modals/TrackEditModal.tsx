@@ -7,6 +7,7 @@ import { IconTrash } from '../Icons';
 import { ITrack, TrackColor, TrackIcon } from '../../types/track';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface TrackEditModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ export function TrackEditModal({
   onSave,
   onArchive,
 }: TrackEditModalProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
   const [color, setColor] = useState<TrackColor | undefined>(undefined);
@@ -43,16 +45,24 @@ export function TrackEditModal({
     prevOpenRef.current = open;
   }, [open, track?.name]);
 
-  const handleSubmit = () => {
-    if (!track) return;
+  const applySave = () => {
+    if (!track) return false;
     const nextName = name.trim();
     if (!nextName) {
-      setNameError('Введите название трека');
+      setNameError(t('track.nameError'));
       nameInputRef.current?.focus({ preventScroll: true });
-      return;
+      return false;
     }
     onSave(track.id, nextName, color, icon);
-    onClose();
+    return true;
+  };
+
+  const handleSubmit = () => {
+    if (applySave()) onClose();
+  };
+
+  const handleSaveKeepOpen = () => {
+    applySave();
   };
 
   const handleArchive = () => {
@@ -66,10 +76,10 @@ export function TrackEditModal({
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit);
+  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
-    <ModalShell open={open} title="Редактировать трек" onClose={onClose} divider>
+    <ModalShell open={open} title={t('trackEdit.title')} onClose={onClose} divider>
       <form
         className="modal-content"
         autoComplete="off"
@@ -82,7 +92,7 @@ export function TrackEditModal({
               <input
                 ref={nameInputRef}
                 className={`input input--track${nameError ? ' input--error' : ''}`}
-                placeholder="Название трека"
+                placeholder={t('track.namePlaceholder')}
                 autoComplete="off"
                 value={name}
                 onChange={(event) => {
@@ -105,14 +115,14 @@ export function TrackEditModal({
           <button
             type="button"
             className="modal-footer__delete"
-            aria-label="Архивировать трек"
-            title="Архивировать трек"
+            aria-label={t('track.archiveTrack')}
+            title={t('track.archiveTrack')}
             onClick={handleArchive}
           >
             <IconTrash className="icon-24" />
           </button>
           <Button type="submit" showShortcut>
-            Сохранить
+            {t('common.save')}
           </Button>
         </footer>
       </form>

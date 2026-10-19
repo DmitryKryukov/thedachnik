@@ -3,11 +3,6 @@ export enum TaskStatus {
   Closed = 'Closed',
 }
 
-export const statusLabels: Record<TaskStatus, string> = {
-  [TaskStatus.Open]: 'Открытые',
-  [TaskStatus.Closed]: 'Закрытые',
-};
-
 export const TASK_TYPES = [
   'new-component',
   'improvement',
@@ -21,26 +16,11 @@ export type TaskType = (typeof TASK_TYPES)[number];
 
 export const DEFAULT_TASK_TYPE: TaskType = 'new-component';
 
-export const taskTypeLabels: Record<TaskType, string> = {
-  'new-component': 'Новый компонент',
-  improvement: 'Доработка',
-  tokens: 'Токены',
-  docs: 'Документация',
-  epic: 'Эпик',
-  other: 'Прочее',
-};
-
 export const TASK_PRIORITIES = ['minor', 'normal', 'major'] as const;
 
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 export const DEFAULT_TASK_PRIORITY: TaskPriority = 'normal';
-
-export const taskPriorityLabels: Record<TaskPriority, string> = {
-  minor: 'Мнр.',
-  normal: 'Норм.',
-  major: 'Мжр.',
-};
 
 export const ASSIGNEES = ['Ася', 'Влад', 'Дима', 'Оля'] as const;
 

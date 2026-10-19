@@ -5,6 +5,9 @@ import { ITrack } from '../types/track';
 interface TrackDragInfo {
   track: ITrack;
   width: number;
+  // Расстояние от верха заголовка трека до низа кнопки «Добавить задачу»,
+  // измеренное на треке доски: потолок высоты госта при перетягивании.
+  maxHeight: number | null;
   x: number;
   y: number;
   offsetX: number;
@@ -24,11 +27,16 @@ function rotationAngle(dx: number): number {
 interface UseTrackDragOptions {
   onMoveTrack: (trackId: string, targetIndex: number) => void;
   onDuplicateTrack: (track: ITrack, targetIndex: number) => void;
+  // Дублирование с зажатым альтом: выключается свитчем
+  // «Дублировать с зажатым альтом» в настройках — тогда альт-драг
+  // переносит трек как обычный драг.
+  allowAltDuplicate?: boolean;
 }
 
 export function useTrackDrag({
   onMoveTrack,
   onDuplicateTrack,
+  allowAltDuplicate = true,
 }: UseTrackDragOptions) {
   const [drag, setDrag] = useState<TrackDragInfo | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
@@ -106,10 +114,16 @@ export function useTrackDrag({
           }
           moved = true;
           document.body.classList.add('is-dragging');
-          document.body.classList.toggle('is-alt-copy', event.altKey);
+          document.body.classList.toggle('is-alt-copy', allowAltDuplicate && event.altKey);
+          const addTask = trackEl.querySelector<HTMLElement>('.track__add-task');
+          const maxHeight = addTask
+            ? addTask.getBoundingClientRect().bottom -
+              header.getBoundingClientRect().top
+            : null;
           setDrag({
             track,
             width: rect.width,
+            maxHeight,
             x: e.clientX,
             y: e.clientY,
             offsetX: startX - rect.left,
@@ -124,19 +138,20 @@ export function useTrackDrag({
             e.clientX - startX,
           )}deg)`;
         }
-        document.body.classList.toggle('is-alt-copy', e.altKey);
+        const altActive = allowAltDuplicate && e.altKey;
+        document.body.classList.toggle('is-alt-copy', altActive);
         setTargetIndex(computeTargetIndex(e.clientX, trackEl));
         setDuplicateIndex(
-          e.altKey ? computeDuplicateIndex(e.clientX, trackEl) : null,
+          altActive ? computeDuplicateIndex(e.clientX, trackEl) : null,
         );
-        setIsCopy(e.altKey);
+        setIsCopy(altActive);
       };
 
       const handleUp = (e: PointerEvent) => {
         finish();
         if (moved) {
           lastDragEndRef.current = Date.now();
-          if (e.altKey) {
+          if (allowAltDuplicate && e.altKey) {
             onDuplicateTrack(track, computeDuplicateIndex(e.clientX, trackEl));
           } else {
             onMoveTrack(track.id, computeTargetIndex(e.clientX, trackEl));
@@ -155,7 +170,7 @@ export function useTrackDrag({
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex],
+    [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex, allowAltDuplicate],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);

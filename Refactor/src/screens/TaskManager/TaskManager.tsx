@@ -19,13 +19,19 @@ import { useTaskDrag } from '../../hooks/useTaskDrag';
 import { useTrackDrag } from '../../hooks/useTrackDrag';
 import { useUndo } from '../../hooks/useUndo';
 import { useGrabScroll } from '../../hooks/useGrabScroll';
+import { useHotkeys } from '../../hooks/useHotkeys';
+import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
 import { ITask, TaskDraft, TaskStatus } from '../../types/task';
 import { ITrack, TrackColor, TrackIcon, TrackSort } from '../../types/track';
 import { ThemeMode } from '../../types/theme';
 import {
+  loadAltDuplicateEnabled,
   loadMarkCopyOnDuplicate,
+  loadSaveTaskDraftOnClose,
+  saveAltDuplicateEnabled,
   saveMarkCopyOnDuplicate,
+  saveSaveTaskDraftOnClose,
 } from '../../utils/settingsStorage';
 import { downloadBoard, isFileSystemAccessSupported, readBoardFile, saveBoardWithFilePicker, serializeBoard } from '../../utils/boardStorage';
 import { TaskContextMenu } from '../../components/TaskList/TaskContextMenu';
@@ -34,6 +40,7 @@ interface TaskManagerProps {
   userName: string;
   onLogout: () => void;
   onUpdateUser: (name: string, password?: string) => void;
+  onDeleteAllData: () => void;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
 }
@@ -42,9 +49,11 @@ export function TaskManager({
   userName,
   onLogout,
   onUpdateUser,
+  onDeleteAllData,
   theme,
   onThemeChange,
 }: TaskManagerProps) {
+  const { t } = useTranslation();
   const {
     tracks,
     createTrack,
@@ -54,6 +63,7 @@ export function TaskManager({
     moveTrack,
     insertTrackForDuplicate,
     restoreTracks,
+    deleteTracksWhere,
   } = useTracks();
   const {
     tasks,
@@ -66,11 +76,13 @@ export function TaskManager({
     toggleTaskStatus,
     moveTask,
     restoreTasks,
+    deleteTasksWhere,
     insertTask,
     insertTaskAfter,
   } = useTasks(tracks);
   const { capture, undo, redo } = useUndo();
   const { showToast } = useToast();
+  const { hotkeysEnabled } = useHotkeys();
 
   const undoStateRef = useRef({ tasks, tracks });
   undoStateRef.current = { tasks, tracks };
@@ -101,7 +113,7 @@ export function TaskManager({
       (track) => !track.archived && track.name === RESERVE_TRACK_NAME,
     );
     if (!reserveTrack) {
-      showToast('Трек «Резерв» не найден');
+      showToast(t('toast.reserveNotFound'));
       return;
     }
     const reserveTasks = undoStateRef.current.tasks.filter(
@@ -111,46 +123,46 @@ export function TaskManager({
 
     if (!isFileSystemAccessSupported()) {
       downloadBoard(RESERVE_EXPORT_FILENAME, content);
-      showToast('Файл скачан в «Загрузки» — браузер не поддерживает запись в папку');
+      showToast(t('toast.downloadHint'));
       return;
     }
     try {
       const saved = await saveBoardWithFilePicker(RESERVE_EXPORT_FILENAME, content);
       if (saved) {
-        showToast('Трек «Резерв» экспортирован в файл');
+        showToast(t('toast.reserveExported'));
       }
     } catch (error) {
       console.error('Ошибка экспорта трека «Резерв»:', error);
-      showToast('Не удалось экспортировать трек «Резерв»');
+      showToast(t('toast.reserveExportError'));
     }
   }, [showToast]);
 
   const handleImportBoard = (file: File) => {
     void readBoardFile(file).then((board) => {
       if (!board) {
-        showToast('Не удалось импортировать доску');
+        showToast(t('toast.importError'));
         return;
       }
       const importedTracks = board.tracks.filter((track) => !track.archived);
       const importedTasks = board.tasks.filter((task) => !task.archived);
-      captureUndo('Импорт доски отменён');
+      captureUndo(t('undo.importBoard'));
       restoreTracks(importedTracks);
       if (importedTasks.length > 0) {
         restoreTasks(importedTasks);
       }
-      showToast('Доска импортирована');
+      showToast(t('toast.boardImported'));
     }).catch(() => {
-      showToast('Не удалось импортировать доску');
+      showToast(t('toast.importError'));
     });
   };
 
   const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
-    captureUndo('Перенос задачи отменён');
+    captureUndo(t('undo.moveTask'));
     moveTask(taskId, trackId, index);
   };
 
   const handleMoveTrack = (trackId: string, targetIndex: number) => {
-    captureUndo('Перенос трека отменён');
+    captureUndo(t('undo.moveTrack'));
     moveTrack(trackId, targetIndex);
   };
 
@@ -159,18 +171,18 @@ export function TaskManager({
     trackId: string,
     index: number,
   ) => {
-    captureUndo('Дублирование задачи отменено');
+    captureUndo(t('undo.duplicateTask'));
     const duplicate = { ...cloneTask(task), trackId };
     if (markCopyOnDuplicate) {
-      duplicate.title = `${duplicate.title} (копия)`;
+      duplicate.title = `${duplicate.title}${t('toast.copySuffix')}`;
     }
     insertTask(duplicate, trackId, index);
-    showToast('Задача продублирована');
+    showToast(t('toast.taskDuplicated'));
   };
 
   const handleDuplicateTrackDrag = (track: ITrack, targetIndex: number) => {
-    captureUndo('Дублирование трека отменено');
-    const suffix = markCopyOnDuplicate ? ' (копия)' : '';
+    captureUndo(t('undo.duplicateTrack'));
+    const suffix = markCopyOnDuplicate ? t('toast.copySuffix') : '';
     const newTrackId = crypto.randomUUID();
     const newTrack: ITrack = {
       id: newTrackId,
@@ -188,14 +200,19 @@ export function TaskManager({
       }));
     insertTrackForDuplicate(newTrack, targetIndex);
     addTasks(newTasks);
-    showToast('Трек продублирован');
+    showToast(t('toast.trackDuplicated'));
   };
+
+  const [altDuplicateEnabled, setAltDuplicateEnabled] = useState<boolean>(() =>
+    loadAltDuplicateEnabled(),
+  );
 
   const { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging } =
     useTaskDrag({
       onMoveTask: handleMoveTask,
       onDuplicateTask: handleDuplicateTaskDrag,
       onDragStart: () => setContextMenu(null),
+      allowAltDuplicate: altDuplicateEnabled,
     });
 
   const {
@@ -209,6 +226,7 @@ export function TaskManager({
   } = useTrackDrag({
     onMoveTrack: handleMoveTrack,
     onDuplicateTrack: handleDuplicateTrackDrag,
+    allowAltDuplicate: altDuplicateEnabled,
   });
 
   const [searchValue, setSearchValue] = useState('');
@@ -222,6 +240,9 @@ export function TaskManager({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [markCopyOnDuplicate, setMarkCopyOnDuplicate] = useState<boolean>(() =>
     loadMarkCopyOnDuplicate(),
+  );
+  const [saveTaskDraftOnClose, setSaveTaskDraftOnClose] = useState<boolean>(() =>
+    loadSaveTaskDraftOnClose(),
   );
   const [contextMenu, setContextMenu] = useState<{
     task: ITask;
@@ -271,7 +292,7 @@ export function TaskManager({
   }, [tracks, activeTasks]);
 
   const isFiltering = Boolean(searchValue.trim()) || Boolean(status);
-  const emptyMessage = isFiltering ? 'Ничего не нашлось' : 'Нет задач';
+  const emptyMessage = t(isFiltering ? 'empty.notFound' : 'empty.none');
 
   const openNewTaskModal = (trackId: string) => {
     setActiveTrackId(trackId);
@@ -295,23 +316,40 @@ export function TaskManager({
   };
   const closeTrackEditModal = () => setEditingTrack(null);
 
-  const handleModalSubmit = (draft: TaskDraft) => {
+  const applyTaskDraft = (draft: TaskDraft) => {
     if (modalTask === null) {
-      captureUndo('Создание задачи отменено');
+      captureUndo(t('undo.createTask'));
       createTask(draft, activeTrackId ?? tracks[0].id);
-      showToast('Задача создана');
     } else if (modalTask) {
-      captureUndo('Изменение задачи отменено');
+      captureUndo(t('undo.updateTask'));
       updateTask(modalTask.id, draft);
     }
+  };
+
+  const handleModalSubmit = (draft: TaskDraft) => {
+    if (modalTask === null) showToast(t('toast.taskCreated'));
+    applyTaskDraft(draft);
     closeModal();
   };
 
-  const handleTrackCreate = (name: string, color?: TrackColor, icon?: TrackIcon) => {
-    captureUndo('Создание трека отменено');
+  const handleModalSaveKeepOpen = (draft: TaskDraft) => {
+    applyTaskDraft(draft);
+    showToast(t('toast.taskSaved'));
+  };
+
+  const applyTrackCreate = (name: string, color?: TrackColor, icon?: TrackIcon) => {
+    captureUndo(t('undo.createTrack'));
     createTrack(name, color, icon);
-    showToast('Трек создан');
+    showToast(t('toast.trackCreated'));
+  };
+
+  const handleTrackCreate = (name: string, color?: TrackColor, icon?: TrackIcon) => {
+    applyTrackCreate(name, color, icon);
     closeTrackModal();
+  };
+
+  const handleTrackCreateKeepOpen = (name: string, color?: TrackColor, icon?: TrackIcon) => {
+    applyTrackCreate(name, color, icon);
   };
 
   const handleMarkCopyOnDuplicateChange = (next: boolean) => {
@@ -319,14 +357,24 @@ export function TaskManager({
     saveMarkCopyOnDuplicate(next);
   };
 
+  const handleSaveTaskDraftOnCloseChange = (next: boolean) => {
+    setSaveTaskDraftOnClose(next);
+    saveSaveTaskDraftOnClose(next);
+  };
+
+  const handleAltDuplicateEnabledChange = (next: boolean) => {
+    setAltDuplicateEnabled(next);
+    saveAltDuplicateEnabled(next);
+  };
+
   const handleArchiveTask = (id: string) => {
-    captureUndo('Архивация задачи отменена');
+    captureUndo(t('undo.archiveTask'));
     archiveTask(id);
-    showToast('Задача архивирована');
+    showToast(t('toast.taskArchived'));
   };
 
   const handleToggleTaskStatus = (id: string) => {
-    captureUndo('Изменение статуса задачи отменено');
+    captureUndo(t('undo.toggleStatus'));
     toggleTaskStatus(id);
   };
 
@@ -357,49 +405,49 @@ export function TaskManager({
   const handleCopyTask = () => {
     if (!contextMenu) return;
     setClipboardTasks([contextMenu.task]);
-    showToast('Задача скопирована');
+    showToast(t('toast.taskCopied'));
   };
 
   const handleCutTask = () => {
     if (!contextMenu) return;
-    captureUndo('Вырезание задачи отменено');
+    captureUndo(t('undo.cutTask'));
     setClipboardTasks([contextMenu.task]);
     archiveTask(contextMenu.task.id);
-    showToast('Задача вырезана');
+    showToast(t('toast.taskCut'));
   };
 
   const handlePasteTask = () => {
     if (!contextMenu || clipboardTasks.length === 0) return;
-    captureUndo('Вставка задачи отменена');
+    captureUndo(t('undo.pasteTask'));
     const pasted = {
       ...cloneTask(clipboardTasks[0]),
       trackId: contextMenu.task.trackId,
     };
     insertTaskAfter(contextMenu.task.id, pasted);
-    showToast('Задача вставлена');
+    showToast(t('toast.taskPasted'));
   };
 
   const handleDuplicateTask = () => {
     if (!contextMenu) return;
-    captureUndo('Дублирование задачи отменено');
+    captureUndo(t('undo.duplicateTask'));
     const duplicate = cloneTask(contextMenu.task);
     if (markCopyOnDuplicate) {
-      duplicate.title = `${duplicate.title} (копия)`;
+      duplicate.title = `${duplicate.title}${t('toast.copySuffix')}`;
     }
     insertTaskAfter(contextMenu.task.id, duplicate);
-    showToast('Задача продублирована');
+    showToast(t('toast.taskDuplicated'));
   };
 
   const handleArchiveSingleTask = () => {
     if (!contextMenu) return;
-    captureUndo('Архивация задачи отменена');
+    captureUndo(t('undo.archiveTask'));
     archiveTask(contextMenu.task.id);
     setClipboardTasks((prev) =>
       prev.some((task) => task.id === contextMenu.task.id)
         ? prev.filter((task) => task.id !== contextMenu.task.id)
         : prev,
     );
-    showToast('Задача архивирована');
+    showToast(t('toast.taskArchived'));
   };
 
   const handleCutTrackTasks = (track: ITrack) => {
@@ -407,13 +455,13 @@ export function TaskManager({
       (task) => task.trackId === track.id && !task.archived,
     );
     if (trackTasks.length === 0) {
-      showToast('Нет задач для вырезания');
+      showToast(t('toast.noTasksToCut'));
       return;
     }
-    captureUndo('Вырезание задач отменено');
+    captureUndo(t('undo.cutTasks'));
     setClipboardTasks(trackTasks);
     trackTasks.forEach((task) => archiveTask(task.id));
-    showToast(`Задачи вырезаны: ${trackTasks.length}`);
+    showToast(t('toast.tasksCutCount', { count: trackTasks.length }));
   };
 
   const handleCopyTrackTasks = (track: ITrack) => {
@@ -421,34 +469,34 @@ export function TaskManager({
       (task) => task.trackId === track.id && !task.archived,
     );
     if (trackTasks.length === 0) {
-      showToast('Нет задач для копирования');
+      showToast(t('toast.noTasksToCopy'));
       return;
     }
     setClipboardTasks(trackTasks);
-    showToast(`Задачи скопированы: ${trackTasks.length}`);
+    showToast(t('toast.tasksCopiedCount', { count: trackTasks.length }));
   };
 
   const handlePasteTrackTasks = (track: ITrack) => {
     if (clipboardTasks.length === 0) return;
-    captureUndo('Вставка задач отменена');
+    captureUndo(t('undo.pasteTasks'));
     const pasted = clipboardTasks.map((task) => ({
       ...cloneTask(task),
       trackId: track.id,
     }));
     addTasks(pasted);
-    showToast(`Задачи вставлены: ${pasted.length}`);
+    showToast(t('toast.tasksPastedCount', { count: pasted.length }));
   };
 
   const handleRenameTrack = (trackId: string, name: string, color?: TrackColor, icon?: TrackIcon) => {
-    captureUndo('Переименование трека отменено');
+    captureUndo(t('undo.renameTrack'));
     renameTrack(trackId, name, color, icon);
   };
 
   const handleDuplicateTrack = (track: ITrack) => {
-    captureUndo('Дублирование трека отменено');
+    captureUndo(t('undo.duplicateTrack'));
     const index = tracks.findIndex((item) => item.id === track.id);
     const newTrackId = crypto.randomUUID();
-    const suffix = markCopyOnDuplicate ? ' (копия)' : '';
+    const suffix = markCopyOnDuplicate ? t('toast.copySuffix') : '';
     const newTrack: ITrack = {
       id: newTrackId,
       name: `${track.name}${suffix}`,
@@ -465,25 +513,42 @@ export function TaskManager({
       }));
     insertTrack(newTrack, index + 1);
     addTasks(newTasks);
-    showToast('Трек продублирован');
+    showToast(t('toast.trackDuplicated'));
   };
 
   const handleTrackSort = (trackId: string, sort: TrackSort) => {
-    captureUndo('Сортировка задач отменена');
+    captureUndo(t('undo.sortTasks'));
     sortTasksInTrack(trackId, sort);
   };
 
   const handleArchiveTrack = (trackId: string) => {
-    captureUndo('Архивация трека отменена');
+    captureUndo(t('undo.archiveTrack'));
     archiveTrack(trackId);
-    showToast('Трек архивирован');
+    showToast(t('toast.trackArchived'));
   };
 
   const handleArchiveTasks = (trackId: string) => {
-    captureUndo('Архивация задач отменена');
+    captureUndo(t('undo.archiveTasks'));
     archiveTasksFromTrack(trackId);
-    showToast('Задачи архивированы');
+    showToast(t('toast.tasksArchived'));
   };
+
+  // «Удалить архив» в настройках: сносит заархивированные треки и задачи в
+  // них (включая незаархивированные записи удалённых треков), а также
+  // отдельные заархивированные задачи активных треков. Активное остаётся.
+  const handleDeleteArchive = useCallback(() => {
+    captureUndo(t('undo.deleteArchive'));
+    const archivedTrackIds = new Set(
+      undoStateRef.current.tracks
+        .filter((track) => track.archived)
+        .map((track) => track.id),
+    );
+    deleteTasksWhere(
+      (task) => !!task.archived || archivedTrackIds.has(task.trackId),
+    );
+    deleteTracksWhere((track) => !!track.archived);
+    showToast(t('toast.archiveDeleted'));
+  }, [captureUndo, deleteTasksWhere, deleteTracksWhere, showToast]);
 
   const handleUndo = useCallback(() => {
     const result = undo({
@@ -511,7 +576,9 @@ export function TaskManager({
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey)) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea')) return;
+      // В текстовых полях и редакторе описания (contenteditable, включая
+      // CodeMirror) отмена/повтор — локальная история редактора.
+      if (target?.closest('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
       if (event.shiftKey && event.code === 'KeyZ') {
         event.preventDefault();
         handleRedo();
@@ -533,6 +600,7 @@ export function TaskManager({
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!hotkeysEnabled) return;
       if (!event.shiftKey || event.code !== 'KeyT') return;
       if (
         modalTask !== undefined ||
@@ -549,10 +617,41 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!hotkeysEnabled) return;
+      if (!event.shiftKey || event.code !== 'KeyN') return;
+      if (
+        modalTask !== undefined ||
+        isSettingsOpen ||
+        isTrackModalOpen ||
+        editingTrack !== null
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea')) return;
+      event.preventDefault();
+      // Если треков нет — открываем модалку создания трека; иначе — модалку
+      // создания задачи в первый слева (неархивный) трек.
+      const firstTrack = tracks.find((track) => !track.archived);
+      if (!firstTrack) {
+        setIsTrackModalOpen(true);
+      } else {
+        setActiveTrackId(firstTrack.id);
+        setTaskModalFromFocus(false);
+        setModalTask(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack, tracks]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!hotkeysEnabled) return;
       if (!event.shiftKey || event.code !== 'KeyS') return;
       if (
         modalTask !== undefined ||
@@ -569,7 +668,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleExportReserve, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, handleExportReserve, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -598,6 +697,7 @@ export function TaskManager({
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!hotkeysEnabled) return;
       if (event.code !== 'Slash') return;
       if (
         modalTask !== undefined ||
@@ -614,7 +714,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
 
   const activeTracks = useMemo(
     () => tracks.filter((track) => !track.archived),
@@ -728,7 +828,7 @@ export function TaskManager({
                 className="track track--new"
                 onClick={() => setIsTrackModalOpen(true)}
               >
-                <span className="track__new-label">Новый трек</span>
+                <span className="track__new-label">{t('track.new')}</span>
                 <IconTrackAdd className="track__new-icon icon-24" />
               </button>
             </div>
@@ -742,6 +842,8 @@ export function TaskManager({
         instantOverlay={taskModalFromFocus}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
+        onSaveKeepOpen={handleModalSaveKeepOpen}
+        saveTaskDraftOnClose={saveTaskDraftOnClose}
         onArchive={(id) => {
           handleArchiveTask(id);
           closeModal();
@@ -753,9 +855,15 @@ export function TaskManager({
         userName={userName}
         theme={theme}
         markCopyOnDuplicate={markCopyOnDuplicate}
+        saveTaskDraftOnClose={saveTaskDraftOnClose}
+        altDuplicateEnabled={altDuplicateEnabled}
         onThemeChange={onThemeChange}
         onMarkCopyOnDuplicateChange={handleMarkCopyOnDuplicateChange}
+        onSaveTaskDraftOnCloseChange={handleSaveTaskDraftOnCloseChange}
+        onAltDuplicateEnabledChange={handleAltDuplicateEnabledChange}
         onSave={onUpdateUser}
+        onDeleteArchive={handleDeleteArchive}
+        onDeleteAllData={onDeleteAllData}
         onClose={closeSettings}
       />
 
@@ -763,6 +871,7 @@ export function TaskManager({
         open={isTrackModalOpen}
         onClose={closeTrackModal}
         onSubmit={handleTrackCreate}
+        onSaveKeepOpen={handleTrackCreateKeepOpen}
       />
 
       <TrackEditModal
@@ -807,6 +916,10 @@ export function TaskManager({
             width: trackDrag.width,
             left: trackDrag.x - trackDrag.offsetX,
             top: trackDrag.y - trackDrag.offsetY,
+            ['--track-ghost-max-height' as string]:
+              trackDrag.maxHeight != null
+                ? `${trackDrag.maxHeight}px`
+                : undefined,
           }}
         >
           <Track

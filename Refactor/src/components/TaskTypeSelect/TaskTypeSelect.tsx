@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { TASK_TYPES, TaskType, taskTypeLabels } from '../../types/task';
+import { TASK_TYPES, TaskType } from '../../types/task';
+import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconChevronDown } from '../Icons';
 import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
@@ -11,6 +12,7 @@ interface TaskTypeSelectProps {
 }
 
 export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { targetRef: listRef, side, maxHeight } = useDropdownAnchor({
@@ -53,7 +55,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
         onClick={() => setIsOpen((prev) => !prev)}
       >
         <SelectedIcon className="task-type__trigger-icon" />
-        <span className="task-type__trigger-label">{taskTypeLabels[value]}</span>
+        <span className="task-type__trigger-label">{t(`type.${value}`)}</span>
         <IconChevronDown className="task-type__chevron" />
       </button>
 
@@ -84,7 +86,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
                 >
                   <Icon className="task-type__option-icon" />
                   <span className="task-type__option-label">
-                    {taskTypeLabels[type]}
+                    {t(`type.${type}`)}
                   </span>
                 </button>
               </li>

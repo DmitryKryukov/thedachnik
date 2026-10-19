@@ -8,11 +8,29 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:editor": "node scripts/test-markdown-editor.mjs"
   },
   "dependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@lexical/rich-text": "^0.48.0",
+    "@mdxeditor/editor": "^4.3.3",
+    "lexical": "^0.48.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/view": "^6.43.14",
+    "@lexical/link": "^0.48.0",
+    "@lexical/list": "^0.48.0",
+    "@mdxeditor/gurx": "^1.2.4",
+    "mdast-util-directive": "^3.1.1",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-to-markdown": "^2.2.0",
+    "mdast-util-gfm-task-list-item": "^2.0.0",
+    "mdast-util-gfm-strikethrough": "^2.0.1",
+    "micromark-extension-directive": "^3.0.2",
+    "micromark-extension-gfm-task-list-item": "^2.1.0",
+    "micromark-extension-gfm-strikethrough": "^2.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
@@ -20,6 +38,8 @@
     "@vitejs/plugin-react": "^4.3.3",
     "sass": "^1.80.6",
     "typescript": "^5.6.3",
-    "vite": "^5.4.10"
+    "vite": "^5.4.10",
+    "esbuild": "^0.21.5",
+    "@types/mdast": "^4.0.4"
   }
 }

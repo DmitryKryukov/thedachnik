@@ -538,6 +538,10 @@
   transition: transform 0.15s var(--ease-out-quint);
 
   .track {
+    // Высота ограничена расстоянием «верх заголовка трека — низ кнопки
+    // „Добавить задачу“» реального трека доски (--track-ghost-max-height):
+    // список задач внутри ужимается и скроллится, как на доске.
+    max-height: var(--track-ghost-max-height, none);
     border-radius: 28px;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
     filter: brightness(1.2) saturate(1.2);

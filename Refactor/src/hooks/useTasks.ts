@@ -199,6 +199,15 @@ export function useTasks(tracks: ITrack[]) {
     setTasks(next);
   }, []);
 
+  // Полное удаление записей из массива (архивирование оставляет их с флагом).
+  // Предикат возвращает true для задач, которые надо удалить.
+  const deleteTasksWhere = useCallback(
+    (predicate: (task: ITask) => boolean): void => {
+      setTasks((prev) => prev.filter((task) => !predicate(task)));
+    },
+    [],
+  );
+
   return {
     tasks,
     createTask,
@@ -210,6 +219,7 @@ export function useTasks(tracks: ITrack[]) {
     toggleTaskStatus,
     moveTask,
     restoreTasks,
+    deleteTasksWhere,
     insertTask,
     insertTaskAfter,
   };

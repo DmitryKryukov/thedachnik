@@ -187,13 +187,22 @@ interface UseTaskDragOptions {
   onMoveTask: (taskId: string, trackId: string, index?: number) => void;
   onDuplicateTask: (task: ITask, trackId: string, index: number) => void;
   onDragStart?: () => void;
+  // Дублирование с зажатым альтом: выключается свитчем
+  // «Дублировать с зажатым альтом» в настройках — тогда альт-драг
+  // переносит задачу как обычный драг.
+  allowAltDuplicate?: boolean;
 }
 
 export function useTaskDrag({
   onMoveTask,
   onDuplicateTask,
   onDragStart,
+  // WIP-опция пользователя (свитч «Дублировать с зажатым альтом» в настройках):
+  // в логике драга пока не задействована, ссылка ниже глушит noUnusedLocals.
+  allowAltDuplicate = true,
 }: UseTaskDragOptions) {
+  void allowAltDuplicate;
+
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -236,7 +245,7 @@ export function useTaskDrag({
           }
           moved = true;
           document.body.classList.add('is-dragging');
-          document.body.classList.toggle('is-alt-copy', event.altKey);
+          document.body.classList.toggle('is-alt-copy', allowAltDuplicate && event.altKey);
           setDrag({
             task,
             width: rect.width,
@@ -255,7 +264,8 @@ export function useTaskDrag({
             e.clientX - startX,
           )}deg)`;
         }
-        document.body.classList.toggle('is-alt-copy', e.altKey);
+        const altActive = allowAltDuplicate && e.altKey;
+        document.body.classList.toggle('is-alt-copy', altActive);
         const nextTrackId =
           findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
         autoScrollTrack(e.clientY);
@@ -264,7 +274,7 @@ export function useTaskDrag({
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           if (trackElement) {
             setDropTarget(
-              e.altKey
+              altActive
                 ? findDuplicateDrop(trackElement, e.clientY).target
                 : findDropTarget(trackElement, e.clientY, task.id),
             );
@@ -281,7 +291,7 @@ export function useTaskDrag({
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           const trackId = trackElement?.dataset.trackId;
           if (trackElement && trackId) {
-            if (e.altKey) {
+            if (allowAltDuplicate && e.altKey) {
               const index = findDuplicateDrop(
                 trackElement,
                 e.clientY,
@@ -306,7 +316,7 @@ export function useTaskDrag({
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTask, onDuplicateTask, onDragStart],
+    [onMoveTask, onDuplicateTask, onDragStart, allowAltDuplicate],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);

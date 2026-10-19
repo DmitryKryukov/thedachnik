@@ -1,14 +1,38 @@
-// Тема отформатированного просмотра markdown-описания задачи.
-// В стилизованном режиме поле — contenteditable, внутри сразу готовый HTML:
-// заголовки настоящих размеров, цитаты, списки, код, ссылки. Плейн-режим —
-// обычный textarea с исходником и управляющими символами.
+// Тема Markdown-редактора описания задачи на базе MDXEditor.
+// Визуальный режим — contenteditable Lexical, режим исходника — CodeMirror,
+// код-блок — декоратор Lexical с CodeMirror. Библиотечные цвета ремапятся
+// на токены проекта в _controls.scss (.md-editor .md-editor__root), здесь —
+// геометрия и типографика контента.
 
 @use 'fonts' as *;
 
-.md-editor__styled {
+// Общие поверхности CodeMirror: библиотека задаёт паддинг и фон — сбрасываем,
+// у каждого контекста (код-блок, исходник) свои отступы ниже.
+.md-editor .md-editor__root .cm-editor {
+  padding: 0;
+  background-color: transparent;
+}
+
+// Плейсхолдер пустого редактора: @lexical/react рендерит текстовый <p>
+// внутри contenteditable, которому библиотека добавляет класс _placeholder_,
+// пока редактор пуст. Без переопределения цвет наследуется от текста
+// (белый в тёмной теме) — плейсхолдеры полей приглушённые.
+.md-editor .md-editor__styled[class*='_placeholder_'] > p {
+  color: var(--foreground-muted);
+}
+
+// --- Визуальный режим ---
+
+.md-editor .md-editor__styled {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-height: 168px;
-  padding: 14px 16px;
-  overflow-y: auto;
+  max-height: 330px;
+  // Нижний паддинг резервирует место под накладной тулбар (_md-editor-toolbar-h
+  // = 36px) + прежние 14px: последняя строка выскролливается над панелью.
+  padding: 14px 16px calc(var(--md-editor-toolbar-h) + 14px);
+  box-sizing: border-box;
   outline: none;
   color: var(--foreground-body);
   font-family: inherit;
@@ -16,22 +40,30 @@
   @include md-weight(500);
   line-height: 20px;
   overflow-wrap: break-word;
+  overflow-y: auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--editor-scrollbar-thumb) transparent;
   cursor: text;
 
-  // После очистки поля Chrome оставляет <br>/<p><br></p> и :empty перестаёт
-  // матчиться — пустоту дублируем атрибутом data-empty из редактора.
-  &:empty::before,
-  &[data-empty='true']::before {
-    content: attr(data-placeholder);
-    color: var(--foreground-muted);
-    pointer-events: none;
+  // Тонкий скроллбар при переполнении — ползунок #595959 pill 4px в рейле 8px
+  // (6px отступ сверху/снизу, 2px по бокам), дорожка прозрачная (см. макет).
+  &::-webkit-scrollbar {
+    width: 8px;
   }
 
-  // {{SAFE}} Не делаем этот контейнер флексом: contenteditable в flex-контейнере
-  // ломает каретку и вставку Enter, из-за чего «двойной перевод строки» в цитате
-  // и код-блоке перестал закрывать оформление. Отступ между блоками задаём
-  // обычным вертикальным марджином соседних блочных элементов.
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--editor-scrollbar-thumb);
+    background-clip: content-box;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 6px 2px;
+    border-radius: 200px;
+  }
+
   h1,
   h2,
   h3,
@@ -39,119 +71,504 @@
   blockquote,
   ul,
   ol,
-  li,
-  pre {
+  li {
     margin: 0;
   }
 
-  > :not(:first-child) {
-    margin-top: 4px;
-  }
-
+  // Заголовки: кегли, интерлиньяжи и веса по макету (H1 Medium, H2/H3 SemiBold).
   h1 {
     font-size: 24px;
     line-height: 24px;
     @include md-weight(500);
-
-    :is(strong, b) {
-      @include md-weight(700);
-      // Кнопка Bold крутится через document.execCommand('bold'), который
-      // читает вычисленный font-weight, чтобы понять, снять ли болд. md-weight
-      // держит font-weight: normal и задаёт вес осью 'wght', поэтому браузер
-      // болд не видит. Возвращаем реальный font-weight, равный визуальному весу
-      // (значение оси совпадает — итог не меняется), чтобы toggle работал.
-      font-weight: 700;
-    }
   }
 
   h2 {
     font-size: 20px;
     line-height: 22px;
-    @include md-weight(500);
-
-    :is(strong, b) {
-      @include md-weight(800);
-      font-weight: 800;
-    }
+    @include md-weight(600);
   }
 
   h3 {
     font-size: 18px;
     line-height: 20px;
+    @include md-weight(600);
+  }
+
+  // Bold: в обычном тексте и H1 — Bold (700), в H2/H3 — ExtraBold (800),
+  // на +200 к базе, как в макете.
+  :is(strong, b) {
+    @include md-weight(700);
+  }
+
+  h2 :is(strong, b),
+  h3 :is(strong, b) {
+    @include md-weight(800);
+  }
+
+  // В макете курсив H2 теряет полужирность базы и остаётся Medium (500).
+  h2 :is(em, i) {
     @include md-weight(500);
-
-    :is(strong, b) {
-      @include md-weight(800);
-      font-weight: 800;
-    }
   }
 
+  h2 :is(strong, b) :is(em, i) {
+    @include md-weight(800);
+  }
+
+  // Цитата: серая планка 2px со скруглением, выступает на 8px вверх и вниз
+  // (в зазоры между блоками), текст — с отступом 16px от планки.
   blockquote {
+    position: relative;
     padding-left: 16px;
-    border-left: 2px solid var(--foreground-muted);
+    // Библиотечный класс `._quote_*` вешает border-inline-start 3px — гасим,
+    // свою планку цитата рисует через ::before (2px со скруглением).
+    border-inline-start: none;
   }
 
+  blockquote::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -8px;
+    bottom: -8px;
+    width: 2px;
+    border-radius: 14px;
+    background-color: var(--foreground-muted);
+  }
+
+  // Списки: без браузерных маркеров. Метка рисуется ::before и занимает
+  // колонку 18px (тире у маркированного, «1.» у нумерованного), переносы
+  // строк выравниваются по тексту, вложенный список сдвигается на ту же колонку.
   ul,
   ol {
-    padding-left: 24px;
-  }
-
-  // Пункты списка задач: маркер-чекбокс через ::before, в тексте DOM его нет,
-  // поэтому сериализация читает только содержимое пункта.
-  li[data-done] {
     list-style: none;
-
-    &::before {
-      content: '☐  ';
-    }
+    padding-left: 0;
   }
 
-  li[data-done='true']::before {
-    content: '☑  ';
+  li + li {
+    margin-top: 4px;
+  }
+  li > ul,
+  li > ol {
+    margin-top: 4px;
+  }
+
+  li:not([role='checkbox']) {
+    --md-list-marker-width: 18px;
+    --md-list-marker-scale: 1;
+    position: relative;
+    padding-left: var(--md-list-marker-width);
+  }
+
+  ul > li:not([role='checkbox'])::before {
+    content: '—';
+  }
+
+  ol {
+    counter-reset: md-item;
+  }
+
+  ol > li {
+    counter-increment: md-item;
+  }
+
+  ol > li:not([role='checkbox'])::before {
+    content: counters(md-item, '.') '.';
+  }
+
+  ul > li:not([role='checkbox'])::before,
+  ol > li:not([role='checkbox'])::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--md-list-marker-width);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    box-sizing: border-box;
+  }
+
+  // Вложенная нумерация («2.1.») шире колонки 18px — расширяем её.
+  :is(ul, ol) ol > li {
+    --md-list-marker-width: 25px;
+  }
+
+  :is(ul, ol) ol > li:not([role='checkbox'])::before {
+    width: var(--md-list-marker-width);
+  }
+
+  // Пункты чек-листа: библиотека рисует чекбокс ::before на пункте с ролью
+  // checkbox. Галочка стоит на месте маркера, текст — на линии списка.
+  li[role='checkbox'] {
+    margin-inline-start: 0;
+    padding-left: 18px;
+    padding-right: 0;
+    cursor: pointer;
+  }
+
+  // Чекбокс — как чекбоксы приложения: 16px, скругление 5px, без рамки.
+  // Незаполненный — поверхность поля (multiply в светлой теме, screen в тёмной,
+  // как у поверхностей, лежащих на фоне), заполненный — чистый акцент без
+  // blending (иначе multiply затемнял бы зелёную галочку).
+  // Вертикально центрируем по первой строке (центр строки 20px, чекбокс 16px —
+  // сдвигаем на 2px от верха, как в макете).
+  li[role='checkbox']::before {
+    border: none;
+    border-radius: 5px;
+    // Библиотечный фокус-ринг (box-shadow: 0 0 0 2px var(--accentBgActive)) у
+    // пункта чек-листа в макете не предусмотрен — глушим поверх своих стилей.
+    box-shadow: none;
+    background-color: var(--checkbox-base);
+    top: 2px;
+    bottom: auto;
+    mix-blend-mode: multiply;
+  }
+
+  li[role='checkbox'][aria-checked='true']::before {
+    border: none;
+    background-color: var(--accent-primary);
+    mix-blend-mode: normal;
+  }
+
+  // У выполненных пунктов библиотека зачёркивает текст — в прежнем редакторе
+  // зачёркивания не было.
+  li[aria-checked='true'] {
+    text-decoration: none;
+  }
+
+  // Галочка — маска из чекбоксов приложения вместо угловатой библиотечной:
+  // 12.8px в коробке 16px, цвет — как отметка в чекбоксах.
+  li[role='checkbox'][aria-checked='true']::after {
+    border: none;
+    // Чекбокс-галочка должна лежать поверх коробки `::before` (16×16 в том же
+    // гуттере), а не растягиваться на всё поле и не центрироваться в нём:
+    // задаём ей ту же геометрию, что у коробки.
+    left: 0;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    transform: none;
+    background-color: var(--checkbox-mark);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.5932 3.32749C12.9646 2.91894 13.5973 2.8885 14.0059 3.25978C14.4145 3.63122 14.4449 4.26389 14.0737 4.67254L7.87704 11.4889C7.237 12.1928 6.13845 12.2188 5.46558 11.5462L2.62639 8.70705C2.23586 8.31652 2.23586 7.68351 2.62639 7.29298C2.99241 6.927 3.57152 6.90391 3.96428 7.22397L4.04045 7.29298L6.6316 9.88413L12.5932 3.32749Z' fill='black'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.5932 3.32749C12.9646 2.91894 13.5973 2.8885 14.0059 3.25978C14.4145 3.63122 14.4449 4.26389 14.0737 4.67254L7.87704 11.4889C7.237 12.1928 6.13845 12.2188 5.46558 11.5462L2.62639 8.70705C2.23586 8.31652 2.23586 7.68351 2.62639 7.29298C2.99241 6.927 3.57152 6.90391 3.96428 7.22397L4.04045 7.29298L6.6316 9.88413L12.5932 3.32749Z' fill='black'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
 
   code {
-    padding: 1px 4px;
-    background-color: var(--background-raised);
+    padding: 1px 4px 3px;
+    // Инлайн-код — свой фон `--code-inline-bg` (в светлой светло-серый чип, в
+    // тёмной #404040). Фон рисовал библиотечный span (._code_*) в var(--baseBg)
+    // — его гасим, чтобы плашка была нашего цвета, а не библиотечного.
+    background-color: var(--code-inline-bg);
+    color: var(--foreground-body);
     border-radius: 4px;
     font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     font-size: 14px;
+
+    // Библиотечные span инлайн-кода (._code_*) красят фон в var(--baseBg) —
+    // глушим его целиком (background, не только color), чтобы фона вообще не
+    // было, и плашка осталась цвета --code-inline-bg. Сильные и курсив тоже
+    // трогаем: внутри кода они должны оставаться прозрачными.
+    :where(span, strong, em) {
+      background: none;
+    }
   }
 
-  pre {
-    padding: 16px 18px 18px;
-    background-color: var(--code-bg);
-    border-radius: 12px;
-    color: var(--code-foreground);
-    font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    font-size: 16px;
-    line-height: 20px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    overflow-x: auto;
+  // Сгенерированные библиотекой классы инлайн-кода (_code_* из css-module:
+  // имена хешируются и меняются между сборками) красят фон в var(--baseBg).
+  // Внутри кодблока (у него собственный фон) такие «плашки» проступают и
+  // ломают вид, поэтому любой элемент с таким классом держим прозрачным.
+  [class*='_code_'] {
+    background: none;
+  }
 
-    code {
-      padding: 0;
-      background-color: transparent;
-      border-radius: 0;
-      font-family: inherit;
-      font-size: 16px;
-      line-height: 20px;
-      color: inherit;
-      white-space: pre-wrap;
-    }
+  // Ссылка с меткой-кодом [`label`](url): <code> внутри <a> красится правилом
+  // `code` (в тёмной — белым) и перебивает зелёный акцент ссылки. Возвращаем
+  // наследование цвета от ссылки, чтобы метка была зелёной, как вне кода.
+  a code {
+    color: inherit;
   }
 
   a {
     color: var(--accent-primary);
-  }
-
-  :is(strong, b) {
-    @include md-weight(700);
-    font-weight: 700;
+    // Подчёркивание из макета: полупрозрачный акцент (50%), толщина 6.5% кегля
+    // (~1px при 16px), без разрывов на выносных элементах. Смешиваем в самом
+    // display-p3 — color-mix в srgb с display-p3-акцентом даёт отрицательные
+    // каналы (артефакт), и линия выходит грязно-зелёной, а не чистым акцентом.
+    text-decoration-color: color-mix(in display-p3, var(--accent-primary) 50%, transparent);
+    text-decoration-thickness: 6.5%;
+    text-decoration-skip-ink: none;
+    // У Roboto Flex auto-позиция подчёркивания опускается ниже линий текста —
+    // в макете линия прижата к базовой линии, но с заметным воздухом до неё.
+    text-underline-offset: 0.2em;
   }
 
   s {
     color: var(--foreground-muted);
   }
+}
+
+// Незаполненный чекбокс поверх цвета трека/фона смешивается тем же режимом,
+// что и остальные поверхности: multiply в светлой теме, screen в тёмной.
+// Эти правила вынесены из блока `.md-editor__styled`, иначе SCSS вложил бы
+// `:root` под `.md-editor__styled` и селектор перестал бы совпадать (html не
+// потомок редактора).
+:root[data-theme='dark'] .md-editor .md-editor__styled
+  li[role='checkbox'][aria-checked='false']::before,
+:root[data-theme='dark'] .md-editor .md-editor__styled
+  li[role='checkbox']:not([aria-checked])::before {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .md-editor .md-editor__styled
+    li[role='checkbox'][aria-checked='false']::before,
+  :root:not([data-theme]) .md-editor .md-editor__styled
+    li[role='checkbox']:not([aria-checked])::before {
+    mix-blend-mode: screen;
+  }
+}
+
+// Cmd/Ctrl зажат + наведение на ссылку — подсветка белым: признак того, что
+// клик откроет ссылку (класс is-cmd вешает MarkdownEditor на <html>).
+:root.is-cmd .md-editor__styled a:hover {
+  color: #fff;
+  text-decoration-color: #fff;
+  cursor: pointer;
+}
+
+// --- Код-блок ---
+
+// Декоратор Lexical с CodeMirror. По макету: обёртка с полями 4px по вертикали,
+// светлая поверхность (#fff в обеих темах) со скруглением 12px и плотным
+// паддингом 4/18/6/8, текст — Roboto Mono Medium 16/20.
+.md-editor .md-editor__root [data-lexical-decorator='true'] {
+  padding: 4px 0;
+
+  > div {
+    margin: 0;
+    padding: 4px 18px 6px 8px;
+    background-color: var(--code-bg);
+    border: none;
+    border-radius: 12px;
+    color: var(--code-foreground);
+  }
+
+  .cm-editor {
+    color: var(--code-foreground);
+    font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 16px;
+    @include md-weight(500);
+  }
+
+  .cm-content {
+    color: inherit;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 20px;
+    padding: 0;
+  }
+
+  // Паразитные цвета инлайн-спанов (токены CodeMirror) в простом блоке не
+  // нужны — подсветки нет, любой вложенный span наследует цвет текста плашки.
+  .cm-content span {
+    color: inherit;
+    background: transparent;
+  }
+
+  // Тема CodeMirror добавляет строкам боковой отступ — в макете текст блока
+  // прижат к паддингу поверхности (8px слева).
+  .cm-line {
+    padding: 0;
+  }
+
+  .cm-scroller {
+    line-height: 20px;
+  }
+
+  .cm-gutters {
+    display: none;
+  }
+
+  // Библиотечный код-блок рисует поверх белой плашки тулбар (Language dropdown
+  // и кнопку удаления). В макете у код-блока этих контролов нет — просто чистая
+  // белая панель с моноширинным текстом. Скрываем тулбар.
+  [class*='codeMirrorToolbar'] {
+    display: none;
+  }
+}
+
+// --- Режим исходного Markdown (CodeMirror) ---
+
+.md-editor .md-editor__root .mdxeditor-source-editor {
+  min-height: 168px;
+  max-height: 330px;
+  // Нижний паддинг — место под накладной тулбар, как в визуальном режиме.
+  padding: 14px 16px calc(var(--md-editor-toolbar-h) + 14px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  // Простой текст исходника — Medium, как основной текст макета.
+  @include md-weight(500);
+
+  // Тонкий скроллбар при переполнении — как в визуальном режиме
+  // (ползунок #595959 pill 4px в рейле 8px, дорожка прозрачная).
+  scrollbar-width: thin;
+  scrollbar-color: var(--editor-scrollbar-thumb) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--editor-scrollbar-thumb);
+    background-clip: content-box;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 6px 2px;
+    border-radius: 200px;
+  }
+
+  .cm-scroller {
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .cm-content {
+    padding: 0;
+    color: var(--foreground-body);
+    caret-color: var(--foreground-body);
+  }
+
+  // Тема CodeMirror добавляет строкам боковой отступ (6px) поверх паддинга
+  // обёртки — текст исходника уезжает вправо относительно визуального режима.
+  .cm-line {
+    padding: 0;
+  }
+
+  // Исходник выглядит как простой текст прежнего textarea: гасим подсветку
+  // синтаксиса, которая приходит из темы CodeMirror (и фоновые плашки типа
+  // инлайн-кода — они норм вне блоков, а тут красят фонами и ломают вид).
+  .cm-content span {
+    color: inherit;
+    background: none;
+  }
+
+  .cm-gutters {
+    display: none;
+  }
+
+  .cm-activeLine {
+    background-color: transparent;
+  }
+
+  .cm-selectionBackground {
+    background-color: var(--chip-active);
+  }
+
+  .cm-cursor {
+    border-left-color: var(--foreground-body);
+  }
+}
+
+// --- Ошибка разбора Markdown ---
+
+// Штатный баннер библиотеки на английском скрыт; редактор показывает свой.
+.md-editor
+  .mdxeditor-diff-source-wrapper
+  > div:not(.mdxeditor-rich-text-editor):not(.cm-sourceView):not(.cm-mergeView) {
+  display: none;
+}
+
+.md-editor__error {
+  padding: 4px 0px 0;
+  color: var(--accent-danger);
+  font-size: 14px;
+  line-height: 20px;
+  @include md-weight(500);
+}
+
+// Rich code container shares the existing code surface; :::code stores its block children.
+.md-editor .md-editor__styled .md-editor__code-block {
+  padding: 4px 0;
+}
+
+.md-editor .md-editor__styled .md-editor__code-surface {
+  padding: 4px 18px 6px 8px;
+  background-color: var(--code-bg);
+  border-radius: 12px;
+  color: var(--code-foreground);
+  font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 16px;
+  @include md-weight(500);
+  line-height: 20px;
+
+  > :not(:first-child) { margin-top: 4px; }
+}
+
+// Lexical stores a nested list in a structural list item; it has no marker of its own.
+.md-editor .md-editor__styled li:has(> :is(ul, ol):only-child)::before {
+  display: none;
+}
+
+.md-editor .md-editor__styled .md-editor__code-surface a {
+  color: var(--code-link-color);
+  text-decoration-color: color-mix(in srgb, var(--code-link-color) 50%, transparent);
+}
+
+// The code surface has the inverse palette; track blending would erase its checkboxes.
+:root .md-editor .md-editor__styled .md-editor__code-surface li[role='checkbox'][aria-checked]::before {
+  background-color: var(--code-checkbox-bg);
+  mix-blend-mode: normal;
+}
+
+:root .md-editor .md-editor__styled .md-editor__code-surface li[role='checkbox'][aria-checked='true']::before {
+  background-color: var(--code-link-color);
+}
+
+.md-editor .md-editor__styled .md-editor__code-surface li[role='checkbox'][aria-checked='true']::after {
+  background-color: var(--code-bg);
+}
+
+// A block heading shares its list marker's baseline and reserves enough marker space.
+.md-editor .md-editor__styled li:not([role='checkbox']):has(> :is(h1, h2, h3):first-child),
+.md-editor .md-editor__styled .md-editor__code-surface ol > li {
+  --md-list-marker-width: calc(var(--md-list-marker-columns, 2) * 1ch * var(--md-list-marker-scale, 1) + 6px);
+}
+
+.md-editor .md-editor__styled li:has(> h1:first-child) {
+  --md-list-marker-scale: 1.5;
+}
+
+.md-editor .md-editor__styled li:has(> h2:first-child) {
+  --md-list-marker-scale: 1.25;
+}
+
+.md-editor .md-editor__styled li:has(> h3:first-child) {
+  --md-list-marker-scale: 1.125;
+}
+
+.md-editor .md-editor__styled li:not([role='checkbox']):has(> :is(h1, h2, h3):first-child)::before {
+  width: max-content;
+}
+
+.md-editor .md-editor__styled li:not([role='checkbox']):has(> h1:first-child)::before {
+  font-size: 24px;
+  line-height: 24px;
+  @include md-weight(500);
+}
+
+.md-editor .md-editor__styled li:not([role='checkbox']):has(> h2:first-child)::before {
+  font-size: 20px;
+  line-height: 22px;
+  @include md-weight(600);
+}
+
+.md-editor .md-editor__styled li:not([role='checkbox']):has(> h3:first-child)::before {
+  font-size: 18px;
+  line-height: 20px;
+  @include md-weight(600);
 }

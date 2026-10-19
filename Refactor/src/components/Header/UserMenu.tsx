@@ -3,6 +3,7 @@ import { Avatar } from '../Graphics';
 import { IconArrowUpRight, IconLogOut, IconShareIos } from '../Icons';
 import { usePopover } from '../../hooks/usePopover';
 import { useSmartAnchor } from '../../hooks/useSmartAnchor';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface UserMenuProps {
   userName: string;
@@ -19,6 +20,7 @@ export function UserMenu({
   onImportBoard,
   onExportBoard,
 }: UserMenuProps) {
+  const { t } = useTranslation();
   const {
     isOpen,
     close,
@@ -71,7 +73,7 @@ export function UserMenu({
         ref={triggerRef}
         type="button"
         className="main-header__icon-btn main-header__icon-btn--avatar"
-        aria-label="Меню пользователя"
+        aria-label={t('header.userMenuAria')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={handleClick}
@@ -113,7 +115,7 @@ export function UserMenu({
               className="user-menu__item"
               onClick={close}
             >
-              <span className="user-menu__item-label">Управление аккаунтом</span>
+              <span className="user-menu__item-label">{t('userMenu.account')}</span>
               <IconArrowUpRight className="user-menu__item-icon icon-16" />
             </button>
 
@@ -127,13 +129,13 @@ export function UserMenu({
                 onOpenSettings();
               }}
             >
-              <span className="user-menu__item-label">Настройки</span>
+              <span className="user-menu__item-label">{t('userMenu.settings')}</span>
             </button>
 
             <div className="user-menu__divider" aria-hidden="true" />
 
             <button type="button" className="user-menu__item" onClick={handleImportClick}>
-              <span className="user-menu__item-label">Импортировать доску...</span>
+              <span className="user-menu__item-label">{t('userMenu.import')}</span>
             </button>
 
             <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
@@ -143,20 +145,20 @@ export function UserMenu({
               className="user-menu__item"
               onClick={onExportBoard}
             >
-              <span className="user-menu__item-label">Экспортировать...</span>
+              <span className="user-menu__item-label">{t('userMenu.export')}</span>
               <IconShareIos className="user-menu__item-icon icon-16" />
             </button>
 
             <div className="user-menu__divider" aria-hidden="true" />
 
             <button type="button" className="user-menu__item" onClick={close}>
-              <span className="user-menu__item-label">Помощь</span>
+              <span className="user-menu__item-label">{t('userMenu.help')}</span>
             </button>
 
             <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
 
             <button type="button" className="user-menu__item" onClick={close}>
-              <span className="user-menu__item-label">Горячие клавиши</span>
+              <span className="user-menu__item-label">{t('userMenu.hotkeys')}</span>
             </button>
 
             <div className="user-menu__divider" aria-hidden="true" />
@@ -169,7 +171,7 @@ export function UserMenu({
                 onLogout();
               }}
             >
-              <span className="user-menu__item-label">Выйти</span>
+              <span className="user-menu__item-label">{t('userMenu.logout')}</span>
               <IconLogOut className="user-menu__item-icon icon-16" />
             </button>
           </div>

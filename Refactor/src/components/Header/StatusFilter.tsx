@@ -1,4 +1,5 @@
-import { getTaskStatuses, statusLabels, TaskStatus } from '../../types/task';
+import { getTaskStatuses, TaskStatus } from '../../types/task';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface StatusFilterProps {
   value: TaskStatus | '';
@@ -8,6 +9,7 @@ interface StatusFilterProps {
 const optionClass = 'chip';
 
 export function StatusFilter({ value, onChange }: StatusFilterProps) {
+  const { t } = useTranslation();
   return (
     <div className="main-header__status-filter-wrapper">
       <fieldset className="main-header__status-filter-set">
@@ -20,7 +22,7 @@ export function StatusFilter({ value, onChange }: StatusFilterProps) {
             checked={value === ''}
             onChange={() => onChange('')}
           />
-          <span className="chip__text">Все</span>
+          <span className="chip__text">{t('filter.all')}</span>
         </label>
 
         {getTaskStatuses().map((status) => (
@@ -33,7 +35,7 @@ export function StatusFilter({ value, onChange }: StatusFilterProps) {
               checked={value === status}
               onChange={() => onChange(status)}
             />
-            <span className="chip__text">{statusLabels[status]}</span>
+            <span className="chip__text">{t(status === TaskStatus.Open ? 'filter.open' : 'filter.closed')}</span>
           </label>
         ))}
       </fieldset>

@@ -6,14 +6,17 @@ import { TrackAppearance } from '../Track/TrackAppearance';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { TrackColor, TrackIcon } from '../../types/track';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface TrackModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (name: string, color?: TrackColor, icon?: TrackIcon) => void;
+  onSaveKeepOpen: (name: string, color?: TrackColor, icon?: TrackIcon) => void;
 }
 
-export function TrackModal({ open, onClose, onSubmit }: TrackModalProps) {
+export function TrackModal({ open, onClose, onSubmit, onSaveKeepOpen }: TrackModalProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [color, setColor] = useState<TrackColor | undefined>(undefined);
   const [icon, setIcon] = useState<TrackIcon | undefined>(undefined);
@@ -36,15 +39,19 @@ export function TrackModal({ open, onClose, onSubmit }: TrackModalProps) {
     onSubmit(name.trim(), color, icon);
   };
 
+  const handleSaveKeepOpen = () => {
+    onSaveKeepOpen(name.trim(), color, icon);
+  };
+
   const handleFormSubmit = (event: FormEvent) => {
     event.preventDefault();
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit);
+  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
-    <ModalShell open={open} title="Новый трек" onClose={onClose} divider>
+    <ModalShell open={open} title={t('trackModal.title')} onClose={onClose} divider>
       <form
         className="modal-content"
         autoComplete="off"
@@ -56,7 +63,7 @@ export function TrackModal({ open, onClose, onSubmit }: TrackModalProps) {
             <input
               ref={nameInputRef}
               className="input input--track"
-              placeholder="Название трека"
+              placeholder={t('track.namePlaceholder')}
               autoComplete="off"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -73,7 +80,7 @@ export function TrackModal({ open, onClose, onSubmit }: TrackModalProps) {
 
         <footer className="modal-footer">
           <Button type="submit" showShortcut>
-            Создать трек
+            {t('trackModal.create')}
           </Button>
         </footer>
       </form>

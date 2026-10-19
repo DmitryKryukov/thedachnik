@@ -4,6 +4,7 @@ import { ASSIGNEES, Assignee } from '../../types/task';
 import { IconChevronDown } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
 import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface TaskAssigneeSelectProps {
   value: string | null;
@@ -11,6 +12,7 @@ interface TaskAssigneeSelectProps {
 }
 
 export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { targetRef: listRef, side, maxHeight } = useDropdownAnchor({
@@ -74,7 +76,7 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
             value ? '' : ' assignee-select__label--empty'
           }`}
         >
-          {value ?? 'Не назначен'}
+          {value ?? t('assignee.unassigned')}
         </span>
         <IconChevronDown className="assignee-select__chevron" />
       </button>
@@ -97,7 +99,7 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
               onClick={() => handleSelect(null)}
             >
               <span className="assignee-select__option-avatar" aria-hidden="true" />
-              <span className="assignee-select__option-name">Не назначен</span>
+              <span className="assignee-select__option-name">{t('assignee.unassigned')}</span>
             </button>
           </li>
           {ASSIGNEES.map((name) => (

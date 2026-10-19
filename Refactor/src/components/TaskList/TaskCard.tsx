@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus, taskTypeLabels } from '../../types/task';
+import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus } from '../../types/task';
+import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
@@ -10,9 +11,10 @@ interface TaskCardProps {
 }
 
 export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
+  const { t } = useTranslation();
   const isClosed = task.status === TaskStatus.Closed;
-  const title = task.title || 'Без названия';
-  const typeLabel = taskTypeLabels[task.type ?? DEFAULT_TASK_TYPE];
+  const title = task.title || t('task.untitled');
+  const typeLabel = t(`type.${task.type ?? DEFAULT_TASK_TYPE}`);
   const TypeIcon = taskTypeIcons[task.type ?? DEFAULT_TASK_TYPE];
 
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -74,13 +76,13 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
         className="checkbox"
         type="checkbox"
         checked={isClosed}
-        aria-label="Отметить задачу выполненной"
+        aria-label={t('task.toggleDoneAria')}
         onChange={() => onToggleStatus?.(task.id)}
         readOnly={!onToggleStatus}
       />
 
       {task.priority === 'major' && (
-        <span className="task__priority" aria-label="Мажорный приоритет">
+        <span className="task__priority" aria-label={t('task.priorityMajorAria')}>
           <IconFireFill className="icon-20" />
         </span>
       )}

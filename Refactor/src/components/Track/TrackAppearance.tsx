@@ -1,5 +1,6 @@
 import { TRACK_COLORS, TRACK_ICONS, TrackColor, TrackIcon } from '../../types/track';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface TrackAppearanceProps {
   color?: TrackColor;
@@ -14,10 +15,11 @@ export function TrackAppearance({
   onColorChange,
   onIconChange,
 }: TrackAppearanceProps) {
+  const { t } = useTranslation();
   return (
     <div className="track-appearance">
       <div className="track-appearance__section">
-        <span className="track-appearance__label">Иконка</span>
+        <span className="track-appearance__label">{t('appearance.icon')}</span>
         <div className="track-appearance__grid">
           <button
             type="button"
@@ -27,7 +29,7 @@ export function TrackAppearance({
             }`}
             onClick={() => onIconChange(undefined)}
           >
-            Без иконки
+            {t('appearance.noIcon')}
           </button>
           {TRACK_ICONS.map((id) => {
             const Icon = trackIconComponents[id];
@@ -49,7 +51,7 @@ export function TrackAppearance({
       </div>
 
       <div className="track-appearance__section">
-        <span className="track-appearance__label">Цвет</span>
+        <span className="track-appearance__label">{t('appearance.color')}</span>
         <div className="track-appearance__row">
           <button
             type="button"

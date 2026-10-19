@@ -1,4 +1,5 @@
 import { IconPencilFill } from '../Icons';
+import { useTranslation } from '../../i18n/LangContext';
 import { useSmartAnchor } from '../../hooks/useSmartAnchor';
 
 const HORIZONTAL_OFFSET = 12;
@@ -27,6 +28,7 @@ export function TaskContextMenu({
   onDuplicate,
   onArchive,
 }: TaskContextMenuProps) {
+  const { t } = useTranslation();
   const { targetRef, style } = useSmartAnchor({
     anchor: {
       top: rect.top - VERTICAL_OFFSET,
@@ -60,18 +62,18 @@ export function TaskContextMenu({
       }}
     >
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onEdit)}>
-        <span className="task-context-menu__item-label">Редактировать задачу</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.edit')}</span>
         <IconPencilFill className="task-context-menu__item-icon icon-16" />
       </button>
 
       <div className="task-context-menu__divider" aria-hidden="true" />
 
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCut)}>
-        <span className="task-context-menu__item-label">Вырезать задачу</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.cut')}</span>
       </button>
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCopy)}>
-        <span className="task-context-menu__item-label">Копировать</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.copy')}</span>
       </button>
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
       <button
@@ -81,11 +83,11 @@ export function TaskContextMenu({
         onClick={run(onPaste)}
         disabled={!canPaste}
       >
-        <span className="task-context-menu__item-label">Вставить</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.paste')}</span>
       </button>
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onDuplicate)}>
-        <span className="task-context-menu__item-label">Дублировать</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.duplicate')}</span>
       </button>
 
       <div className="task-context-menu__divider" aria-hidden="true" />
@@ -96,7 +98,7 @@ export function TaskContextMenu({
         onPointerDown={stop}
         onClick={run(onArchive)}
       >
-        <span className="task-context-menu__item-label">Архивировать</span>
+        <span className="task-context-menu__item-label">{t('taskMenu.archive')}</span>
       </button>
     </div>
   );

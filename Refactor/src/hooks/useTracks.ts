@@ -109,6 +109,15 @@ export function useTracks() {
     setTracks(next);
   }, []);
 
+  // Полное удаление треков из массива (архивирование оставляет их с флагом).
+  // Предикат возвращает true для треков, которые надо удалить.
+  const deleteTracksWhere = useCallback(
+    (predicate: (track: ITrack) => boolean): void => {
+      setTracks((prev) => prev.filter((track) => !predicate(track)));
+    },
+    [],
+  );
+
   return {
     tracks,
     createTrack,
@@ -118,5 +127,6 @@ export function useTracks() {
     moveTrack,
     insertTrackForDuplicate,
     restoreTracks,
+    deleteTracksWhere,
   };
 }

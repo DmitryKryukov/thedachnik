@@ -1,4 +1,5 @@
-import { TASK_PRIORITIES, TaskPriority, taskPriorityLabels } from '../../types/task';
+import { TASK_PRIORITIES, TaskPriority } from '../../types/task';
+import { useTranslation } from '../../i18n/LangContext';
 import { IconFire } from '../Icons';
 
 interface TaskPrioritySelectProps {
@@ -7,8 +8,9 @@ interface TaskPrioritySelectProps {
 }
 
 export function TaskPrioritySelect({ value, onChange }: TaskPrioritySelectProps) {
+  const { t } = useTranslation();
   return (
-    <div className="priority-select" role="radiogroup" aria-label="Приоритет">
+    <div className="priority-select" role="radiogroup" aria-label={t('priority.aria')}>
       {TASK_PRIORITIES.map((priority) => (
         <button
           key={priority}
@@ -21,7 +23,7 @@ export function TaskPrioritySelect({ value, onChange }: TaskPrioritySelectProps)
           onClick={() => onChange(priority)}
         >
           <span className="priority-select__label">
-            {taskPriorityLabels[priority]}
+            {t(`priority.${priority}`)}
           </span>
           {priority === 'major' && <IconFire className="priority-select__fire" />}
         </button>

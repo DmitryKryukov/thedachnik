@@ -1,5 +1,7 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { IconCross } from '../Icons';
+import { useTranslation } from '../../i18n/LangContext';
+import { useMotion } from '../../hooks/useMotion';
 
 interface ModalShellProps {
   open: boolean;
@@ -10,6 +12,9 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
+// Драг закрывает модалку, только если шапку утянули за 50% высоты экрана.
+const DISMISS_FRACTION = 0.5;
+
 export function ModalShell({
   open,
   title,
@@ -18,13 +23,63 @@ export function ModalShell({
   instantOverlay,
   children,
 }: ModalShellProps) {
+  const { t } = useTranslation();
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragPropsRef = useRef<{ startY: number } | null>(null);
+  // В редьюс-моушн закрытие по драгу за шапку выключено: крестик/оверлей/
+  // Escape остаются рабочими способами закрытия.
+  const { motionEnabled } = useMotion();
 
   useEffect(() => {
     if (wrapperRef.current) {
       wrapperRef.current.inert = !open;
     }
+    if (!open) {
+      setDragging(false);
+      setDragOffset(0);
+      dragPropsRef.current = null;
+    }
   }, [open]);
+
+  const handleHeaderPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!motionEnabled) return;
+    // Не начинаем драг с крестика/кнопок — им нужен обычный клик.
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+    dragPropsRef.current = {
+      startY: event.clientY,
+    };
+    setDragOffset(0);
+    setDragging(true);
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleHeaderPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const props = dragPropsRef.current;
+    if (!props) return;
+    setDragOffset(Math.max(0, event.clientY - props.startY));
+  };
+
+  const handleHeaderPointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    const props = dragPropsRef.current;
+    if (!props) return;
+    const dy = event.clientY - props.startY;
+    const screenHeight = wrapperRef.current?.clientHeight ?? window.innerHeight;
+    setDragging(false);
+    setDragOffset(0);
+    dragPropsRef.current = null;
+    if (dy > screenHeight * DISMISS_FRACTION) {
+      onClose();
+    }
+  };
+
+  const handleHeaderPointerCancel = () => {
+    dragPropsRef.current = null;
+    setDragging(false);
+    setDragOffset(0);
+  };
 
   return (
     <div
@@ -44,13 +99,22 @@ export function ModalShell({
             : undefined
         }
       />
-      <div className="modal">
-        <header className="modal-header">
+      <div
+        className={`modal${dragging ? ' modal--dragging' : ''}`}
+        style={dragging ? { translate: `0 ${dragOffset}px` } : undefined}
+      >
+        <header
+          className={`modal-header${dragging ? ' modal-header--dragging' : ''}`}
+          onPointerDown={handleHeaderPointerDown}
+          onPointerMove={handleHeaderPointerMove}
+          onPointerUp={handleHeaderPointerUp}
+          onPointerCancel={handleHeaderPointerCancel}
+        >
           <h2 className="modal__title">{title}</h2>
           <button
             type="button"
             className="modal__close"
-            aria-label="Закрыть"
+            aria-label={t('common.close')}
             onClick={onClose}
           >
             <IconCross className="icon-24" />

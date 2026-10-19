@@ -10,6 +10,8 @@
   --chip-hover: #e3e4e3;
   --chip-active: #d7d8d7;
   --scrollbar-thumb: #323232;
+  // Тонкий скроллбар markdown-редактора (из макета: ползунок #595959, pill).
+  --editor-scrollbar-thumb: #595959;
   --foreground-body: #000;
   --foreground-muted: #808080;
   --foreground-dim: #808080;
@@ -29,10 +31,32 @@
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.15) saturate(1.2);
   --icon-muted: #808080;
-  // Блок кода — всегда светлая поверхность с тёмным текстом (инверсия карточки),
-  // поэтому значения не зависят от темы.
-  --code-bg: #fff;
-  --code-foreground: #212121;
+  // Плашка ссылки в markdown-редакторе: адаптивна под тему (в тёмной — #404040
+  // из макета Link Editor, в светлой — поверхности попапов проекта).
+  --link-balloon-bg: var(--background-base);
+  --link-balloon-hover-bg: var(--chip-hover);
+  --link-balloon-input-bg: var(--background-ghost);
+  // Блок кода — инверсия карточки по теме: в светлой тёмно-серая плашка с белым
+  // текстом, в тёмной — белая плашка с тёмным текстом.
+  --code-bg: #404040;
+  --code-foreground: #fff;
+  --code-link-color: #c9ff00;
+  --code-checkbox-bg: #737373;
+  // Инлайн-код — свой фон: в светлой светло-серый чип, в тёмной #404040.
+  --code-inline-bg: #e3e4e3;
+  // Тултипы (универсальный Tooltip): подпись, подложка и текст кейкапов клавиш.
+  // В светлой — по макету Tooltips, в тёмной — инверсия поверх --background-base.
+  --tooltip-label: #212121;
+  --tooltip-key-bg: #e5e6e5;
+  --tooltip-key-fg: #b2b2b2;
+
+  // Экран входа/регистрации: поля кода и имени. В светлой теме — стандартные
+  // поверхности полей приложения, в тёмной — значения из макета auth-экрана
+  // (пустое поле #131313, сфокусированное #1f1f1f).
+  --auth-field-bg: var(--background-card);
+  --auth-field-bg-focus: var(--background-ghost);
+  // Ошибка неверного кода-пароля: красный из макета экрана входа.
+  --auth-error-color: #de3021;
 
   --track-red: #e73535;
   --track-red: color(display-p3 0.906 0.208 0.208);
@@ -83,8 +107,21 @@
   --checkbox-checked-hover: #dbfe80;
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.9) saturate(1.4) contrast(1.08);
+  // Блок кода в тёмной теме — белая плашка с тёмным текстом (как в макете).
   --code-bg: #fff;
   --code-foreground: #212121;
+  --code-link-color: #008215;
+  --code-checkbox-bg: #e3e4e3;
+  --code-inline-bg: #404040;
+  --link-balloon-bg: #404040;
+  --link-balloon-hover-bg: #4d4d4d;
+  --link-balloon-input-bg: #4d4d4d;
+  --tooltip-label: #f2f2f2;
+  --tooltip-key-bg: #303030;
+  --tooltip-key-fg: #808080;
+
+  --auth-field-bg: #131313;
+  --auth-field-bg-focus: #1f1f1f;
 }
 
 :root[data-theme='dark'] {

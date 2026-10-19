@@ -1,4 +1,11 @@
-import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_TYPE,
@@ -17,19 +24,39 @@ import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor';
 import { IconTrash } from '../Icons';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
+import { useHotkeys } from '../../hooks/useHotkeys';
+import { useTranslation } from '../../i18n/LangContext';
+import {
+  clearNewTaskDraft,
+  loadNewTaskDraft,
+  saveNewTaskDraft,
+} from '../../utils/newTaskDraftStorage';
 
 interface TaskModalProps {
   open: boolean;
   task: ITask | null;
   onClose: () => void;
   onSubmit: (draft: TaskDraft) => void;
+  onSaveKeepOpen: (draft: TaskDraft) => void;
+  saveTaskDraftOnClose: boolean;
   onArchive: (id: string) => void;
   instantOverlay?: boolean;
 }
 
-export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOverlay }: TaskModalProps) {
+export function TaskModal({
+  open,
+  task,
+  onClose,
+  onSubmit,
+  onSaveKeepOpen,
+  saveTaskDraftOnClose,
+  onArchive,
+  instantOverlay,
+}: TaskModalProps) {
+  const { t } = useTranslation();
   const [editingTask, setEditingTask] = useState<ITask | null>(null);
   const isEditing = editingTask !== null;
+  const { hotkeysEnabled } = useHotkeys();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -38,23 +65,66 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
   const [assignee, setAssignee] = useState<string | null>(null);
   const [isTitleInvalid, setIsTitleInvalid] = useState(false);
 
-  const prevOpenRef = useRef(false);
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
+  // Если новую задачу уже создали (кнопкой/Shift+S/Cmd+Shift+S), черновик больше
+  // не пишем — чтобы при следующем открытии форма была пустой.
+  const wasCreatedRef = useRef(false);
 
-  useModalFocus({ open, onClose, firstFieldRef: titleInputRef });
+  // «Сохранять задачу при закрытии»: закрытие модалки (крестик/оверлей/Escape/драг
+  // за шапку) сохраняет редактируемую задачу, а для новой задачи оставляет внесённые
+  // данные как черновик (он восстанавливается при повторном открытии).
+  const handleClose = useCallback(() => {
+    if (saveTaskDraftOnClose) {
+      if (isEditing) {
+        if (title.trim()) {
+          onSubmit({
+            title: title.trim(),
+            description: description.trim(),
+            type,
+            priority,
+            assignee,
+          });
+          return;
+        }
+      } else if (!wasCreatedRef.current) {
+        saveNewTaskDraft({ title, description, type, priority, assignee });
+      }
+    }
+    onClose();
+  }, [
+    saveTaskDraftOnClose,
+    isEditing,
+    title,
+    description,
+    type,
+    priority,
+    assignee,
+    onSubmit,
+    onClose,
+  ]);
 
-  useEffect(() => {
-    if (open && !prevOpenRef.current) {
+  useModalFocus({ open, onClose: handleClose, firstFieldRef: titleInputRef });
+
+  // Сброс полей выполняется во время рендера, а не в эффекте: MDXEditor
+  // читает markdown-проп только при монтировании, и редактор должен
+  // смонтироваться уже с очищенным (или новым) описанием задачи.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
       setEditingTask(task ?? null);
-      setTitle(task?.title ?? '');
-      setDescription(task?.description ?? '');
-      setType(task?.type ?? DEFAULT_TASK_TYPE);
-      setPriority(task?.priority ?? DEFAULT_TASK_PRIORITY);
-      setAssignee(task?.assignee ?? null);
+      wasCreatedRef.current = false;
+      // Для новой задачи восстанавливаем сохранённый черновик, если он есть.
+      const persistedDraft =
+        task ? null : saveTaskDraftOnClose ? loadNewTaskDraft() : null;
+      setTitle(persistedDraft?.title ?? task?.title ?? '');
+      setDescription(persistedDraft?.description ?? task?.description ?? '');
+      setType(persistedDraft?.type ?? task?.type ?? DEFAULT_TASK_TYPE);
+      setPriority(persistedDraft?.priority ?? task?.priority ?? DEFAULT_TASK_PRIORITY);
+      setAssignee(persistedDraft?.assignee ?? task?.assignee ?? null);
       setIsTitleInvalid(false);
     }
-    prevOpenRef.current = open;
-  }, [open, task]);
+  }
 
   const autoResizeTitle = () => {
     const el = titleInputRef.current;
@@ -74,25 +144,66 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
     if (open) autoResizeTitle();
   }, [open, title]);
 
-  const modalTitle = isEditing ? 'Редактировать задачу' : 'Новая задача';
-  const submitLabel = isEditing ? 'Сохранить задачу' : 'Создать задачу';
+  const modalTitle = t(isEditing ? 'taskModal.titleEdit' : 'taskModal.titleNew');
+  const submitLabel = t(isEditing ? 'taskModal.submitEdit' : 'taskModal.submitNew');
 
-  const handleSubmit = () => {
+  const buildDraft = (): TaskDraft | null => {
     const trimmedTitle = title.trim();
     if (isEditing && !trimmedTitle) {
       setIsTitleInvalid(true);
       titleInputRef.current?.focus({ preventScroll: true });
-      return;
+      return null;
     }
-
-    onSubmit({
+    return {
       title: trimmedTitle,
       description: description.trim(),
       type,
       priority,
       assignee,
-    });
+    };
   };
+
+  const handleSubmit = () => {
+    const draft = buildDraft();
+    if (!draft) return;
+    // Новая задача создана — чистим черновик, чтобы следующая форма была пустой.
+    if (!isEditing) {
+      wasCreatedRef.current = true;
+      clearNewTaskDraft();
+    }
+    onSubmit(draft);
+  };
+
+  const handleSaveKeepOpen = () => {
+    const draft = buildDraft();
+    if (!draft) return;
+    if (!isEditing) {
+      wasCreatedRef.current = true;
+      clearNewTaskDraft();
+    }
+    onSaveKeepOpen(draft);
+  };
+
+  // Пишем черновик новой задачи по мере ввода; при выключенной настройке чистим его.
+  useEffect(() => {
+    if (!saveTaskDraftOnClose) {
+      clearNewTaskDraft();
+      return;
+    }
+    if (open) {
+      if (isEditing || wasCreatedRef.current) return;
+      saveNewTaskDraft({ title, description, type, priority, assignee });
+    }
+  }, [
+    open,
+    saveTaskDraftOnClose,
+    isEditing,
+    title,
+    description,
+    type,
+    priority,
+    assignee,
+  ]);
 
   const handleFormSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -105,15 +216,25 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
     onClose();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit);
+  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   const submitRef = useRef(handleSubmit);
   submitRef.current = handleSubmit;
+  const saveKeepOpenRef = useRef(handleSaveKeepOpen);
+  saveKeepOpenRef.current = handleSaveKeepOpen;
 
   useEffect(() => {
     if (!open) return;
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
-      if (event.shiftKey && event.key === 'Enter') {
+      if (!hotkeysEnabled) return;
+      const isCommand = event.metaKey || event.ctrlKey;
+      if (isCommand && event.shiftKey && event.code === 'KeyS') {
+        event.preventDefault();
+        event.stopPropagation();
+        saveKeepOpenRef.current();
+        return;
+      }
+      if (event.shiftKey && event.code === 'KeyS') {
         event.preventDefault();
         event.stopPropagation();
         submitRef.current();
@@ -121,13 +242,13 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
     };
     document.addEventListener('keydown', handleShortcut, true);
     return () => document.removeEventListener('keydown', handleShortcut, true);
-  }, [open]);
+  }, [open, hotkeysEnabled]);
 
   return (
     <ModalShell
       open={open}
       title={modalTitle}
-      onClose={onClose}
+      onClose={handleClose}
       divider
       instantOverlay={instantOverlay}
     >
@@ -141,7 +262,7 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
           <textarea
             ref={titleInputRef}
             className={`input input--textarea input--title${isTitleInvalid ? ' input--error' : ''}`}
-            placeholder="Название задачи"
+            placeholder={t('taskModal.titlePlaceholder')}
             required={isEditing}
             autoComplete="off"
             rows={1}
@@ -155,25 +276,26 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
         </FormField>
 
         <FormField as="div">
-          <MarkdownEditor
-            value={description}
-            onChange={setDescription}
-            placeholder="Описание задачи"
-            rows={7}
-          />
+          {open && (
+            <MarkdownEditor
+              value={description}
+              onChange={setDescription}
+              placeholder={t('taskModal.descriptionPlaceholder')}
+            />
+          )}
         </FormField>
 
         <div className="task-modal__row">
-          <FormField as="div" label="Тип задачи">
+          <FormField as="div" label={t('taskModal.type')}>
             <TaskTypeSelect value={type} onChange={setType} />
           </FormField>
-          <FormField as="div" label="Приоритет">
+          <FormField as="div" label={t('taskModal.priority')}>
             <TaskPrioritySelect value={priority} onChange={setPriority} />
           </FormField>
         </div>
 
         <div className="task-modal__row task-modal__row--assignee">
-          <FormField as="div" label="Исполнитель">
+          <FormField as="div" label={t('taskModal.assignee')}>
             <TaskAssigneeSelect value={assignee} onChange={setAssignee} />
           </FormField>
         </div>
@@ -183,8 +305,8 @@ export function TaskModal({ open, task, onClose, onSubmit, onArchive, instantOve
             <button
               type="button"
               className="modal-footer__delete"
-              aria-label="Архивировать задачу"
-              title="Архивировать задачу"
+              aria-label={t('taskModal.archiveAria')}
+              title={t('taskModal.archiveAria')}
               onClick={handleArchive}
             >
               <IconTrash className="icon-24" />

@@ -1,29 +1,340 @@
+@use 'fonts' as *;
+
+// Экран входа и регистрации. Компоновка — по макету auth-экранов: логотип
+// по центру, под ним блок шагов (код из 6 цифр / имя). Поля кода — маскированные:
+// введённая цифра не отображается, вместо неё выводится точка цвета акцента.
 .auth {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex: 1;
   width: 100%;
-  padding: 24px;
-}
-
-.auth-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(420px, 100%);
-  padding: 24px 24px 32px;
-  background-color: var(--background-base);
-  border-radius: 28px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
+  // Сдвиг композиции вверх, как в макете: центр блока на ~30px выше центра экрана.
+  padding: 24px 24px 60px;
 }
 
 .auth__logo {
-  align-self: flex-start;
-  max-width: 240px;
-  margin-bottom: 4px;
+  width: min(274px, 70vw);
+  height: auto;
+  margin-bottom: 24px;
 }
 
-.auth-footer {
+// Контейнер шагов: оба шага лежат друг на друге абсолютно, активный виден,
+// уходящий улетает в сторону с поворотом и блюром, входящий появляется из
+// противоположной. Высота шага: заголовок 32 + отступ 20 + поле 52.
+.auth-steps {
+  position: relative;
+  width: 100%;
+  height: 104px;
+}
+
+.auth-step {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  transition:
+    transform 0.55s var(--ease-out-quint),
+    opacity 0.55s var(--ease-out-quint),
+    filter 0.55s var(--ease-out-quint);
+}
+
+// Активный шаг.
+.auth-step--active {
+  transform: none;
+  opacity: 1;
+}
+
+// Стартовая точка входящего шага: он появляется мгновенно в сдвинутом
+// положении (transition: none), затем класс снимается — шаг анимируется на место.
+.auth-step--pre {
+  transition: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// Уходящий шаг: затухание с блюром (по макету блюр есть только у уходящего).
+.auth-step--exit {
+  opacity: 0;
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+// Сдвиг в сторону: назад-влево или вперёд-вправо, с дугой вниз и поворотом 15°.
+.auth-step--left {
+  transform: translate(-200px, 30px) rotate(-15deg);
+}
+
+.auth-step--right {
+  transform: translate(200px, 30px) rotate(15deg);
+}
+
+.auth-form {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+// Экран входа: отступ заголовка от полей — 16px (у регистрации — 20px).
+.auth-form--login {
+  gap: 16px;
+}
+
+.auth-title {
+  font-size: 32px;
+  line-height: 32px;
+  @include md-weight(500);
+  color: var(--foreground-body);
+  text-align: center;
+  white-space: nowrap;
+}
+
+// Код из 6 маскированных цифр: два блока по 3 поля, между блоками 8px.
+.auth-code {
+  position: relative;
+}
+
+.auth-code__row {
+  display: flex;
+  gap: 8px;
+}
+
+.auth-code__block {
+  display: flex;
+  border-radius: 12px;
+}
+
+// Ошибочное состояние: блоки обведены чёрным контуром (по макету экрана входа).
+.auth-code__row--error .auth-code__block {
+  outline: 1px solid #000;
+}
+
+.auth-code__field {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 52px;
+  background-color: var(--auth-field-bg);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus-within {
+    // Асимметрия как у полей приложения: в фокус — мгновенно, из фокуса — плавно.
+    transition: none;
+    background-color: var(--auth-field-bg-focus);
+  }
+}
+
+.auth-code__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 52px;
+  text-align: center;
+  @include md-weight(500);
+  // Цифра не отображается (маска): текст прозрачный, каретка видна.
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--foreground-body);
+}
+
+.auth-code__dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+  translate: -50% -50%;
+  scale: 0.6;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s var(--ease-out-quint),
+    scale 0.15s var(--ease-out-quint),
+    background-color 0.15s var(--ease-out-quint);
+}
+
+.auth-code__field[data-filled='true'] .auth-code__dot {
+  opacity: 1;
+  scale: 1;
+}
+
+// В ошибке буллиты краснеют вместе с текстом ошибки; после повторного ввода
+// первой цифры ошибка снимается, и они возвращаются к акценту.
+.auth-code__row--error .auth-code__dot {
+  background-color: var(--auth-error-color);
+}
+
+// Ошибка неверного кода: текст под рядом полей, абсолютом — композиция
+// шага не сдвигается. 12px от нижнего края полей, как в макете.
+.auth-code__error {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(500);
+  color: var(--auth-error-color);
+  text-align: center;
+  white-space: nowrap;
+  animation: auth-error-in 0.3s var(--ease-out-quint);
+}
+
+@keyframes auth-error-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+// Тряска ряда полей при неверном коде и поля имени при пустом имени —
+// «эпловская»: только по горизонтали, с затухающей амплитудой. Никаких
+// вертикальных кивков.
+.auth-code__row--shake,
+.auth-name-field--shake {
+  animation: auth-shake 0.5s var(--ease-out-quint);
+}
+
+@keyframes auth-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-12px, 0);
+  }
+  30% {
+    transform: translate(10px, 0);
+  }
+  45% {
+    transform: translate(-8px, 0);
+  }
+  60% {
+    transform: translate(6px, 0);
+  }
+  75% {
+    transform: translate(-4px, 0);
+  }
+  90% {
+    transform: translate(2px, 0);
+  }
+}
+
+// Шаг 2 регистрации: зона поля имени. Внешняя обёртка держит относительное
+// позиционирование для ошибки, внутренняя (.auth-name-field) — само поле:
+// тряска ведёт только его, ошибка под ним остаётся неподвижной.
+.auth-name {
+  position: relative;
+  width: min(318px, calc(100vw - 48px));
+}
+
+.auth-name-field {
+  // Затухание длинного текста справа: оверлей .field-fade слева от кейкапа
+  // Enter (right = 40 + 10).
+  --field-fade-width: 48px;
+  --field-fade-right: 50px;
+  --field-fade-radius: 12px;
+  --field-fade-bg: var(--auth-field-bg);
+  --field-fade-bg-focus: var(--auth-field-bg-focus);
+}
+
+.auth-name__input {
+  font-family: inherit;
+  width: 100%;
+  height: 52px;
+  padding: 14px 66px 14px 16px;
+  background-color: var(--auth-field-bg);
+  color: var(--foreground-body);
+  border: none;
+  border-radius: 12px;
+  font-size: 24px;
+  line-height: 24px;
+  @include md-weight(500);
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus {
+    transition: none;
+    background-color: var(--auth-field-bg-focus);
+  }
+
+  &::placeholder {
+    color: var(--foreground-muted);
+    opacity: 1;
+  }
+}
+
+// Кейкап горячей клавиши Enter — единственный в приложении хоткей с заливкой
+// акцентом (у ShortcutBadge подложки полупрозрачные). Кликом по нему имя
+// отправляется, как и нажатием Enter; фокус поле не покидает (см. AuthScreen).
+.auth-name__key {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 24px;
+  padding: 4px 4px 4px 20px;
+  background-color: var(--accent-primary);
+  color: var(--foreground-inverted);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  translate: 0 -50%;
+  transition: filter 0.3s var(--ease-out-quint);
+
+  svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover,
+  &:focus {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+// Ошибка пустого имени: текст под полем, absolute — композиция шага
+// не сдвигается. 12px от нижнего края поля, как у ошибки кода.
+.auth-name__error {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(500);
+  color: var(--auth-error-color);
+  text-align: center;
+  white-space: nowrap;
+  animation: auth-error-in 0.3s var(--ease-out-quint);
+}
+
+// Узкие экраны: заголовок шага переносится на две строки.
+@media (max-width: 640px) {
+  .auth-title {
+    font-size: 24px;
+    line-height: 24px;
+    white-space: normal;
+  }
 }

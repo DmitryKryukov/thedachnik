@@ -1,0 +1,28 @@
+// Редьюс-моушн: свитч «Выключить анимацию» в настройках пользователя ставит
+// на <html> атрибут data-reduce-motion (MotionProvider). Все переходы и
+// @keyframes проигрываются мгновенно; из плавного остаются только
+// перетягивание задач и треков — исключения ниже. Закрытие модалок по драгу
+// за шапку в этом режиме выключено (см. ModalShell).
+:root[data-reduce-motion],
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+// Перетягивание остаётся плавным: вращение госта трека и плавные отступы
+// дроп-зазоров под местом броска (гост задач положение меняет мгновенно
+// и без transition — как и было).
+:root[data-reduce-motion] .drag-ghost--track {
+  transition: transform 0.15s var(--ease-out-quint) !important;
+}
+
+:root[data-reduce-motion] .task,
+:root[data-reduce-motion] .track {
+  // Только margin: фоновые/цветовые ховеры в редьюс-моушн мгновенны.
+  transition: margin var(--ease-out-quint) 0.2s !important;
+}

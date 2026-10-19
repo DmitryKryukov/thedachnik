@@ -2,6 +2,7 @@
 @use 'fonts';
 @use 'variables';
 @use 'general';
+@use 'motion';
 @use 'controls';
 @use 'markdown';
 @use 'header';
@@ -11,4 +12,5 @@
 @use 'modal';
 @use 'auth';
 @use 'toast';
+@use 'tooltip';
 @use 'utilities';

@@ -13,6 +13,7 @@ import {
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { usePopover } from '../../hooks/usePopover';
 import { useSmartAnchor, AnchorRect } from '../../hooks/useSmartAnchor';
+import { useTranslation } from '../../i18n/LangContext';
 
 interface TrackProps {
   track: ITrack;
@@ -67,6 +68,7 @@ export function Track({
   onArchiveTasks,
   canPaste = true,
 }: TrackProps) {
+  const { t } = useTranslation();
   const className = [
     'track',
     track.color ? `track--color-${track.color}` : '',
@@ -222,7 +224,7 @@ export function Track({
             onAddTask();
           }}
         >
-          <span className="track-menu__item-label">Добавить задачу</span>
+          <span className="track-menu__item-label">{t('track.addTask')}</span>
           <IconPlusBold className="track-menu__item-icon icon-16" />
         </button>
         <div className="track-menu__divider" aria-hidden="true" />
@@ -237,7 +239,7 @@ export function Track({
                 onCutTrackTasks(track);
               }}
             >
-              <span className="track-menu__item-label">Вырезать задачи</span>
+              <span className="track-menu__item-label">{t('track.cutTasks')}</span>
             </button>
             <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
             <button
@@ -249,7 +251,7 @@ export function Track({
                 onCopyTrackTasks(track);
               }}
             >
-              <span className="track-menu__item-label">Копировать задачи</span>
+              <span className="track-menu__item-label">{t('track.copyTasks')}</span>
             </button>
             <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
           </>
@@ -264,7 +266,7 @@ export function Track({
           }}
           disabled={!canPaste}
         >
-          <span className="track-menu__item-label">Вставить задачи</span>
+          <span className="track-menu__item-label">{t('track.pasteTasks')}</span>
         </button>
         <div className="track-menu__divider" aria-hidden="true" />
         <button
@@ -276,7 +278,7 @@ export function Track({
             onEditTrack(track);
           }}
         >
-          <span className="track-menu__item-label">Редактировать трек</span>
+          <span className="track-menu__item-label">{t('track.editTrack')}</span>
           <IconPencilFill className="track-menu__item-icon icon-16" />
         </button>
         <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
@@ -289,7 +291,7 @@ export function Track({
             onDuplicateTrack(track);
           }}
         >
-          <span className="track-menu__item-label">Дублировать трек</span>
+          <span className="track-menu__item-label">{t('track.duplicateTrack')}</span>
         </button>
         {isEmpty ? (
           <>
@@ -303,7 +305,7 @@ export function Track({
                 onArchiveTrack(track.id);
               }}
             >
-              <span className="track-menu__item-label">Архивировать трек</span>
+              <span className="track-menu__item-label">{t('track.archiveTrack')}</span>
             </button>
           </>
         ) : (
@@ -319,7 +321,7 @@ export function Track({
                   onMouseLeave={scheduleCloseSortMenu}
                   onClick={handleSortHoverEnter}
                 >
-                  <span className="track-menu__item-label">Сортировать</span>
+                  <span className="track-menu__item-label">{t('track.sort')}</span>
                   <IconChevronRight className="track-menu__item-icon icon-16" />
                 </button>
               </>
@@ -334,7 +336,7 @@ export function Track({
                 onArchiveTrack(track.id);
               }}
             >
-              <span className="track-menu__item-label">Архивировать трек</span>
+              <span className="track-menu__item-label">{t('track.archiveTrack')}</span>
             </button>
             <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
             <button
@@ -346,7 +348,7 @@ export function Track({
                 onArchiveTasks(track.id);
               }}
             >
-              <span className="track-menu__item-label">Архивировать задачи</span>
+              <span className="track-menu__item-label">{t('track.archiveTasks')}</span>
             </button>
           </>
         )}
@@ -385,7 +387,7 @@ export function Track({
               ref={trackMenuTriggerRef}
               type="button"
               className="track-header__menu-btn"
-              aria-label="Меню трека"
+              aria-label={t('track.menuAria')}
               aria-haspopup="menu"
               aria-expanded={isOpen}
               onClick={handleClick}
@@ -434,7 +436,7 @@ export function Track({
         className="track__add-task"
         onClick={onAddTask}
       >
-        <span className="track__add-task-label">Добавить задачу</span>
+        <span className="track__add-task-label">{t('track.addTask')}</span>
         <span className="track__add-task-aside">
           <span className="track__add-task-icon-btn">
             <IconPlus className="icon-20" />
@@ -488,28 +490,28 @@ export function Track({
               className="track-menu__item"
               onClick={() => applySort('new')}
             >
-              <span className="track-menu__item-label">Сначала новые</span>
+              <span className="track-menu__item-label">{t('sort.newest')}</span>
             </button>
             <button
               type="button"
               className="track-menu__item"
               onClick={() => applySort('old')}
             >
-              <span className="track-menu__item-label">Сначала старые</span>
+              <span className="track-menu__item-label">{t('sort.oldest')}</span>
             </button>
             <button
               type="button"
               className="track-menu__item"
               onClick={() => applySort('alpha')}
             >
-              <span className="track-menu__item-label">По алфавиту</span>
+              <span className="track-menu__item-label">{t('sort.alpha')}</span>
             </button>
             <button
               type="button"
               className="track-menu__item"
               onClick={() => applySort('assignee')}
             >
-              <span className="track-menu__item-label">По исполнителю</span>
+              <span className="track-menu__item-label">{t('sort.assignee')}</span>
             </button>
           </div>
         </div>

@@ -1,30 +1,46 @@
-import type { ButtonHTMLAttributes } from 'react';
-import { ShortcutBadge } from '../Graphics';
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+} from 'react';
+import { ShortcutBadge, type ShortcutKey } from '../Graphics';
+import { useHotkeys } from '../../hooks/useHotkeys';
+
+export type ButtonVariant = 'primary' | 'danger' | 'secondary';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
   align?: 'left' | 'center';
   showShortcut?: boolean;
+  shortcut?: ShortcutKey[];
 }
 
-export function Button({
-  align = 'center',
-  showShortcut,
-  className = '',
-  children,
-  ...rest
-}: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    align = 'center',
+    showShortcut,
+    shortcut = ['shift', 's'],
+    className = '',
+    children,
+    ...rest
+  },
+  ref,
+) {
+  const { hotkeysEnabled } = useHotkeys();
   const classes = [
     'button',
-    'button--primary',
+    `button--${variant}`,
     'button--wide',
     `button--align-${align}`,
   ];
   if (className) classes.push(className);
 
   return (
-    <button className={classes.join(' ')} {...rest}>
+    <button ref={ref} className={classes.join(' ')} {...rest}>
       {children}
-      {showShortcut && <ShortcutBadge className="button__shortcut" />}
+      {showShortcut && hotkeysEnabled && (
+        <ShortcutBadge keys={shortcut} className="button__shortcut" />
+      )}
     </button>
   );
-}
+});

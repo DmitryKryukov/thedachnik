@@ -56,13 +56,32 @@
   justify-content: center;
   padding: 12px 16px;
   background-color: var(--accent-danger);
-  color: var(--foreground-inverted);
+  // Текст danger-кнопки — константный белый во всех темах: --foreground-inverted
+  // в тёмной теме уходит в #000, и на красном фоне подпись («Удалить») перестаёт читаться.
+  color: #fff;
   transition: filter 0.3s var(--ease-out-quint);
 
   &:hover,
   &:focus {
     transition: none;
     filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+// Нейтральный вариант: кнопка-действие без акцента (например, «Отменить»
+// в подтверждающем диалоге). На ховере темнеет фоном, а не фильтром:
+// на полупрозрачных токенах фильтр в тёмной теме почти не виден.
+.button--secondary {
+  justify-content: center;
+  padding: 12px 16px;
+  background-color: var(--background-card);
+  color: var(--foreground-body);
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover,
+  &:focus {
+    transition: none;
+    background-color: var(--background-ghost);
   }
 }
 
@@ -84,6 +103,59 @@
   right: 16px;
   translate: 0 -50%;
   pointer-events: none;
+}
+
+// Хоткей-бадж: клавиши кейкапами, разделённые «+». Используется в кнопках,
+// но может выводиться где угодно. Цвет наследует инверсию акцента.
+.shortcut-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--foreground-inverted);
+}
+
+.shortcut-badge__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 4px;
+  background-color: color-mix(in srgb, var(--foreground-inverted) 15%, transparent);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1;
+  @include md-weight(500);
+}
+
+.shortcut-badge__key--icon {
+  padding: 4px;
+
+  svg {
+    display: block;
+    color: var(--foreground-inverted);
+  }
+}
+
+// По макету клавиши «shift» и «enter» не квадратные: у них появляются боковые
+// отступы — 20px справа у «shift» и 20px слева у «enter» (воздух с одной стороны).
+// Остальные клавиши остаются квадратными кейкапами.
+.shortcut-badge__key--shift {
+  padding-right: 20px;
+}
+
+.shortcut-badge__key--enter {
+  padding-left: 20px;
+}
+
+.shortcut-badge__sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  @include md-weight(500);
 }
 
 .form-field {
@@ -157,80 +229,451 @@
   outline: 1px solid var(--accent-danger);
 }
 
-// Markdown-редактор описания задачи: textarea с источником разметки
-// и панелью инструментов в нижней части поля.
-.md-editor {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background-color: var(--background-card);
-  border-radius: 12px;
-  transition: background-color 0.3s var(--ease-out-quint);
+// Markdown-редактор описания задачи (MDXEditor): визуальный режим и режим
+// исходного Markdown, панель инструментов в нижней части поля.
+.mdxeditor-popup-container {
+  // Контейнер попапов MDXEditor прилетает в <body> с z-index: 2 — ниже
+  // модалки (z-index: 3). Из-за этого диалог ссылки нельзя кликнуть:
+  // клики перехватывает форма модалки. Поднимаем над модалкой, но оставляем
+  // ниже фокус-оверлея задачи (5/6) и тостов (1000).
+  z-index: 4;
+}
 
-  &:focus-within {
-    background-color: var(--background-ghost);
+// Всплывающая плашка ссылки (превью и форма редактирования) в
+// markdown-редакторе — замена штатного диалога linkDialogPlugin (LinkDialog).
+// Цвета — токены --link-balloon-* (адаптивны под тему), геометрия и ховеры —
+// по макету Link Editor.
+.md-link-balloon {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 10px;
+  background-color: var(--link-balloon-bg);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  font-family: 'Roboto Flex', sans-serif;
+
+  &[data-hidden='true'] {
+    visibility: hidden;
   }
 }
 
-.md-editor__surface {
-  position: relative;
+// Хвостик-баллон: остриё к ссылке. По умолчанию плашка под ссылкой (хвост
+// сверху), при флипе вверх — хвост снизу. Цвет наследует фон плашки.
+.md-link-balloon__tail {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--link-balloon-bg);
 }
 
-.md-editor__area {
+.md-link-balloon__tail--above {
+  top: auto;
+  bottom: -7px;
+  transform: translateX(-50%) rotate(180deg);
+}
+
+// URL: в одну строку, при переполнении растворяется справа (класс --fade
+// вешается из компонента по фактическому переполнению — короткая ссылка
+// не затухает у своего края).
+.md-link-balloon__url {
   display: block;
-  width: 100%;
-  padding: 14px 16px;
-  background-color: transparent;
-  border: none;
-  border-radius: 0;
-  color: var(--foreground-body);
-  font-family: inherit;
+  max-width: 236px;
+  overflow: hidden;
+  color: var(--accent-primary);
   font-size: 16px;
   line-height: 20px;
-  resize: none;
-  scrollbar-width: thin;
+  @include md-weight(500);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    color: var(--foreground-body);
+  }
+}
+
+.md-link-balloon__url--fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+
+.md-link-balloon__actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-left: 4px;
+}
+
+.md-link-balloon__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-out-quint),
+    color 0.15s var(--ease-out-quint);
+
+  svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background-color: var(--link-balloon-hover-bg);
+    color: var(--foreground-body);
+  }
+}
+
+// Кнопка «открыть» — акцентная: в макете её иконка лаймовая, у остальных —
+// приглушённая. На ховере обе становятся цветом текста.
+.md-link-balloon__button--accent {
+  color: var(--accent-primary);
+}
+
+// Микроанимация «скопировать ссылку»: кнопка подпрыгивает вверх с лёгким
+// поворотом, а в верхней точке прыжка иконка «копировать» сменяется галочкой.
+// Обе иконки всегда в DOM (стек) — смену ведёт класс `--copied`, а тайминг
+// «в точке пика» задаёт CSS-анимация, а не мгновенный React-рендер.
+.md-link-balloon__copy-icon {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.md-link-balloon__copy-icon svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  backface-visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.25s var(--ease-out-quint),
+    transform 0.25s var(--ease-out-quint);
+}
+
+// По умолчанию видна иконка «копировать», галочка прижата и спрятана.
+.md-link-balloon__copy-icon-copy {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.md-link-balloon__copy-icon-check {
+  opacity: 0;
+  transform: rotate(-60deg) scale(0.4);
+}
+
+// Статичное «скопировано»: галочка показана, копия спрятана. Задано здесь,
+// а не только в конце swap-анимации, чтобы при повторном нажатии (галочка
+// уже видна) кнопка подпрыгивала, не возвращаясь на мгновение к «копии».
+.md-link-balloon__button--copied {
+  animation: md-link-copy-bounce 0.4s var(--ease-out-quint);
+}
+
+.md-link-balloon__button--copied .md-link-balloon__copy-icon-copy {
+  opacity: 0;
+  transform: rotate(-70deg) scale(0.5);
+}
+
+.md-link-balloon__button--copied .md-link-balloon__copy-icon-check {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+// Смена «копия → галочка» анимируется только при первом переходе в копированное
+// состояние (`--swapping`). При повторном клике класс отсутствует, иконки
+// остаются в статичном скопированном виде выше.
+.md-link-balloon__button--swapping .md-link-balloon__copy-icon-copy {
+  animation: md-link-copy-out 0.4s var(--ease-out-quint) forwards;
+}
+
+.md-link-balloon__button--swapping .md-link-balloon__copy-icon-check {
+  animation: md-link-check-in 0.4s var(--ease-out-quint) forwards;
+}
+
+// Прыжок кнопки: вверх (пик ~50%) со случайным поворотом, затем мягко на место.
+// Угол поворота задаётся на лету через `--bounce-rotate` (из React).
+@keyframes md-link-copy-bounce {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-13px) rotate(var(--bounce-rotate, 14deg)) scale(1.06);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+// «Копировать» держится до пика, затем улетает с поворотом в другую сторону.
+@keyframes md-link-copy-out {
+  0%,
+  44% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.5);
+  }
+}
+
+// Галочка влетает с поворотом ровно на пике прыжка (44%→56%).
+@keyframes md-link-check-in {
+  0%,
+  44% {
+    opacity: 0;
+    transform: rotate(80deg) scale(0.4);
+  }
+  56%,
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+// Форма редактирования: URL + текст, сохранение и отмена.
+.md-link-balloon__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 300px;
+}
+
+.md-link-balloon__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-link-balloon__label {
+  padding: 0 2px;
+  color: var(--foreground-muted);
+  font-size: 13px;
+  line-height: 16px;
+  @include md-weight(500);
+}
+
+.md-link-balloon__input {
+  font-family: inherit;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--link-balloon-input-bg);
+  color: var(--foreground-body);
+  font-size: 14px;
+  line-height: 20px;
+  @include md-weight(500);
+  outline: none;
 
   &::placeholder {
     color: var(--foreground-muted);
     opacity: 1;
   }
+}
 
-  &:focus {
-    background-color: transparent;
+.md-link-balloon__footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.md-link-balloon__save {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--accent-primary);
+  color: var(--foreground-inverted);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 16px;
+  @include md-weight(500);
+  cursor: pointer;
+  transition: filter 0.15s var(--ease-out-quint);
+
+  &:hover {
     transition: none;
+    filter: brightness(0.8) contrast(1.2);
   }
 }
 
-.md-editor__toolbar {
+.md-link-balloon__cancel {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--link-balloon-hover-bg);
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 16px;
+  @include md-weight(500);
+  cursor: pointer;
+  transition: filter 0.15s var(--ease-out-quint);
+
+  &:hover {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+.md-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background-card);
+  border-radius: 12px;
+  // Высота тулбара (кнопки 24px + вертикальный паддинг 6px×2). Нужна, чтобы
+  // область прокрутки контента резервировала место под накладной тулбар.
+  --md-editor-toolbar-h: 36px;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus-within {
+    // Асимметрия как у тулбара и полей приложения: в фокус — мгновенно
+    // (transition: none), из фокуса — плавно (базовый transition ниже).
+    transition: none;
+    background-color: var(--background-ghost);
+  }
+}
+
+// Пока открыт поп-ап ссылки, фокус уходит в его поля (портал — в body, вне
+// .md-editor), и :focus-within больше не держит фон поля. Держим тот же
+// «сфокусированный» фон, что был до вызова поп-апа, чтобы фон не менялся.
+.md-editor--link-open {
+  transition: none;
+  background-color: var(--background-ghost);
+}
+
+// Корень MDXEditor: ремапим библиотечные CSS-переменные на токены проекта.
+// Так всплывающий диалог ссылки, чекбоксы чек-листа и код-блок выглядят
+// «по-нашему» в обеих темах без правки внутренних стилей библиотеки.
+.md-editor .md-editor__root {
+  --font-body: inherit;
+  --font-mono: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --basePageBg: var(--background-base);
+  --baseBase: var(--background-card);
+  --baseBgSubtle: var(--background-card);
+  --baseBg: var(--background-ghost);
+  --baseBgHover: var(--chip-hover);
+  --baseBgActive: var(--chip-active);
+  --baseLine: var(--background-raised);
+  --baseBorder: var(--background-raised);
+  --baseSolid: var(--foreground-muted);
+  --baseText: var(--foreground-body);
+  --baseTextContrast: var(--foreground-body);
+
+  --accentBgSubtle: var(--background-card);
+  --accentBg: var(--chip-active);
+  --accentBgHover: var(--chip-hover);
+  --accentBgActive: var(--chip-active);
+  --accentLine: var(--background-raised);
+  --accentBorder: var(--background-raised);
+  --accentSolid: var(--accent-primary);
+  --accentSolidHover: var(--accent-primary);
+  --accentText: var(--accent-primary);
+  --accentTextContrast: var(--foreground-inverted);
+
+  --error-color: var(--accent-danger);
+
+  --radius-base: 6px;
+  --radius-medium: 12px;
+
+  background-color: transparent;
+  color: var(--foreground-body);
+  font-family: inherit;
+}
+
+.md-editor .md-editor__toolbar {
+  // Тулбар — накладная панель поверх низа области прокрутки (не занимает места в
+  // потоке). Контент резервирует под него место снизу (см. --md-editor-toolbar-h
+  // и padding-bottom у .md-editor__styled / .mdxeditor-source-editor), поэтому
+  // последняя строка выскролливается над тулбаром, а не прячется под ним.
+  position: absolute;
+  // MDXEditor по умолчанию ставит тулбару `position: sticky; top: 0`. При
+  // position: absolute этот `top: 0` растянул бы панель на всю высоту — сбрасываем
+  // его, оставляя якорем только `bottom: 0`.
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  // Панель покрывает скроллящийся под ней текст фоном поля в фокусе
+  // (--background-ghost), а не просвечивает его. Раскладка и mix-blend-mode
+  // живут на внутреннем враппере (.md-editor__toolbar-inner).
+  // По макету: слева 8px (перед первой кнопкой), справа 6px.
+  padding: 6px 6px 6px 8px;
+  background-color: var(--background-ghost);
+  border-radius: 0;
+  overflow: visible;
+  z-index: auto;
+  // Тулбар живёт на фокусе поля: скрыт без фокуса и исчезает плавно
+  // (asymmetric pattern — см. AGENTS.md), появляется мгновенно.
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out-quint);
+}
+
+// Внутренний враппер тулбара: раскладка (кнопки слева, переключатель справа) и
+// смешивание с поверхностью панели (--background-ghost). mix-blend-mode перенесён
+// сюда с самой панели: панель непрозрачна и покрывает текст, а враппер смешивает
+// кнопки уже с фоном панели, а не с контентом, скроллящимся под ней.
+.md-editor .md-editor__toolbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 6px 8px 6px 6px;
+  width: 100%;
   mix-blend-mode: multiply;
-  // Тулбар «проявляется» из прозрачности и становится интерактивным только пока
-  // поле (поверхность редактора) в фокусе. Вне фокуса недоступен для кликов.
-  opacity: 0;
-  pointer-events: none;
-  // Исчезает плавно (0.3s ease-out-quint), появляется мгновенно: в фокусе
-  // transition сбрасывается, поэтому фокус не задерживает появление.
-  transition: opacity 0.3s var(--ease-out-quint);
 }
 
-.md-editor:focus-within .md-editor__toolbar {
+.md-editor:focus-within .md-editor__toolbar,
+.md-editor--link-open .md-editor__toolbar {
   opacity: 1;
   pointer-events: auto;
   transition: none;
 }
 
-:root[data-theme='dark'] .md-editor__toolbar {
+// В состоянии ошибки разбора редактор не фокусируется (rich скрыт, source не
+// отрисован), а переключатель режимов — единственный выход из ошибки, поэтому
+// тулбар в этом состоянии не скрываем.
+.md-editor--error .md-editor__toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+:root[data-theme='dark'] .md-editor__toolbar-inner {
   mix-blend-mode: screen;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .md-editor__toolbar {
+  :root:not([data-theme]) .md-editor__toolbar-inner {
     mix-blend-mode: screen;
   }
+}
+
+// Штатный MDXEditor-тулбар (css-module `_toolbarRoot_*`) вешает на все svg
+// внутри корня тулбара `color: var(--baseTextContrast)` со специфичностью
+// (0,1,1) — он перебивает собственные цвета иконок (в т.ч. палочки: #595959
+// не пробивался). Снимаем это принудительно, чтобы svg наследовали цвет от
+// родителя-кнопки, а не от библиотечного правила.
+.md-editor .md-editor__toolbar svg {
+  color: inherit;
 }
 
 .md-editor__tools {
@@ -266,33 +709,39 @@
   }
 }
 
+// Активное форматирование текущего выделения/блока.
+.md-editor__tool--active,
+.md-editor__tool--active:hover {
+  background-color: var(--chip-active);
+  color: var(--foreground-body);
+}
+
 .md-editor__tool-icon {
   width: 16px;
   height: 16px;
 }
 
 // Переключатель режима markdown («волшебная палочка» + тумблер) справа в тулбаре.
+// margin-left: auto держит его справа и когда кнопки форматирования скрыты
+// (в режиме исходника).
 .md-switch {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border: none;
   cursor: pointer;
+  // Цвет палочки в выключенном состоянии: иконка-палочка (svg) наследует его
+  // от кнопки-переключателя (см. .md-editor__toolbar svg { color: inherit }).
+  color: #595959;
 }
 
 .md-switch__wand {
   width: 16px;
   height: 16px;
-  color: #333333;
-}
-
-.md-switch__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  appearance: none;
-  pointer-events: none;
 }
 
 .md-switch__track {
@@ -306,11 +755,11 @@
   transition: background-color 0.15s var(--ease-out-quint);
 }
 
-.md-switch__input:checked + .md-switch__track {
+.md-switch[aria-checked='true'] .md-switch__track {
   background-color: var(--accent-primary);
 }
 
-.md-switch__input:focus-visible + .md-switch__track {
+.md-switch:focus-visible .md-switch__track {
   outline: 1px solid var(--accent-primary);
   outline-offset: 1px;
 }
@@ -318,26 +767,19 @@
 .md-switch__knob {
   width: 16px;
   height: 16px;
-  background-color: #ffffff;
+  // Бегунок — «вырез» цветом подложки поля (в макете #212121 на тёмном).
+  background-color: var(--background-card);
   border-radius: 50%;
   transition: translate 0.15s var(--ease-out-quint);
 }
 
-:root[data-theme='dark'] .md-switch__knob {
-  background-color: #000000;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .md-switch__knob {
-    background-color: #000000;
-  }
-}
-
-.md-switch__input:checked + .md-switch__track .md-switch__knob {
+.md-switch[aria-checked='true'] .md-switch__knob {
   translate: 14px 0;
 }
 
-.md-switch:has(.md-switch__input:checked) .md-switch__wand {
+// Во включённом состоянии палочка красится акцентом: цвет задаём на кнопке,
+// чтобы иконка (svg) наследовала его через color: inherit.
+.md-switch[aria-checked='true'] {
   color: var(--accent-primary);
 }
 
@@ -372,6 +814,9 @@
   }
 
   &:focus-within::after {
+    // В фокус — мгновенно, как само поле: оверлей меняет фон без анимации,
+    // а расфокусируется плавно (базовый transition выше).
+    transition: none;
     background-color: var(--field-fade-bg-focus);
   }
 }
@@ -391,8 +836,8 @@
   transition: opacity var(--ease-out-quint) 0.15s;
 
   .task:hover &,
-  .task:focus-within &,
   .task--drag-source &,
+  .task:has(.checkbox:focus-visible) &,
   &:checked {
     opacity: 1;
   }
@@ -617,8 +1062,14 @@
   cursor: pointer;
   transition: background-color 0.3s var(--ease-out-quint);
 
-  &:hover,
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+
+  // Фокус — мгновенно, как у полей приложения (asymmetric: в фокус без анимации,
+  // из фокуса плавно). Ховер выше остаётся с базовым transition.
   &:focus {
+    transition: none;
     background-color: var(--background-ghost);
   }
 }
@@ -830,8 +1281,14 @@
   cursor: pointer;
   transition: background-color 0.3s var(--ease-out-quint);
 
-  &:hover,
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+
+  // Фокус — мгновенно, как у полей приложения (asymmetric: в фокус без анимации,
+  // из фокуса плавно). Ховер выше остаётся с базовым transition.
   &:focus {
+    transition: none;
     background-color: var(--background-ghost);
   }
 }
