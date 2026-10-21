@@ -451,90 +451,113 @@
 }
 
 // Информационная модалка с горячими клавишами (HotkeysModal): справочник
-// сочетаний — подпись действия слева, кейкапы справа. Названия секций — muted.
+// сочетаний на «этажах»-карточках, повторяющий раскладку модалки настроек.
+// Каждый этаж — карточка-секция (подпись слабым цветом, внутри ряды
+// «действие слева, кейкапы справа»), разделённые дивайдерами; между
+// логическими группами — вертикальный отступ 16px.
 .hotkeys-modal {
-  gap: 20px;
-  // У модалки горячих клавиш свой нижний отступ контента: по макету он меньше,
-  // чем у остальных модалок (100px против 116px) — последняя строка у футера
-  // остаётся видимой при скролле до конца.
-  padding-bottom: 100px;
-  // Скроллбар — той же ширины и оформления, что у Настроек (общий .modal-content).
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+  // Этажи лежат на фоне модалки-оболочки, зазоры между ними — цвет тела,
+  // как у настроек (.settings-modal).
+  background-color: var(--background-body);
+  gap: 4px;
+  // Нижний отступ не нужен: последний этаж несёт свой padding-bottom (80px)
+  // и заходит под фиксированный футер, как в макете.
+  padding-bottom: 0;
+  // Убираем скроллбар-гаттер общего .modal-content (margin/padding-right),
+  // чтобы боковой отступ 16px у этажей был симметричным (см. .settings-modal).
+  // Справочник скроллится по колесу/тачпаду, а скроллбар скрыт: в макете
+  // карточки-этажи идут от края до края без гаттера, а классический скроллбар
+  // всегда резервирует ~8px справа (тот самый боковой зазор). Признак того, что
+  // контент продолжается, — фейд над футером (.modal--footer-fade).
+  margin-right: -16px;
+  margin-left: -16px;
+  padding-right: 0;
+  scrollbar-width: none;
 
   &::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background-color: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-    border-radius: 8px;
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    background-color: var(--background-card);
+    display: none;
   }
 }
 
-.hotkeys-modal__section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0;
-  margin: 0;
+// Первый этаж прижат к дивайдеру шапки: без верхнего скругления.
+.hotkeys-floor--first {
+  border-radius: 0 0 28px 28px;
 }
 
-.hotkeys-modal__section-title {
-  padding: 0 4px;
-  margin: 0;
+// Последний этаж заходит под фиксированный футер: без нижнего скругления,
+// padding-bottom 80px = высота футера (72px) + воздух. flex: 1 0 auto — этаж
+// тянется до низа модалки, когда контент помещается (как .settings-floor--data).
+.hotkeys-floor--last {
+  flex: 1 0 auto;
+  padding-bottom: 80px;
+  border-radius: 28px 28px 0 0;
+}
+
+// Вертикальный отступ между логическими группами внутри одного этажа.
+.hotkeys-spacer {
+  flex-shrink: 0;
+  height: 16px;
+}
+
+// Текстовая подсказка перед кейкапом («При перетягивании» у дублирования).
+.hotkeys-hint {
+  flex-shrink: 0;
   color: var(--foreground-muted);
   font-size: 14px;
-  line-height: 18px;
+  line-height: 1;
+  @include md-weight(500);
 }
 
-.hotkeys-modal__row {
+// Правая часть ряда с подсказкой: текст + кейкап в ряд с зазором 8px.
+.hotkeys-row__keys {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 40px;
-}
-
-.hotkeys-modal__label {
-  color: var(--foreground-body);
-  font-size: 16px;
-  line-height: 20px;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .hotkeys-modal__keys {
   flex-shrink: 0;
 }
 
-// В справочнике клавиш кейкапы лежат на подложке в цвет темы: текст и иконки —
-// --hotkey-key-fg, фон — --hotkey-key-bg. Так они адаптируются под тему и
-// читаются и на светлом, и на тёмном фоне модалки.
-.hotkeys-modal .shortcut-badge {
+// В справочнике клавиш (внутри этажей) кейкапы лежат на подложке в цвет темы:
+// текст и иконки — --hotkey-key-fg, фон — --hotkey-key-bg. Так они адаптируются
+// под тему и читаются и на светлом, и на тёмном фоне модалки. Скоуп — только
+// этажи-карточки: футерная кнопка «Закрыть» с кейкапом esc лежит на акценте и
+// наследует инверсию (--foreground-inverted), как у кнопки «Сохранить» в
+// настройках, поэтому её не трогаем.
+.hotkeys-modal .settings-floor .shortcut-badge {
   color: var(--hotkey-key-fg);
 }
 
-.hotkeys-modal .shortcut-badge__key {
+.hotkeys-modal .settings-floor .shortcut-badge__key {
   background-color: var(--hotkey-key-bg);
 }
 
-.hotkeys-modal .shortcut-badge__key--icon svg {
+.hotkeys-modal .settings-floor .shortcut-badge__key--icon svg {
   color: var(--hotkey-key-fg);
 }
 
 // Разделитель «+» в справочнике — приглушённый, а не в цвет текста кейкапов.
 // Иначе в светлой теме белый плюс сливается с фоном. Берём общий muted-токен,
-// читаемый на любой поверхности. Только в модалке горячих клавиш: в кнопках
+// читаемый на любой поверхности. Только в справочнике горячих клавиш: в кнопках
 // бадж лежит на акценте и должен наследовать --foreground-inverted.
-.hotkeys-modal .shortcut-badge__sep {
+.hotkeys-modal .settings-floor .shortcut-badge__sep {
   color: var(--foreground-muted);
+}
+
+// Футер справочника: одна кнопка «Закрыть» на всю ширину с кейкапом esc.
+// Паддинг как у настроек. Фейд над футером показываем (его высоту ведёт
+// useFooterFade): последний этаж заходит под футер, и градиент мягко
+// «растворяет» верхушку скрытой части контента, как в исходном варианте.
+.hotkeys-modal .modal-footer {
+  padding: 12px;
+}
+
+// Дивайдер под шапкой вплотную к первому этажу (как у настроек).
+.modal--hotkeys .modal__divider {
+  margin-bottom: 0;
 }
 
 // Раскладка модалки задачи: ряды «Тип задачи | Приоритет» и «Исполнитель».
