@@ -133,6 +133,23 @@ export function HotkeysModal({ open, onClose }: HotkeysModalProps) {
     return () => cancelAnimationFrame(focusTimer);
   }, [open, isDesktop]);
 
+  // Закрытие справочника: Escape или Shift+S (по event.code — работает на любой
+  // раскладке). Внутри нет полей ввода и формы, поэтому Shift+S не конфликтует
+  // с сохранением форм и с Shift+S экспорта «Резерва» (тот отключён при
+  // открытой модалке).
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      } else if (event.shiftKey && event.code === 'KeyS') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
   return (
     <ModalShell
       open={open}

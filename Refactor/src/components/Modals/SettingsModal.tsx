@@ -1,6 +1,5 @@
 import {
   FormEvent,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -64,29 +63,16 @@ export function SettingsModal({
   const [altDuplicateDraft, setAltDuplicateDraft] = useState(altDuplicateEnabled);
   const { t } = useTranslation();
 
-  const themeOnOpenRef = useRef<ThemeMode>(theme);
-  const markCopyOnOpenRef = useRef(markCopyOnDuplicate);
-  const saveDraftOnOpenRef = useRef(saveTaskDraftOnClose);
-  const hotkeysOnOpenRef = useRef(hotkeysEnabled);
-  const motionOnOpenRef = useRef(motionEnabled);
-  const altDuplicateOnOpenRef = useRef(altDuplicateEnabled);
   const prevOpenRef = useRef(false);
   // Поля ввода из настроек уехали в модалку «Управление подпиской», поэтому
   // фокусировать на открытии нечего — реф остаётся пустым, а useModalFocus
   // сохраняет прежний фокус и обрабатывает Escape.
   const focusTargetRef = useRef<HTMLElement>(null);
 
-  const closeWithoutSaving = useCallback(() => {
-    onThemeChange(themeOnOpenRef.current);
-    onMarkCopyOnDuplicateChange(markCopyOnOpenRef.current);
-    onSaveTaskDraftOnCloseChange(saveDraftOnOpenRef.current);
-    onAltDuplicateEnabledChange(altDuplicateOnOpenRef.current);
-    setHotkeysEnabled(hotkeysOnOpenRef.current);
-    setMotionEnabled(motionOnOpenRef.current);
-    onClose();
-  }, [onThemeChange, onMarkCopyOnDuplicateChange, onSaveTaskDraftOnCloseChange, onAltDuplicateEnabledChange, setHotkeysEnabled, setMotionEnabled, onClose]);
-
-  useModalFocus({ open, onClose: closeWithoutSaving, firstFieldRef: focusTargetRef });
+  // Значения применяются сразу при переключении, поэтому отдельное сохранение
+  // не нужно: закрытие (крестик/оверлей/Escape/Shift+S) просто закрывает модалку,
+  // не откатывая уже применённые настройки.
+  useModalFocus({ open, onClose, firstFieldRef: focusTargetRef });
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
@@ -94,17 +80,11 @@ export function SettingsModal({
       setIsConfirmArchiveAllOpen(false);
       setIsConfirmDeleteOpen(false);
       setThemeDraft(theme);
-      themeOnOpenRef.current = theme;
       setMarkCopyDraft(markCopyOnDuplicate);
-      markCopyOnOpenRef.current = markCopyOnDuplicate;
       setSaveDraftDraft(saveTaskDraftOnClose);
-      saveDraftOnOpenRef.current = saveTaskDraftOnClose;
       setHotkeysDraft(hotkeysEnabled);
-      hotkeysOnOpenRef.current = hotkeysEnabled;
       setMotionDraft(motionEnabled);
-      motionOnOpenRef.current = motionEnabled;
       setAltDuplicateDraft(altDuplicateEnabled);
-      altDuplicateOnOpenRef.current = altDuplicateEnabled;
     }
     prevOpenRef.current = open;
   }, [open, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled]);
@@ -166,7 +146,7 @@ export function SettingsModal({
         title={t('settings.title')}
         divider
         className="modal--settings"
-        onClose={closeWithoutSaving}
+        onClose={onClose}
       >
         <form
           className="modal-content settings-modal"
@@ -317,8 +297,8 @@ export function SettingsModal({
           </div>
 
           <ModalFooter>
-            <Button type="submit" showShortcut>
-              {t('common.save')}
+            <Button type="button" onClick={onClose} showShortcut shortcut={['esc']}>
+              {t('common.close')}
             </Button>
           </ModalFooter>
         </form>

@@ -502,6 +502,7 @@
 // Текстовая подсказка перед кейкапом («При перетягивании» у дублирования).
 .hotkeys-hint {
   flex-shrink: 0;
+  padding-right: 7px;
   color: var(--foreground-muted);
   font-size: 14px;
   line-height: 1;
