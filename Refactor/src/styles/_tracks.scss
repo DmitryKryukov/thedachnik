@@ -507,6 +507,84 @@
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
     filter: var(--drag-ghost-filter);
   }
+
+  // Задача-цель шифт-слияния: стопкой под драгаемой. Обёртка абсолютная —
+  // висит под гостом и не влияет на его высоту, иначе центр вращения госта
+  // (transform-origin по умолчанию — центр) зависит от высоты подменяемой
+  // цели и гост дёргается при перелёте между задачами разной высоты.
+  // key={id} цели в TaskManager переигрывает анимацию карточки.
+  .drag-ghost__merge-stack {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  // Подпись появляется мгновенно — анимируется только карточка цели.
+  // Цвет — токен --foreground-body: тёмный в светлой теме, белый в тёмной.
+  .drag-ghost__merge-label {
+    align-self: center;
+    margin: 0;
+    padding: 2px 8px;
+    font-size: 16px;
+    line-height: 18px;
+    @include md-weight(600);
+    color: var(--foreground-body);
+    background-color: color-mix(in srgb, var(--foreground-dim) 15%, transparent);
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  // Карточка цели: плавный приезд — из прозрачности снизу (24px пути) и
+  // из блюра 16px → 0px — только при первом наведении внутри трека.
+  // Фильтр в обоих концах ключкадров держит списки одинаковой структуры
+  // (blur + --drag-ghost-filter), иначе интерполяция списков разной длины
+  // станет дискретной и блюр рванёт на середине.
+  .drag-task-backdrop--stack-in {
+    animation: stack-card-in 0.25s var(--ease-out-quint);
+  }
+
+  // Подмена цели внутри того же трека — мгновенная, после неё карточка
+  // быстро и резко качается из стороны в сторону (сегменты на
+  // --ease-out-quint) и на мгновение чуть уменьшается, возвращаясь
+  // к натуральному масштабу.
+  .drag-task-backdrop--stack-sway {
+    animation: stack-card-sway 0.3s var(--ease-out-quint);
+  }
+}
+
+@keyframes stack-card-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    filter: blur(16px) var(--drag-ghost-filter);
+  }
+  to {
+    filter: blur(0px) var(--drag-ghost-filter);
+  }
+}
+
+@keyframes stack-card-sway {
+  0% {
+    rotate: 0deg;
+    scale: 1;
+  }
+  30% {
+    rotate: 4deg;
+    scale: 0.96;
+  }
+  70% {
+    rotate: -4deg;
+    scale: 1;
+  }
+  100% {
+    rotate: 0deg;
+    scale: 1;
+  }
 }
 
 .task--drag-source {

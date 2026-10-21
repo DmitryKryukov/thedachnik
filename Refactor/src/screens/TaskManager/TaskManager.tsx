@@ -24,16 +24,24 @@ import { useGrabScroll } from '../../hooks/useGrabScroll';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
-import { ITask, TaskDraft, TaskStatus } from '../../types/task';
+import {
+  DEFAULT_TASK_PRIORITY,
+  DEFAULT_TASK_TYPE,
+  ITask,
+  TaskDraft,
+  TaskStatus,
+} from '../../types/task';
 import { ITrack, TrackColor, TrackIcon, TrackSort } from '../../types/track';
 import { ThemeMode } from '../../types/theme';
 import {
   loadAltDuplicateEnabled,
   loadMarkCopyOnDuplicate,
   loadSaveTaskDraftOnClose,
+  loadShiftMergeEnabled,
   saveAltDuplicateEnabled,
   saveMarkCopyOnDuplicate,
   saveSaveTaskDraftOnClose,
+  saveShiftMergeEnabled,
 } from '../../utils/settingsStorage';
 import { downloadBoard, isFileSystemAccessSupported, readBoardFile, saveBoardWithFilePicker, serializeBoard } from '../../utils/boardStorage';
 import { TaskContextMenu } from '../../components/TaskList/TaskContextMenu';
@@ -184,6 +192,30 @@ export function TaskManager({
     showToast(t('toast.taskDuplicated'));
   };
 
+  // Шифт-слияние: бросок задачи на задачу с зажатым шифтом. Первой в
+  // заголовке и описании идёт задача-цель (та, на которую драгают):
+  // заголовки объединяются через « / », описания — через «———» на
+  // отдельной строке. Цель остаётся на месте со своими полями
+  // (тип, приоритет, исполнитель, статус, трек), драгаемая удаляется.
+  const handleMergeTasks = (dragged: ITask, targetTaskId: string) => {
+    const target = tasks.find((task) => task.id === targetTaskId);
+    if (!target || target.id === dragged.id) return;
+    captureUndo(t('undo.mergeTasks'));
+    updateTask(target.id, {
+      title: `${target.title.trim()} / ${dragged.title.trim()}`,
+      description: [target.description.trim(), dragged.description.trim()]
+        .filter(Boolean)
+        .join('\n\n———\n\n'),
+      // updateTask перезаписывает поля значениями драфта, поэтому поля
+      // цели прокидываются явно — иначе тип, приоритет и исполнитель
+      // затрутся пустотой.
+      type: target.type,
+      priority: target.priority,
+      assignee: target.assignee ?? null,
+    });
+    deleteTasksWhere((task) => task.id === dragged.id);
+  };
+
   const handleDuplicateTrackDrag = (track: ITrack, targetIndex: number) => {
     captureUndo(t('undo.duplicateTrack'));
     const suffix = markCopyOnDuplicate ? t('toast.copySuffix') : '';
@@ -210,14 +242,26 @@ export function TaskManager({
   const [altDuplicateEnabled, setAltDuplicateEnabled] = useState<boolean>(() =>
     loadAltDuplicateEnabled(),
   );
+  const [shiftMergeEnabled, setShiftMergeEnabled] = useState<boolean>(() =>
+    loadShiftMergeEnabled(),
+  );
 
-  const { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging } =
-    useTaskDrag({
-      onMoveTask: handleMoveTask,
-      onDuplicateTask: handleDuplicateTaskDrag,
-      onDragStart: () => setContextMenu(null),
-      allowAltDuplicate: altDuplicateEnabled,
-    });
+  const {
+    drag,
+    targetTrackId,
+    dropTarget,
+    mergeTargetId,
+    ghostRef,
+    startDrag,
+    wasDragging,
+  } = useTaskDrag({
+    onMoveTask: handleMoveTask,
+    onDuplicateTask: handleDuplicateTaskDrag,
+    onMergeTasks: handleMergeTasks,
+    onDragStart: () => setContextMenu(null),
+    allowAltDuplicate: altDuplicateEnabled,
+    allowShiftMerge: shiftMergeEnabled,
+  });
 
   const {
     drag: trackDrag,
@@ -329,6 +373,19 @@ export function TaskManager({
       captureUndo(t('undo.createTask'));
       createTask(draft, activeTrackId ?? tracks[0].id);
     } else if (modalTask) {
+      // Если ничего не изменили, закрытие не должно создавать пустую точку в
+      // истории undo/redo и перезаписывать задачу. Поля задачи могут храниться
+      // как `undefined`, а модалка на открытии нормализует их к дефолтам
+      // (тип/приоритет) и `null` (исполнитель) — сравниваем в нормализованном виде.
+      const same =
+        draft.title.trim() === modalTask.title.trim() &&
+        draft.description.trim() === modalTask.description.trim() &&
+        (draft.type ?? DEFAULT_TASK_TYPE) ===
+          (modalTask.type ?? DEFAULT_TASK_TYPE) &&
+        (draft.priority ?? DEFAULT_TASK_PRIORITY) ===
+          (modalTask.priority ?? DEFAULT_TASK_PRIORITY) &&
+        (draft.assignee ?? null) === (modalTask.assignee ?? null);
+      if (same) return;
       captureUndo(t('undo.updateTask'));
       updateTask(modalTask.id, draft);
     }
@@ -373,6 +430,11 @@ export function TaskManager({
   const handleAltDuplicateEnabledChange = (next: boolean) => {
     setAltDuplicateEnabled(next);
     saveAltDuplicateEnabled(next);
+  };
+
+  const handleShiftMergeEnabledChange = (next: boolean) => {
+    setShiftMergeEnabled(next);
+    saveShiftMergeEnabled(next);
   };
 
   const handleArchiveTask = (id: string) => {
@@ -756,6 +818,59 @@ export function TaskManager({
     ? taskTargetTrack.color
     : taskSourceTrack?.color;
 
+  // Задача под курсором в режиме шифт-слияния: появляется стопкой
+  // под гостом. Драгаемую саму на себя не объединяют.
+  const mergeTargetTask =
+    drag && mergeTargetId && mergeTargetId !== drag.task.id
+      ? tasks.find((task) => task.id === mergeTargetId)
+      : undefined;
+
+  // Плавный приезд карточки цели — только при первом наведении внутри
+  // трека: трек текущей цели сравнивается с треком предыдущей (реф
+  // держит трек из последнего закоммиченного рендера). Подмена внутри
+  // того же трека — мгновенная, с покачиванием.
+  const prevMergeTrackIdRef = useRef<string | null>(null);
+  const mergeTrackId = mergeTargetTask?.trackId ?? null;
+
+  useEffect(() => {
+    if (!drag) {
+      // Драг закончился: память трека сбрасывается, чтобы первое наведение
+      // нового драга снова сыграло приезд.
+      prevMergeTrackIdRef.current = null;
+    } else if (mergeTargetId === drag.task.id) {
+      // Наведение на саму себя (id драгаемой карточки от findMergeTarget):
+      // стопка скрыта, память подмены сбрасывается — следующее наведение
+      // на любую задачу снова сыграет приезд (поднятие + блюр), а не
+      // мгновенную подмену с покачиванием.
+      prevMergeTrackIdRef.current = null;
+    } else if (mergeTrackId !== null) {
+      // Проход через гэп 4px между карточками во время драга (нет цели)
+      // не сбрасывает трек — иначе подмена в том же треке сыграла бы приезд.
+      prevMergeTrackIdRef.current = mergeTrackId;
+    }
+  }, [drag, mergeTargetId, mergeTrackId]);
+
+  // Решение об анимации замораживается на ключ цели и живёт в рефе:
+  // на ререндах с той же целью класс не пересчитывается, иначе смена
+  // класса на живом элементе перезапустила бы анимацию (Shift посреди
+  // драга включает граб-режим и ререндерит TaskManager с той же целью).
+  const mergeStackRef = useRef<{ key: string | null; cls: string }>({
+    key: null,
+    cls: 'drag-task-backdrop--stack-in',
+  });
+  const targetKey = mergeTargetTask?.id ?? null;
+  if (targetKey !== mergeStackRef.current.key) {
+    mergeStackRef.current = {
+      key: targetKey,
+      cls:
+        targetKey === null ||
+        mergeTargetTask!.trackId !== prevMergeTrackIdRef.current
+          ? 'drag-task-backdrop--stack-in'
+          : 'drag-task-backdrop--stack-sway',
+    };
+  }
+  const mergeStackClass = targetKey === null ? '' : mergeStackRef.current.cls;
+
   const getTrackDropGapClass = (track: ITrack): string => {
     if (!trackDrag) return '';
     if (trackIsCopy && trackDuplicateIndex != null) {
@@ -879,10 +994,12 @@ export function TaskManager({
         markCopyOnDuplicate={markCopyOnDuplicate}
         saveTaskDraftOnClose={saveTaskDraftOnClose}
         altDuplicateEnabled={altDuplicateEnabled}
+        shiftMergeEnabled={shiftMergeEnabled}
         onThemeChange={onThemeChange}
         onMarkCopyOnDuplicateChange={handleMarkCopyOnDuplicateChange}
         onSaveTaskDraftOnCloseChange={handleSaveTaskDraftOnCloseChange}
         onAltDuplicateEnabledChange={handleAltDuplicateEnabledChange}
+        onShiftMergeEnabledChange={handleShiftMergeEnabledChange}
         onDeleteArchive={handleDeleteArchive}
         onArchiveAll={handleArchiveAll}
         onDeleteAllData={onDeleteAllData}
@@ -937,6 +1054,25 @@ export function TaskManager({
               <TaskCard task={drag.task} />
             </div>
           </div>
+          {mergeTargetTask && (
+            <div key={mergeTargetTask.id} className="drag-ghost__merge-stack">
+              <p className="drag-ghost__merge-label">{t('drag.mergeLabel')}</p>
+              <div
+                className={`drag-task-backdrop ${mergeStackClass}`}
+                style={
+                  taskGhostTrackId
+                    ? {
+                        ['--track-color' as string]: `var(--track-${taskGhostTrackId})`,
+                      }
+                    : undefined
+                }
+              >
+                <div className="task">
+                  <TaskCard task={mergeTargetTask} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     {trackDrag && (

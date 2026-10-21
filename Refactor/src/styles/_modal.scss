@@ -499,17 +499,27 @@
   height: 16px;
 }
 
-// Текстовая подсказка перед кейкапом («При перетягивании» у дублирования).
-.hotkeys-hint {
+// Иконка жеста «перетащить и скопировать» перед кейкапом ⌥ (дублирование).
+// Цвет — как у текста кейкапов, чтобы иконка читалась на фоне этажа в обеих
+// темах (второй слой «duo» полупрозрачный — задан внутри самого SVG).
+.hotkeys-row__grab {
   flex-shrink: 0;
-  padding-right: 7px;
+  color: var(--hotkey-key-fg);
+}
+
+// Плюс между иконкой жеста и кейкапом — как разделитель «+» в бадже клавиш.
+.hotkeys-row__plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   color: var(--foreground-muted);
   font-size: 14px;
   line-height: 1;
   @include md-weight(500);
 }
 
-// Правая часть ряда с подсказкой: текст + кейкап в ряд с зазором 8px.
+// Правая часть ряда с жестом: иконка + плюс + кейкап в ряд с зазором 8px.
 .hotkeys-row__keys {
   display: flex;
   align-items: center;

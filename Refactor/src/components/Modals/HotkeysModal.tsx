@@ -5,16 +5,17 @@ import { Button } from '../Button/Button';
 import { ShortcutBadge, type ShortcutKey } from '../Graphics';
 import { useTranslation, type TranslationKey } from '../../i18n/LangContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { IconGrabDuo } from '../Icons';
 
-// Элемент этажа справочника: обычный ряд («подпись + кейкапы»), ряд с
-// текстовой подсказкой перед кейкапом («При перетягивании ⌥»), разделитель
-// или вертикальный отступ между логическими группами.
+// Элемент этажа справочника: обычный ряд («подпись + кейкапы»), ряд с иконкой
+// жеста перед кейкапом («Дублировать ⌐ ⌥»), разделитель или вертикальный
+// отступ между логическими группами.
 type HotkeyItem =
   | { type: 'row'; labelKey: TranslationKey; keys: ShortcutKey[]; dim?: boolean }
   | {
-      type: 'row-hint';
+      type: 'row-drag';
       labelKey: TranslationKey;
-      hintKey: TranslationKey;
+      keys: ShortcutKey[];
       dim?: boolean;
     }
   | { type: 'divider' }
@@ -49,10 +50,17 @@ const HOTKEY_SECTIONS: HotkeySection[] = [
       { type: 'divider' },
       { type: 'row', labelKey: 'hotkeys.search', keys: ['/'] },
       { type: 'divider' },
-      {
-        type: 'row-hint',
+{
+        type: 'row-drag',
         labelKey: 'hotkeys.altDuplicateLabel',
-        hintKey: 'hotkeys.altDuplicateHint',
+        keys: ['option'],
+        dim: true,
+      },
+      { type: 'divider' },
+      {
+        type: 'row-drag',
+        labelKey: 'hotkeys.shiftMergeLabel',
+        keys: ['shift'],
         dim: true,
       },
     ],
@@ -169,14 +177,15 @@ export function HotkeysModal({ open, onClose }: HotkeysModalProps) {
               if (item.type === 'spacer') {
                 return <div key={index} className="hotkeys-spacer" />;
               }
-              const rowClass = `settings-row${item.dim ? ' settings-row--dim' : ''}`;
-              if (item.type === 'row-hint') {
+const rowClass = `settings-row${item.dim ? ' settings-row--dim' : ''}`;
+              if (item.type === 'row-drag') {
                 return (
                   <div key={index} className={rowClass}>
                     <span className="settings-row__label">{t(item.labelKey)}</span>
                     <span className="hotkeys-row__keys">
-                      <span className="hotkeys-hint">{t(item.hintKey)}</span>
-                      <ShortcutBadge keys={['option']} />
+                      <IconGrabDuo className="hotkeys-row__grab" />
+                      <span className="hotkeys-row__plus">+</span>
+                      <ShortcutBadge keys={item.keys} />
                     </span>
                   </div>
                 );

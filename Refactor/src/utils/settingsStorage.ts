@@ -106,3 +106,25 @@ export function saveAltDuplicateEnabled(value: boolean): void {
     console.error('Ошибка сохранения настройки «дублировать с зажатым альтом» в localStorage:', error);
   }
 }
+
+export const SHIFT_MERGE_ENABLED_STORAGE_KEY = 'dk_shift_merge_enabled';
+
+export function loadShiftMergeEnabled(): boolean {
+  try {
+    const value = localStorage.getItem(SHIFT_MERGE_ENABLED_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «объединять с зажатым шифтом» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveShiftMergeEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(SHIFT_MERGE_ENABLED_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «объединять с зажатым шифтом» в localStorage:', error);
+  }
+}

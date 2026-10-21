@@ -16,7 +16,7 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { useMotion } from '../../hooks/useMotion';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
-import { IconOption, IconSkull } from '../Icons';
+import { IconOption, IconShift, IconSkull } from '../Icons';
 
 interface SettingsModalProps {
   open: boolean;
@@ -24,10 +24,12 @@ interface SettingsModalProps {
   markCopyOnDuplicate: boolean;
   saveTaskDraftOnClose: boolean;
   altDuplicateEnabled: boolean;
+  shiftMergeEnabled: boolean;
   onThemeChange: (theme: ThemeMode) => void;
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSaveTaskDraftOnCloseChange: (value: boolean) => void;
   onAltDuplicateEnabledChange: (value: boolean) => void;
+  onShiftMergeEnabledChange: (value: boolean) => void;
   onDeleteArchive: () => void;
   onArchiveAll: () => void;
   onDeleteAllData: () => void;
@@ -40,10 +42,12 @@ export function SettingsModal({
   markCopyOnDuplicate,
   saveTaskDraftOnClose,
   altDuplicateEnabled,
+  shiftMergeEnabled,
   onThemeChange,
   onMarkCopyOnDuplicateChange,
   onSaveTaskDraftOnCloseChange,
   onAltDuplicateEnabledChange,
+  onShiftMergeEnabledChange,
   onDeleteArchive,
   onArchiveAll,
   onDeleteAllData,
@@ -61,6 +65,7 @@ export function SettingsModal({
   const [motionDraft, setMotionDraft] = useState(motionEnabled);
   const [notificationsDraft, setNotificationsDraft] = useState(true);
   const [altDuplicateDraft, setAltDuplicateDraft] = useState(altDuplicateEnabled);
+  const [shiftMergeDraft, setShiftMergeDraft] = useState(shiftMergeEnabled);
   const { t } = useTranslation();
 
   const prevOpenRef = useRef(false);
@@ -85,9 +90,10 @@ export function SettingsModal({
       setHotkeysDraft(hotkeysEnabled);
       setMotionDraft(motionEnabled);
       setAltDuplicateDraft(altDuplicateEnabled);
+      setShiftMergeDraft(shiftMergeEnabled);
     }
     prevOpenRef.current = open;
-  }, [open, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled]);
+  }, [open, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled, shiftMergeEnabled]);
 
   const handleThemeChange = (next: ThemeMode) => {
     setThemeDraft(next);
@@ -117,6 +123,11 @@ export function SettingsModal({
   const handleAltDuplicateChange = (next: boolean) => {
     setAltDuplicateDraft(next);
     onAltDuplicateEnabledChange(next);
+  };
+
+  const handleShiftMergeChange = (next: boolean) => {
+    setShiftMergeDraft(next);
+    onShiftMergeEnabledChange(next);
   };
 
   const applySave = () => {
@@ -211,6 +222,26 @@ export function SettingsModal({
                 name="checkbox-alt-duplicate"
                 checked={altDuplicateDraft}
                 onChange={(event) => handleAltDuplicateChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row settings-row--dim">
+              <label
+                className="settings-row__label settings-row__label--with-icon"
+                htmlFor="js-checkbox-shift-merge"
+              >
+                {t('settings.toggleShiftMerge')}
+                <IconShift className="settings-row__option-icon" />
+              </label>
+              <input
+                id="js-checkbox-shift-merge"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-shift-merge"
+                checked={shiftMergeDraft}
+                onChange={(event) => handleShiftMergeChange(event.target.checked)}
               />
             </div>
           </div>

@@ -183,6 +183,35 @@ function findDropTarget(
   return { taskId: cards[index].dataset.taskId as string, isEnd: false };
 }
 
+// Половина гэпа между карточками (.task-wrapper, gap 4px): зоны карточек
+// расширяются на 2px в каждую сторону и стыкуются без мёртвых точек —
+// проход через гэп не роняет цель и не мигает подменой.
+const MERGE_TARGET_TOLERANCE_PX = 2;
+
+// Задача под курсором для шифт-слияния: карточка, чей rect содержит y
+// (с допуском на гэп между карточками). Если курсор не на карточке
+// (пустое место) — цели нет, бросок с шифтом ведёт себя как обычный
+// перенос. Наведение на саму себя возвращает id драгаемой карточки —
+// в TaskManager это различимое состояние «стопка скрыта»: саму на себя
+// не объединяют (гвард в handleMergeTasks), а состояние подмены
+// сбрасывается — следующее наведение на любую задачу снова играет приезд.
+function findMergeTarget(
+  trackElement: HTMLElement,
+  y: number,
+): string | null {
+  const cards = trackElement.querySelectorAll<HTMLElement>('[data-task-id]');
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    if (
+      y >= rect.top - MERGE_TARGET_TOLERANCE_PX &&
+      y <= rect.bottom + MERGE_TARGET_TOLERANCE_PX
+    ) {
+      return card.dataset.taskId as string;
+    }
+  }
+  return null;
+}
+
 interface UseTaskDragOptions {
   onMoveTask: (taskId: string, trackId: string, index?: number) => void;
   onDuplicateTask: (task: ITask, trackId: string, index: number) => void;
@@ -191,21 +220,27 @@ interface UseTaskDragOptions {
   // «Дублировать с зажатым альтом» в настройках — тогда альт-драг
   // переносит задачу как обычный драг.
   allowAltDuplicate?: boolean;
+  // Объединение с зажатым шифтом: выключается свитчем
+  // «Объединять с зажатым шифтом» в настройках — тогда шифт-драг
+  // переносит задачу как обычный драг.
+  allowShiftMerge?: boolean;
+  // Бросок драгаемой задачи на задачу-цель с зажатым шифтом:
+  // цель поглощает драгаемую (заголовки через « / », описания через «———»).
+  onMergeTasks?: (dragged: ITask, targetTaskId: string) => void;
 }
 
 export function useTaskDrag({
   onMoveTask,
   onDuplicateTask,
   onDragStart,
-  // WIP-опция пользователя (свитч «Дублировать с зажатым альтом» в настройках):
-  // в логике драга пока не задействована, ссылка ниже глушит noUnusedLocals.
   allowAltDuplicate = true,
+  allowShiftMerge = true,
+  onMergeTasks,
 }: UseTaskDragOptions) {
-  void allowAltDuplicate;
-
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const lastDragEndRef = useRef(0);
@@ -236,6 +271,7 @@ export function useTaskDrag({
         setDrag(null);
         setTargetTrackId(null);
         setDropTarget(null);
+        setMergeTargetId(null);
       };
 
       const handleMove = (e: PointerEvent) => {
@@ -266,6 +302,7 @@ export function useTaskDrag({
         }
         const altActive = allowAltDuplicate && e.altKey;
         document.body.classList.toggle('is-alt-copy', altActive);
+        const shiftActive = allowShiftMerge && e.shiftKey;
         const nextTrackId =
           findTrackElementAtPoint(e.clientX, e.clientY)?.dataset.trackId ?? null;
         autoScrollTrack(e.clientY);
@@ -273,14 +310,30 @@ export function useTaskDrag({
         if (nextTrackId) {
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           if (trackElement) {
-            setDropTarget(
-              altActive
-                ? findDuplicateDrop(trackElement, e.clientY).target
-                : findDropTarget(trackElement, e.clientY, task.id),
-            );
+            if (shiftActive) {
+              // Режим слияния: задачи не сдвигаются (дроп-зазор скрыт),
+              // вместо этого запоминается задача под курсором — она
+              // появляется стопкой под гостом.
+              setDropTarget(null);
+              const nextMergeTargetId = findMergeTarget(
+                trackElement,
+                e.clientY,
+              );
+              setMergeTargetId((prev) =>
+                prev === nextMergeTargetId ? prev : nextMergeTargetId,
+              );
+            } else {
+              setMergeTargetId((prev) => (prev === null ? prev : null));
+              setDropTarget(
+                altActive
+                  ? findDuplicateDrop(trackElement, e.clientY).target
+                  : findDropTarget(trackElement, e.clientY, task.id),
+              );
+            }
           }
         } else {
           setDropTarget(null);
+          setMergeTargetId((prev) => (prev === null ? prev : null));
         }
       };
 
@@ -291,7 +344,22 @@ export function useTaskDrag({
           const trackElement = findTrackElementAtPoint(e.clientX, e.clientY);
           const trackId = trackElement?.dataset.trackId;
           if (trackElement && trackId) {
-            if (allowAltDuplicate && e.altKey) {
+            // Шифт-слияние проверяется первым: цель пересчитывается
+            // заново по геометрии броска (замыкание слушателей держит
+            // стейт на момент старта драга — стейт читать нельзя).
+            if (allowShiftMerge && e.shiftKey) {
+              const mergedTargetId = findMergeTarget(
+                trackElement,
+                e.clientY,
+              );
+              if (mergedTargetId) {
+                onMergeTasks?.(task, mergedTargetId);
+              } else {
+                // Бросок с шифтом мимо задачи — обычный перенос.
+                const index = findDropIndex(trackElement, e.clientY, task.id);
+                onMoveTask(task.id, trackId, index);
+              }
+            } else if (allowAltDuplicate && e.altKey) {
               const index = findDuplicateDrop(
                 trackElement,
                 e.clientY,
@@ -316,7 +384,7 @@ export function useTaskDrag({
       document.addEventListener('pointercancel', handleCancel);
       cleanupRef.current = finish;
     },
-    [onMoveTask, onDuplicateTask, onDragStart, allowAltDuplicate],
+    [onMoveTask, onDuplicateTask, onMergeTasks, onDragStart, allowAltDuplicate, allowShiftMerge],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);
@@ -326,5 +394,13 @@ export function useTaskDrag({
     [],
   );
 
-  return { drag, targetTrackId, dropTarget, ghostRef, startDrag, wasDragging };
+  return {
+    drag,
+    targetTrackId,
+    dropTarget,
+    mergeTargetId,
+    ghostRef,
+    startDrag,
+    wasDragging,
+  };
 }
