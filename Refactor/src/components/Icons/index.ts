@@ -60,3 +60,4 @@ export { IconMagicWand } from './IconMagicWand';
 export { IconCommand } from './IconCommand';
 export { IconOption } from './IconOption';
 export { IconEnter } from './IconEnter';
+export { IconSkull } from './IconSkull';

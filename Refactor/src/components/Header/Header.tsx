@@ -13,6 +13,8 @@ interface HeaderProps {
   onSearchChange: (value: string) => void;
   onStatusChange: (value: TaskStatus | '') => void;
   onOpenSettings: () => void;
+  onOpenSubscription: () => void;
+  onOpenHotkeys: () => void;
   onLogout: () => void;
   onImportBoard: (file: File) => void;
   onExportBoard: () => void;
@@ -26,6 +28,8 @@ export function Header({
   onSearchChange,
   onStatusChange,
   onOpenSettings,
+  onOpenSubscription,
+  onOpenHotkeys,
   onLogout,
   onImportBoard,
   onExportBoard,
@@ -44,7 +48,7 @@ export function Header({
       </div>
       <div className="main-header__aside">
         <NotificationButton />
-        <UserMenu userName={userName} onOpenSettings={onOpenSettings} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
+        <UserMenu userName={userName} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
       </div>
     </header>
   );

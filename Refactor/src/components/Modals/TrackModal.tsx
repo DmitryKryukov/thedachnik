@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
+import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { TrackAppearance } from '../Track/TrackAppearance';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
@@ -78,11 +79,11 @@ export function TrackModal({ open, onClose, onSubmit, onSaveKeepOpen }: TrackMod
           onIconChange={setIcon}
         />
 
-        <footer className="modal-footer">
+        <ModalFooter>
           <Button type="submit" showShortcut>
             {t('trackModal.create')}
           </Button>
-        </footer>
+        </ModalFooter>
       </form>
     </ModalShell>
   );

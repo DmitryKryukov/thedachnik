@@ -10,6 +10,8 @@ import { Track } from '../../components/Track/Track';
 import { TaskCard } from '../../components/TaskList/TaskCard';
 import { TaskModal } from '../../components/Modals/TaskModal';
 import { SettingsModal } from '../../components/Modals/SettingsModal';
+import { SubscriptionModal } from '../../components/Modals/SubscriptionModal';
+import { HotkeysModal } from '../../components/Modals/HotkeysModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../components/Modals/TrackEditModal';
 import { IconTrackAdd } from '../../components/Icons';
@@ -60,6 +62,7 @@ export function TaskManager({
     renameTrack,
     insertTrack,
     archiveTrack,
+    archiveAllTracks,
     moveTrack,
     insertTrackForDuplicate,
     restoreTracks,
@@ -70,6 +73,7 @@ export function TaskManager({
     createTask,
     updateTask,
     archiveTask,
+    archiveAllTasks,
     addTasks,
     archiveTasksFromTrack,
     sortTasksInTrack,
@@ -238,6 +242,8 @@ export function TaskManager({
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
   const [editingTrack, setEditingTrack] = useState<ITrack | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
+  const [isHotkeysOpen, setIsHotkeysOpen] = useState(false);
   const [markCopyOnDuplicate, setMarkCopyOnDuplicate] = useState<boolean>(() =>
     loadMarkCopyOnDuplicate(),
   );
@@ -308,6 +314,8 @@ export function TaskManager({
     setModalTask(undefined);
   };
   const closeSettings = () => setIsSettingsOpen(false);
+  const closeSubscription = () => setIsSubscriptionOpen(false);
+  const closeHotkeys = () => setIsHotkeysOpen(false);
   const closeTrackModal = () => setIsTrackModalOpen(false);
 
   const openTrackEditModal = (track: ITrack) => {
@@ -550,6 +558,15 @@ export function TaskManager({
     showToast(t('toast.archiveDeleted'));
   }, [captureUndo, deleteTasksWhere, deleteTracksWhere, showToast]);
 
+  // «Заархивировать всё» в настройках: переносит все активные треки и задачи
+  // в архив. Уже заархивированные данные остаются как были (идемпотентно).
+  const handleArchiveAll = useCallback(() => {
+    captureUndo(t('undo.archiveAll'));
+    archiveAllTracks();
+    archiveAllTasks();
+    showToast(t('toast.archiveAll'));
+  }, [captureUndo, archiveAllTracks, archiveAllTasks, showToast]);
+
   const handleUndo = useCallback(() => {
     const result = undo({
       tasks: undoStateRef.current.tasks,
@@ -605,6 +622,7 @@ export function TaskManager({
       if (
         modalTask !== undefined ||
         isSettingsOpen ||
+        isHotkeysOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -617,7 +635,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -626,6 +644,7 @@ export function TaskManager({
       if (
         modalTask !== undefined ||
         isSettingsOpen ||
+        isHotkeysOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -647,7 +666,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack, tracks]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack, tracks]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -656,6 +675,7 @@ export function TaskManager({
       if (
         modalTask !== undefined ||
         isSettingsOpen ||
+        isHotkeysOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -668,7 +688,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, handleExportReserve, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, handleExportReserve, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -702,6 +722,7 @@ export function TaskManager({
       if (
         modalTask !== undefined ||
         isSettingsOpen ||
+        isHotkeysOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -714,7 +735,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
 
   const activeTracks = useMemo(
     () => tracks.filter((track) => !track.archived),
@@ -768,6 +789,8 @@ export function TaskManager({
         onSearchChange={setSearchValue}
         onStatusChange={setStatus}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSubscription={() => setIsSubscriptionOpen(true)}
+        onOpenHotkeys={() => setIsHotkeysOpen(true)}
         onLogout={onLogout}
         onImportBoard={handleImportBoard}
         onExportBoard={handleExportBoard}
@@ -852,7 +875,6 @@ export function TaskManager({
 
       <SettingsModal
         open={isSettingsOpen}
-        userName={userName}
         theme={theme}
         markCopyOnDuplicate={markCopyOnDuplicate}
         saveTaskDraftOnClose={saveTaskDraftOnClose}
@@ -861,11 +883,20 @@ export function TaskManager({
         onMarkCopyOnDuplicateChange={handleMarkCopyOnDuplicateChange}
         onSaveTaskDraftOnCloseChange={handleSaveTaskDraftOnCloseChange}
         onAltDuplicateEnabledChange={handleAltDuplicateEnabledChange}
-        onSave={onUpdateUser}
         onDeleteArchive={handleDeleteArchive}
+        onArchiveAll={handleArchiveAll}
         onDeleteAllData={onDeleteAllData}
         onClose={closeSettings}
       />
+
+      <SubscriptionModal
+        open={isSubscriptionOpen}
+        userName={userName}
+        onSave={onUpdateUser}
+        onClose={closeSubscription}
+      />
+
+      <HotkeysModal open={isHotkeysOpen} onClose={closeHotkeys} />
 
       <TrackModal
         open={isTrackModalOpen}

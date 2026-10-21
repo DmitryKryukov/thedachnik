@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Button } from '../Button/Button';
+import { Button, type ButtonVariant } from '../Button/Button';
 import { useTranslation } from '../../i18n/LangContext';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 
@@ -9,20 +9,25 @@ interface ConfirmModalProps {
   text?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  // Стиль подтверждающей кнопки — под действие: destructive (danger) или
+  // акцентный (primary). По умолчанию danger.
+  confirmVariant?: ButtonVariant;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 // Компактный подтверждающий диалог в середине экрана — поверх открытой
-// модалки (z-index 4). Закрытие: «Отменить», клик по оверлею или Escape.
-// Escape ловится в capture-фазе с stopPropagation, чтобы не сработал
-// Escape открытой под ним модалки.
+// модалки (z-index 4). Универсальный: подходит под любое действие — удаление,
+// архивация и т.д. Закрытие: «Отменить», клик по оверлею или Escape. Escape
+// ловится в capture-фазе с stopPropagation, чтобы не сработал Escape открытой
+// под ним модалки.
 export function ConfirmModal({
   open,
   title,
   text,
   confirmLabel,
   cancelLabel,
+  confirmVariant = 'danger',
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -76,7 +81,7 @@ export function ConfirmModal({
           <Button ref={cancelRef} type="button" variant="secondary" onClick={onCancel}>
             {cancelLabel ?? t('common.cancel')}
           </Button>
-          <Button type="button" variant="danger" onClick={onConfirm}>
+          <Button type="button" variant={confirmVariant} onClick={onConfirm}>
             {confirmLabel ?? t('common.delete')}
           </Button>
         </footer>

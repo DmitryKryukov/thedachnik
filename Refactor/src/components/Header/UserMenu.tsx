@@ -8,6 +8,8 @@ import { useTranslation } from '../../i18n/LangContext';
 interface UserMenuProps {
   userName: string;
   onOpenSettings: () => void;
+  onOpenSubscription: () => void;
+  onOpenHotkeys: () => void;
   onLogout: () => void;
   onImportBoard: (file: File) => void;
   onExportBoard: () => void;
@@ -16,6 +18,8 @@ interface UserMenuProps {
 export function UserMenu({
   userName,
   onOpenSettings,
+  onOpenSubscription,
+  onOpenHotkeys,
   onLogout,
   onImportBoard,
   onExportBoard,
@@ -113,7 +117,10 @@ export function UserMenu({
             <button
               type="button"
               className="user-menu__item"
-              onClick={close}
+              onClick={() => {
+                close();
+                onOpenSubscription();
+              }}
             >
               <span className="user-menu__item-label">{t('userMenu.account')}</span>
               <IconArrowUpRight className="user-menu__item-icon icon-16" />
@@ -157,7 +164,14 @@ export function UserMenu({
 
             <div className="user-menu__divider user-menu__divider--invisible" aria-hidden="true" />
 
-            <button type="button" className="user-menu__item" onClick={close}>
+            <button
+              type="button"
+              className="user-menu__item"
+              onClick={() => {
+                close();
+                onOpenHotkeys();
+              }}
+            >
               <span className="user-menu__item-label">{t('userMenu.hotkeys')}</span>
             </button>
 

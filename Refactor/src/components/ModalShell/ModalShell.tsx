@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { useFooterFade } from '../../hooks/useFooterFade';
 import { IconCross } from '../Icons';
 import { useTranslation } from '../../i18n/LangContext';
 import { useMotion } from '../../hooks/useMotion';
@@ -9,6 +10,7 @@ interface ModalShellProps {
   onClose: () => void;
   divider?: boolean;
   instantOverlay?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
@@ -21,6 +23,7 @@ export function ModalShell({
   onClose,
   divider,
   instantOverlay,
+  className,
   children,
 }: ModalShellProps) {
   const { t } = useTranslation();
@@ -28,6 +31,7 @@ export function ModalShell({
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const dragPropsRef = useRef<{ startY: number } | null>(null);
+  const footerFade = useFooterFade(wrapperRef, open);
   // В редьюс-моушн закрытие по драгу за шапку выключено: крестик/оверлей/
   // Escape остаются рабочими способами закрытия.
   const { motionEnabled } = useMotion();
@@ -100,7 +104,7 @@ export function ModalShell({
         }
       />
       <div
-        className={`modal${dragging ? ' modal--dragging' : ''}`}
+        className={`modal${dragging ? ' modal--dragging' : ''}${footerFade.needsFade ? ' modal--footer-fade' : ''}${footerFade.isTall ? ' modal--footer-fade-tall' : ''}${className ? ` ${className}` : ''}`}
         style={dragging ? { translate: `0 ${dragOffset}px` } : undefined}
       >
         <header

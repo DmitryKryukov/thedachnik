@@ -49,6 +49,11 @@
   --tooltip-label: #212121;
   --tooltip-key-bg: #e5e6e5;
   --tooltip-key-fg: #b2b2b2;
+  // Кейкапы на экране горячих клавиш: адаптивная подложка и текст. В светлой
+  // теме — светлая поднятая плашка с тёмным текстом, в тёмной — тёмная плашка
+  // с белым текстом (как «правильный» вариант из макета).
+  --hotkey-key-bg: #e3e4e3;
+  --hotkey-key-fg: #212121;
 
   // Экран входа/регистрации: поля кода и имени. В светлой теме — стандартные
   // поверхности полей приложения, в тёмной — значения из макета auth-экрана
@@ -57,6 +62,8 @@
   --auth-field-bg-focus: var(--background-ghost);
   // Ошибка неверного кода-пароля: красный из макета экрана входа.
   --auth-error-color: #de3021;
+  // Плоский красный опасных действий (модалка настроек): константен в обеих темах.
+  --settings-danger: #de3021;
 
   --track-red: #e73535;
   --track-red: color(display-p3 0.906 0.208 0.208);
@@ -103,7 +110,8 @@
   --checkbox-base-hover: #333;
   --checkbox-base-press: #454545;
   --checkbox-mark: #0b0b0b;
-  --checkbox-checked: #c9fd50;
+  --checkbox-checked: #c9ff00;
+  --checkbox-checked: color(display-p3 0.8333 1 0);
   --checkbox-checked-hover: #dbfe80;
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.9) saturate(1.4) contrast(1.08);
@@ -119,6 +127,8 @@
   --tooltip-label: #f2f2f2;
   --tooltip-key-bg: #303030;
   --tooltip-key-fg: #808080;
+  --hotkey-key-bg: #333;
+  --hotkey-key-fg: #fff;
 
   --auth-field-bg: #131313;
   --auth-field-bg-focus: #1f1f1f;

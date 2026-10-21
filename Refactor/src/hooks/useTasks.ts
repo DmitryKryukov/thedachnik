@@ -68,6 +68,12 @@ export function useTasks(tracks: ITrack[]) {
     );
   }, []);
 
+  const archiveAllTasks = useCallback((): void => {
+    setTasks((prev) =>
+      prev.map((task) => (task.archived ? task : { ...task, archived: true })),
+    );
+  }, []);
+
   const moveTask = useCallback(
     (id: string, trackId: string, index?: number): void => {
       setTasks((prev) => {
@@ -213,6 +219,7 @@ export function useTasks(tracks: ITrack[]) {
     createTask,
     updateTask,
     archiveTask,
+    archiveAllTasks,
     addTasks,
     archiveTasksFromTrack,
     sortTasksInTrack,

@@ -14,31 +14,38 @@ interface ThemeSelectProps {
   onChange: (value: ThemeMode) => void;
 }
 
+// Опция «Тема» в настройках: подпись + три чипа 48px с иконками 28px
+// (оформление — общие классы .settings-chip модалки настроек).
 export function ThemeSelect({ value, onChange }: ThemeSelectProps) {
   const { t } = useTranslation();
 
   return (
-    <fieldset className="theme-select">
-      <legend className="theme-select__legend">{t('theme.legend')}</legend>
-      <div className="theme-select__options">
+    <div className="settings-field">
+      <span className="settings-field__label">{t('theme.legend')}</span>
+      <div className="settings-chip-group" role="radiogroup" aria-label={t('theme.legend')}>
         {THEME_MODES.map((mode) => {
           const Icon = themeIcons[mode];
           return (
-            <label className="theme-select__option" key={mode}>
+            <label
+              className={`settings-chip settings-chip--theme${
+                value === mode ? ' settings-chip--active' : ''
+              }`}
+              key={mode}
+            >
               <input
-                className="theme-select__input"
+                className="chip__input"
                 type="radio"
                 name="theme"
                 value={mode}
+                aria-label={t(`theme.${mode}`)}
                 checked={value === mode}
                 onChange={() => onChange(mode)}
               />
-              <Icon className="theme-select__icon icon-40" />
-              <span className="theme-select__label">{t(`theme.${mode}`)}</span>
+              <Icon className="settings-chip__icon" />
             </label>
           );
         })}
       </div>
-    </fieldset>
+    </div>
   );
 }

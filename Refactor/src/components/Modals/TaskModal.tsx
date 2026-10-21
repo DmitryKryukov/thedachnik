@@ -17,6 +17,7 @@ import {
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
+import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
 import { TaskPrioritySelect } from '../TaskPrioritySelect/TaskPrioritySelect';
 import { TaskAssigneeSelect } from '../TaskAssigneeSelect/TaskAssigneeSelect';
@@ -300,7 +301,7 @@ export function TaskModal({
           </FormField>
         </div>
 
-        <footer className={`modal-footer${isEditing ? ' modal-footer--edit' : ''}`}>
+        <ModalFooter className={isEditing ? 'modal-footer--edit' : undefined}>
           {isEditing && (
             <button
               type="button"
@@ -315,7 +316,7 @@ export function TaskModal({
           <Button type="submit" showShortcut>
             {submitLabel}
           </Button>
-        </footer>
+        </ModalFooter>
       </form>
     </ModalShell>
   );

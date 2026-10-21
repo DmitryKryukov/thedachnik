@@ -71,7 +71,7 @@ export function loadMotionEnabled(): boolean {
     if (value === 'true') return true;
     if (value === 'false') return false;
   } catch (error) {
-    console.error('Ошибка чтения настройки «выключить анимацию» из localStorage:', error);
+    console.error('Ошибка чтения настройки «анимация интерфейса» из localStorage:', error);
   }
 
   return true;
@@ -81,7 +81,7 @@ export function saveMotionEnabled(value: boolean): void {
   try {
     localStorage.setItem(MOTION_ENABLED_STORAGE_KEY, String(value));
   } catch (error) {
-    console.error('Ошибка сохранения настройки «выключить анимацию» в localStorage:', error);
+    console.error('Ошибка сохранения настройки «анимация интерфейса» в localStorage:', error);
   }
 }
 

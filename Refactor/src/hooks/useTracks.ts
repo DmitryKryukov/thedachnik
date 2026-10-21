@@ -105,6 +105,12 @@ export function useTracks() {
     );
   }, []);
 
+  const archiveAllTracks = useCallback((): void => {
+    setTracks((prev) =>
+      prev.map((track) => (track.archived ? track : { ...track, archived: true })),
+    );
+  }, []);
+
   const restoreTracks = useCallback((next: ITrack[]): void => {
     setTracks(next);
   }, []);
@@ -124,6 +130,7 @@ export function useTracks() {
     renameTrack,
     insertTrack,
     archiveTrack,
+    archiveAllTracks,
     moveTrack,
     insertTrackForDuplicate,
     restoreTracks,

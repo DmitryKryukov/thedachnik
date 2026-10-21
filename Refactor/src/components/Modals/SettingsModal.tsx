@@ -5,9 +5,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { FormField } from '../FormField/FormField';
 import { Button } from '../Button/Button';
 import { ModalShell } from '../ModalShell/ModalShell';
+import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { ConfirmModal } from './ConfirmModal';
 import { ThemeSelect } from '../ThemeSelect/ThemeSelect';
 import { ThemeMode } from '../../types/theme';
@@ -17,10 +17,10 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { useMotion } from '../../hooks/useMotion';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
+import { IconOption, IconSkull } from '../Icons';
 
 interface SettingsModalProps {
   open: boolean;
-  userName: string;
   theme: ThemeMode;
   markCopyOnDuplicate: boolean;
   saveTaskDraftOnClose: boolean;
@@ -29,15 +29,14 @@ interface SettingsModalProps {
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSaveTaskDraftOnCloseChange: (value: boolean) => void;
   onAltDuplicateEnabledChange: (value: boolean) => void;
-  onSave: (name: string, password?: string) => void;
   onDeleteArchive: () => void;
+  onArchiveAll: () => void;
   onDeleteAllData: () => void;
   onClose: () => void;
 }
 
 export function SettingsModal({
   open,
-  userName,
   theme,
   markCopyOnDuplicate,
   saveTaskDraftOnClose,
@@ -46,15 +45,13 @@ export function SettingsModal({
   onMarkCopyOnDuplicateChange,
   onSaveTaskDraftOnCloseChange,
   onAltDuplicateEnabledChange,
-  onSave,
   onDeleteArchive,
+  onArchiveAll,
   onDeleteAllData,
   onClose,
 }: SettingsModalProps) {
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [nameError, setNameError] = useState('');
   const [isConfirmArchiveOpen, setIsConfirmArchiveOpen] = useState(false);
+  const [isConfirmArchiveAllOpen, setIsConfirmArchiveAllOpen] = useState(false);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
   const [themeDraft, setThemeDraft] = useState<ThemeMode>(theme);
   const [markCopyDraft, setMarkCopyDraft] = useState(markCopyOnDuplicate);
@@ -63,7 +60,7 @@ export function SettingsModal({
   const [hotkeysDraft, setHotkeysDraft] = useState(hotkeysEnabled);
   const { motionEnabled, setMotionEnabled } = useMotion();
   const [motionDraft, setMotionDraft] = useState(motionEnabled);
-  const [notificationsDraft, setNotificationsDraft] = useState(false);
+  const [notificationsDraft, setNotificationsDraft] = useState(true);
   const [altDuplicateDraft, setAltDuplicateDraft] = useState(altDuplicateEnabled);
   const { t } = useTranslation();
 
@@ -74,7 +71,10 @@ export function SettingsModal({
   const motionOnOpenRef = useRef(motionEnabled);
   const altDuplicateOnOpenRef = useRef(altDuplicateEnabled);
   const prevOpenRef = useRef(false);
-  const nameInputRef = useRef<HTMLInputElement>(null);
+  // Поля ввода из настроек уехали в модалку «Управление подпиской», поэтому
+  // фокусировать на открытии нечего — реф остаётся пустым, а useModalFocus
+  // сохраняет прежний фокус и обрабатывает Escape.
+  const focusTargetRef = useRef<HTMLElement>(null);
 
   const closeWithoutSaving = useCallback(() => {
     onThemeChange(themeOnOpenRef.current);
@@ -86,14 +86,12 @@ export function SettingsModal({
     onClose();
   }, [onThemeChange, onMarkCopyOnDuplicateChange, onSaveTaskDraftOnCloseChange, onAltDuplicateEnabledChange, setHotkeysEnabled, setMotionEnabled, onClose]);
 
-  useModalFocus({ open, onClose: closeWithoutSaving, firstFieldRef: nameInputRef });
+  useModalFocus({ open, onClose: closeWithoutSaving, firstFieldRef: focusTargetRef });
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
-      setName(userName);
-      setPassword('');
-      setNameError('');
       setIsConfirmArchiveOpen(false);
+      setIsConfirmArchiveAllOpen(false);
       setIsConfirmDeleteOpen(false);
       setThemeDraft(theme);
       themeOnOpenRef.current = theme;
@@ -109,7 +107,7 @@ export function SettingsModal({
       altDuplicateOnOpenRef.current = altDuplicateEnabled;
     }
     prevOpenRef.current = open;
-  }, [open, userName, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled]);
+  }, [open, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled]);
 
   const handleThemeChange = (next: ThemeMode) => {
     setThemeDraft(next);
@@ -142,14 +140,7 @@ export function SettingsModal({
   };
 
   const applySave = () => {
-    if (!name.trim()) {
-      setNameError(t('settings.nameError'));
-      nameInputRef.current?.focus();
-      return false;
-    }
-    setNameError('');
     onThemeChange(themeDraft);
-    onSave(name.trim(), password.trim() || undefined);
     return true;
   };
 
@@ -170,161 +161,166 @@ export function SettingsModal({
 
   return (
     <>
-      <ModalShell open={open} title={t('settings.title')} onClose={closeWithoutSaving}>
+      <ModalShell
+        open={open}
+        title={t('settings.title')}
+        divider
+        className="modal--settings"
+        onClose={closeWithoutSaving}
+      >
         <form
-          className="modal-content"
+          className="modal-content settings-modal"
           autoComplete="off"
           onSubmit={handleFormSubmit}
           onKeyDown={handleFormKeyDown}
         >
-          <fieldset className="modal-content-group">
-            <FormField label={t('settings.nameLabel')} error={nameError}>
-              <input
-                ref={nameInputRef}
-                className="input"
-                maxLength={20}
-                autoComplete="off"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (nameError) setNameError('');
-                }}
-              />
-            </FormField>
-
-            <FormField>
-              <input
-                className="input"
-                type="password"
-                placeholder={t('settings.passwordPlaceholder')}
-                autoComplete="off"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </FormField>
-          </fieldset>
-
-          <fieldset className="modal-content-group">
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-mark-copy">
-                {t('settings.toggleCopy')}
-              </label>
-              <input
-                id="js-checkbox-mark-copy"
-                type="checkbox"
-                className="toggle"
-                name="checkbox-mark-copy"
-                checked={markCopyDraft}
-                onChange={(event) => handleMarkCopyChange(event.target.checked)}
-              />
+          <div className="settings-floor settings-floor--selects">
+            <div className="settings-row settings-row--selects">
+              <LangSelect />
+              <ThemeSelect value={themeDraft} onChange={handleThemeChange} />
             </div>
+          </div>
 
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-alt-duplicate">
-                {t('settings.toggleAltDuplicate')}
-              </label>
-              <input
-                id="js-checkbox-alt-duplicate"
-                type="checkbox"
-                className="toggle"
-                name="checkbox-alt-duplicate"
-                checked={altDuplicateDraft}
-                onChange={(event) => handleAltDuplicateChange(event.target.checked)}
-              />
-            </div>
-          </fieldset>
+          <div className="settings-floor">
+            <p className="settings-caption">{t('settings.sectionTracks')}</p>
 
-          <fieldset className="modal-content-group">
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-save-draft">
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-save-draft">
                 {t('settings.toggleDraft')}
               </label>
               <input
                 id="js-checkbox-save-draft"
                 type="checkbox"
-                className="toggle"
+                className="settings-switch"
                 name="checkbox-save-draft"
                 checked={saveDraftDraft}
                 onChange={(event) => handleSaveDraftChange(event.target.checked)}
               />
             </div>
 
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-hotkeys">
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-mark-copy">
+                {t('settings.toggleCopy')}
+              </label>
+              <input
+                id="js-checkbox-mark-copy"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-mark-copy"
+                checked={markCopyDraft}
+                onChange={(event) => handleMarkCopyChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row settings-row--dim">
+              <label
+                className="settings-row__label settings-row__label--with-icon"
+                htmlFor="js-checkbox-alt-duplicate"
+              >
+                {t('settings.toggleAltDuplicate')}
+                <IconOption className="settings-row__option-icon" />
+              </label>
+              <input
+                id="js-checkbox-alt-duplicate"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-alt-duplicate"
+                checked={altDuplicateDraft}
+                onChange={(event) => handleAltDuplicateChange(event.target.checked)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-floor">
+            <p className="settings-caption">{t('settings.sectionNotifications')}</p>
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-notifications">
+                {t('settings.toggleNotifications')}
+              </label>
+              <input
+                id="js-checkbox-notifications"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-notifications"
+                checked={notificationsDraft}
+                onChange={(event) => setNotificationsDraft(event.target.checked)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-floor settings-floor--round-24">
+            <p className="settings-caption">{t('settings.sectionAccessibility')}</p>
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-hotkeys">
                 {t('settings.toggleHotkeys')}
               </label>
               <input
                 id="js-checkbox-hotkeys"
                 type="checkbox"
-                className="toggle"
+                className="settings-switch"
                 name="checkbox-hotkeys"
                 checked={hotkeysDraft}
                 onChange={(event) => handleHotkeysChange(event.target.checked)}
               />
             </div>
 
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-motion">
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-motion">
                 {t('settings.toggleAnimation')}
               </label>
               <input
                 id="js-checkbox-motion"
                 type="checkbox"
-                className="toggle"
+                className="settings-switch"
                 name="checkbox-motion"
-                checked={!motionDraft}
-                onChange={(event) => handleMotionChange(!event.target.checked)}
+                checked={motionDraft}
+                onChange={(event) => handleMotionChange(event.target.checked)}
               />
             </div>
+          </div>
 
-            <div className="modal-content-toogle-group">
-              <label className="toggle__label" htmlFor="js-checkbox-notifications">
-                {t('settings.toggleNotifications')}
-              </label>
-              <input
-                id="js-checkbox-notifications"
-                type="checkbox"
-                className="toggle"
-                name="checkbox-notifications"
-                checked={notificationsDraft}
-                onChange={(event) => setNotificationsDraft(event.target.checked)}
-              />
+          <div className="settings-floor settings-floor--data">
+            <p className="settings-caption">{t('settings.sectionData')}</p>
+
+            <div className="settings-row settings-row--actions">
+              <button
+                type="button"
+                className="settings-action"
+                onClick={() => setIsConfirmArchiveAllOpen(true)}
+              >
+                {t('settings.archiveAll')}
+              </button>
+              <button
+                type="button"
+                className="settings-action settings-action--danger"
+                onClick={() => setIsConfirmArchiveOpen(true)}
+              >
+                {t('settings.deleteArchive')}
+              </button>
+              <button
+                type="button"
+                className="settings-action settings-action--delete"
+                onClick={() => setIsConfirmDeleteOpen(true)}
+              >
+                <IconSkull className="settings-action__icon" />
+                {t('settings.deleteAll')}
+              </button>
             </div>
-          </fieldset>
+          </div>
 
-          <fieldset className="modal-content-group">
-            <ThemeSelect value={themeDraft} onChange={handleThemeChange} />
-          </fieldset>
-
-          <fieldset className="modal-content-group">
-            <LangSelect />
-          </fieldset>
-
-          <fieldset className="modal-content-group">
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => setIsConfirmArchiveOpen(true)}
-            >
-              {t('settings.deleteArchive')}
-            </Button>
-          </fieldset>
-
-          <fieldset className="modal-content-group">
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => setIsConfirmDeleteOpen(true)}
-            >
-              {t('settings.deleteAll')}
-            </Button>
-          </fieldset>
-
-          <footer className="modal-footer">
+          <ModalFooter>
             <Button type="submit" showShortcut>
               {t('common.save')}
             </Button>
-          </footer>
+          </ModalFooter>
         </form>
       </ModalShell>
 
@@ -337,6 +333,19 @@ export function SettingsModal({
           setIsConfirmArchiveOpen(false);
         }}
         onCancel={() => setIsConfirmArchiveOpen(false)}
+      />
+
+      <ConfirmModal
+        open={open && isConfirmArchiveAllOpen}
+        title={t('confirm.titleArchiveAll')}
+        text={t('confirm.textArchiveAll')}
+        confirmLabel={t('common.archive')}
+        confirmVariant="primary"
+        onConfirm={() => {
+          onArchiveAll();
+          setIsConfirmArchiveAllOpen(false);
+        }}
+        onCancel={() => setIsConfirmArchiveAllOpen(false)}
       />
 
       <ConfirmModal

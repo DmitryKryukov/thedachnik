@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
+import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { TrackAppearance } from '../Track/TrackAppearance';
 import { IconTrash } from '../Icons';
 import { ITrack, TrackColor, TrackIcon } from '../../types/track';
@@ -111,7 +112,7 @@ export function TrackEditModal({
           onIconChange={setIcon}
         />
 
-        <footer className="modal-footer modal-footer--edit">
+        <ModalFooter className="modal-footer--edit">
           <button
             type="button"
             className="modal-footer__delete"
@@ -124,7 +125,7 @@ export function TrackEditModal({
           <Button type="submit" showShortcut>
             {t('common.save')}
           </Button>
-        </footer>
+        </ModalFooter>
       </form>
     </ModalShell>
   );
