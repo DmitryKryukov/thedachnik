@@ -1,10 +1,12 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Header } from '../../components/Header/Header';
 import { Track } from '../../components/Track/Track';
 import { TaskCard } from '../../components/TaskList/TaskCard';
@@ -15,9 +17,9 @@ import { HotkeysModal } from '../../components/Modals/HotkeysModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../components/Modals/TrackEditModal';
 import { IconTrackAdd } from '../../components/Icons';
-import { useTasks } from '../../hooks/useTasks';
+import { applyMove, isSameTaskOrder, useTasks } from '../../hooks/useTasks';
 import { useTracks } from '../../hooks/useTracks';
-import { useTaskDrag } from '../../hooks/useTaskDrag';
+import { syncMergeGhost, useTaskDrag } from '../../hooks/useTaskDrag';
 import { useTrackDrag } from '../../hooks/useTrackDrag';
 import { useUndo } from '../../hooks/useUndo';
 import { useGrabScroll } from '../../hooks/useGrabScroll';
@@ -25,6 +27,7 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
 import {
+  ASSIGNEES,
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_TYPE,
   ITask,
@@ -44,6 +47,8 @@ import {
   saveShiftMergeEnabled,
 } from '../../utils/settingsStorage';
 import { downloadBoard, isFileSystemAccessSupported, readBoardFile, saveBoardWithFilePicker, serializeBoard } from '../../utils/boardStorage';
+import { mergeTagLists } from '../../utils/tags';
+import { matchesSearchQuery } from '../../utils/taskSearch';
 import { TaskContextMenu } from '../../components/TaskList/TaskContextMenu';
 
 interface TaskManagerProps {
@@ -169,6 +174,15 @@ export function TaskManager({
   };
 
   const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
+    // Бросок задачи в свою же позицию (перенос «туда же», фактически отмена
+    // переноса) не меняет порядок — такую точку undo/redo не создаём.
+    const next = applyMove(
+      undoStateRef.current.tasks,
+      taskId,
+      trackId,
+      index,
+    );
+    if (isSameTaskOrder(next, undoStateRef.current.tasks)) return;
     captureUndo(t('undo.moveTask'));
     moveTask(taskId, trackId, index);
   };
@@ -195,23 +209,34 @@ export function TaskManager({
   // Шифт-слияние: бросок задачи на задачу с зажатым шифтом. Первой в
   // заголовке и описании идёт задача-цель (та, на которую драгают):
   // заголовки объединяются через « / », описания — через «———» на
-  // отдельной строке. Цель остаётся на месте со своими полями
-  // (тип, приоритет, исполнитель, статус, трек), драгаемая удаляется.
+  // отдельной строке. Исполнители объединяются (все из обеих задач без
+  // повторов). Тэги объединяются: тэги цели, затем уникальные тэги
+  // драгаемой; дубль остаётся один. Цель остаётся на месте со своими полями
+  // (тип, приоритет, статус, трек), драгаемая удаляется.
   const handleMergeTasks = (dragged: ITask, targetTaskId: string) => {
     const target = tasks.find((task) => task.id === targetTaskId);
     if (!target || target.id === dragged.id) return;
     captureUndo(t('undo.mergeTasks'));
+    // Исполнители объединяются: все из обеих задач без повторов,
+    // в порядке справочника.
+    const mergedAssignees = ASSIGNEES.filter(
+      (name) =>
+        (target.assignees ?? []).includes(name) ||
+        (dragged.assignees ?? []).includes(name),
+    );
+    const mergedTags = mergeTagLists(target.tags ?? [], dragged.tags ?? []);
     updateTask(target.id, {
       title: `${target.title.trim()} / ${dragged.title.trim()}`,
       description: [target.description.trim(), dragged.description.trim()]
         .filter(Boolean)
         .join('\n\n———\n\n'),
       // updateTask перезаписывает поля значениями драфта, поэтому поля
-      // цели прокидываются явно — иначе тип, приоритет и исполнитель
+      // цели прокидываются явно — иначе тип, приоритет и исполнители
       // затрутся пустотой.
       type: target.type,
       priority: target.priority,
-      assignee: target.assignee ?? null,
+      assignees: mergedAssignees,
+      tags: mergedTags,
     });
     deleteTasksWhere((task) => task.id === dragged.id);
   };
@@ -246,6 +271,12 @@ export function TaskManager({
     loadShiftMergeEnabled(),
   );
 
+  // Порталы стопки шифт-слияния: рендерятся в body вне transform-предка
+  // (гост при драге получает rotate — Chrome не сэмплирует страницу за
+  // панелькой внутри transform-предка и блюр «Объединить с» выключается).
+  const mergeGhostRef = useRef<HTMLDivElement>(null);
+  const mergeLabelRef = useRef<HTMLDivElement>(null);
+
   const {
     drag,
     targetTrackId,
@@ -261,6 +292,8 @@ export function TaskManager({
     onDragStart: () => setContextMenu(null),
     allowAltDuplicate: altDuplicateEnabled,
     allowShiftMerge: shiftMergeEnabled,
+    mergeGhostRef,
+    mergeLabelRef,
   });
 
   const {
@@ -307,17 +340,15 @@ export function TaskManager({
     [tasks],
   );
 
-  const filteredTasks = useMemo(() => {
-    const query = searchValue.trim().toLowerCase();
-    return activeTasks.filter((task) => {
-      const searchMatches =
-        !query ||
-        task.title.toLowerCase().includes(query) ||
-        task.description.toLowerCase().includes(query);
-      const statusMatches = !status || task.status === status;
-      return searchMatches && statusMatches;
-    });
-  }, [activeTasks, searchValue, status]);
+  const filteredTasks = useMemo(
+    () =>
+      activeTasks.filter(
+        (task) =>
+          matchesSearchQuery(task, searchValue, t) &&
+          (!status || task.status === status),
+      ),
+    [activeTasks, searchValue, status, t],
+  );
 
   const tasksByTrack = useMemo(() => {
     const map = new Map<string, ITask[]>();
@@ -368,15 +399,27 @@ export function TaskManager({
   };
   const closeTrackEditModal = () => setEditingTrack(null);
 
-  const applyTaskDraft = (draft: TaskDraft) => {
+  const applyTaskDraft = (draft: TaskDraft): boolean => {
     if (modalTask === null) {
       captureUndo(t('undo.createTask'));
       createTask(draft, activeTrackId ?? tracks[0].id);
+      return true;
     } else if (modalTask) {
       // Если ничего не изменили, закрытие не должно создавать пустую точку в
       // истории undo/redo и перезаписывать задачу. Поля задачи могут храниться
       // как `undefined`, а модалка на открытии нормализует их к дефолтам
-      // (тип/приоритет) и `null` (исполнитель) — сравниваем в нормализованном виде.
+      // (тип/приоритет) и пустому списку (исполнители) — сравниваем в
+      // нормализованном виде.
+      const draftAssignees = draft.assignees ?? [];
+      const taskAssignees = modalTask.assignees ?? [];
+      const sameAssignees =
+        draftAssignees.length === taskAssignees.length &&
+        draftAssignees.every((name, index) => name === taskAssignees[index]);
+      const draftTags = draft.tags ?? [];
+      const taskTags = modalTask.tags ?? [];
+      const sameTags =
+        draftTags.length === taskTags.length &&
+        draftTags.every((tag, index) => tag === taskTags[index]);
       const same =
         draft.title.trim() === modalTask.title.trim() &&
         draft.description.trim() === modalTask.description.trim() &&
@@ -384,16 +427,26 @@ export function TaskManager({
           (modalTask.type ?? DEFAULT_TASK_TYPE) &&
         (draft.priority ?? DEFAULT_TASK_PRIORITY) ===
           (modalTask.priority ?? DEFAULT_TASK_PRIORITY) &&
-        (draft.assignee ?? null) === (modalTask.assignee ?? null);
-      if (same) return;
+        sameAssignees &&
+        sameTags;
+      if (same) return false;
       captureUndo(t('undo.updateTask'));
       updateTask(modalTask.id, draft);
+      return true;
     }
+    return false;
   };
 
   const handleModalSubmit = (draft: TaskDraft) => {
-    if (modalTask === null) showToast(t('toast.taskCreated'));
-    applyTaskDraft(draft);
+    // Тост на закрытие с сохранением: Shift+S и крестик/оверлей/драг
+    // при «Сохранять задачу при закрытии» идут через этот обработчик.
+    // Редактирование без изменений ничего не применяет — тоста нет.
+    const applied = applyTaskDraft(draft);
+    if (modalTask === null) {
+      showToast(t('toast.taskCreated'));
+    } else if (applied) {
+      showToast(t('toast.taskSaved'));
+    }
     closeModal();
   };
 
@@ -560,6 +613,9 @@ export function TaskManager({
   const handleRenameTrack = (trackId: string, name: string, color?: TrackColor, icon?: TrackIcon) => {
     captureUndo(t('undo.renameTrack'));
     renameTrack(trackId, name, color, icon);
+    // Тост на закрытие с сохранением (Shift+S/ Cmd/Ctrl+Shift+S) и просто
+    // на сохранение правок трека.
+    showToast(t('toast.trackSaved'));
   };
 
   const handleDuplicateTrack = (track: ITrack) => {
@@ -871,6 +927,18 @@ export function TaskManager({
   }
   const mergeStackClass = targetKey === null ? '' : mergeStackRef.current.cls;
 
+  // Синхронизация порталов стопки с гостом при появлении цели (и при
+  // подмене): left/top госта уже переехали инлайном от pointermove, а
+  // React-стиль обёртки держит стартовые координаты драга; высота бокса
+  // госта нужна, чтобы панелька считалась от его центра.
+  useLayoutEffect(() => {
+    const ghost = ghostRef.current;
+    const float = mergeGhostRef.current;
+    if (targetKey === null || !ghost || !float) return;
+    float.style.height = `${ghost.offsetHeight}px`;
+    syncMergeGhost(ghost, float, mergeLabelRef.current);
+  }, [targetKey]);
+
   const getTrackDropGapClass = (track: ITrack): string => {
     if (!trackDrag) return '';
     if (trackIsCopy && trackDuplicateIndex != null) {
@@ -1054,10 +1122,25 @@ export function TaskManager({
               <TaskCard task={drag.task} />
             </div>
           </div>
-          {mergeTargetTask && (
-            <div key={mergeTargetTask.id} className="drag-ghost__merge-stack">
-              <p className="drag-ghost__merge-label">{t('drag.mergeLabel')}</p>
+        </div>
+      )}
+      {drag && mergeTargetTask && (
+        <>
+          {/* Стопка-цель: портал в body — бокс-копия госта с его rotate.
+              Внутри transform-предка Chrome не сэмплирует страницу за
+              панелькой (см. syncMergeGhost в useTaskDrag). */}
+          {createPortal(
+            <div
+              ref={mergeGhostRef}
+              className="drag-ghost__merge-float"
+              style={{
+                width: drag.width,
+                left: drag.x - drag.offsetX,
+                top: drag.y - drag.offsetY,
+              }}
+            >
               <div
+                key={mergeTargetTask.id}
                 className={`drag-task-backdrop ${mergeStackClass}`}
                 style={
                   taskGhostTrackId
@@ -1071,9 +1154,19 @@ export function TaskManager({
                   <TaskCard task={mergeTargetTask} />
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body,
           )}
-        </div>
+          {/* Панелька «Объединить с»: неповёрнутый родитель, позиция
+              вычисляется геометрией повёрнутой сборки; rotate висит на
+              самой панели — transform на элементе блюр не ломает. */}
+          {createPortal(
+            <p ref={mergeLabelRef} className="drag-ghost__merge-label">
+              {t('drag.mergeLabel')}
+            </p>,
+            document.body,
+          )}
+        </>
       )}
     {trackDrag && (
         <div

@@ -8,14 +8,64 @@ const sortComparators: Record<TrackSort, (a: ITask, b: ITask) => number> = {
   old: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   alpha: (a, b) => a.title.localeCompare(b.title, 'ru'),
   assignee: (a, b) => {
-    const aName = a.assignee ?? '';
-    const bName = b.assignee ?? '';
+    const aName = a.assignees?.[0] ?? '';
+    const bName = b.assignees?.[0] ?? '';
     if (!aName && !bName) return 0;
     if (!aName) return 1;
     if (!bName) return -1;
     return aName.localeCompare(bName, 'ru');
   },
 };
+
+// Возвращает новый порядок задач после переноса id в trackId на позицию index,
+// не меняя исходный массив. Если задача не найдена — возвращает prev как есть.
+// Логика совпадает с moveTask и вынесена отдельно, чтобы вызывающий код мог
+// заранее понять, изменится ли порядок (бросок на то же место — отмена переноса,
+// тогда точка undo/redo не нужна).
+export function applyMove(
+  prev: ITask[],
+  id: string,
+  trackId: string,
+  index?: number,
+): ITask[] {
+  const moving = prev.find((task) => task.id === id);
+  if (!moving) return prev;
+
+  const rest = prev.filter((task) => task.id !== id);
+  const targetTasks = rest.filter(
+    (task) => task.trackId === trackId && !task.archived,
+  );
+  const insertIndex = Math.max(
+    0,
+    Math.min(index ?? targetTasks.length, targetTasks.length),
+  );
+  const anchorId = targetTasks[insertIndex]?.id;
+  const moved: ITask = { ...moving, trackId };
+
+  const result: ITask[] = [];
+  let inserted = false;
+  for (const task of rest) {
+    if (task.id === anchorId) {
+      result.push(moved);
+      inserted = true;
+    }
+    result.push(task);
+  }
+  if (!inserted) {
+    result.push(moved);
+  }
+  return result;
+}
+
+// Совпадает ли порядок задач (по id) — используется, чтобы понять, стал ли
+// перенос фактическим или это отмена (порядок не изменился).
+export function isSameTaskOrder(a: ITask[], b: ITask[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].id !== b[i].id) return false;
+  }
+  return true;
+}
 
 export function useTasks(tracks: ITrack[]) {
   const [tasks, setTasks] = useState<ITask[]>(() => loadTasksFromStorage(tracks));
@@ -39,7 +89,8 @@ export function useTasks(tracks: ITrack[]) {
       trackId,
       type: draft.type,
       priority: draft.priority,
-      assignee: draft.assignee,
+      assignees: draft.assignees,
+      tags: draft.tags,
     };
     setTasks((prev) => [task, ...prev]);
     return task;
@@ -55,7 +106,8 @@ export function useTasks(tracks: ITrack[]) {
               description: draft.description.trim(),
               type: draft.type,
               priority: draft.priority,
-              assignee: draft.assignee,
+              assignees: draft.assignees,
+              tags: draft.tags,
             }
           : task,
       ),
@@ -76,35 +128,7 @@ export function useTasks(tracks: ITrack[]) {
 
   const moveTask = useCallback(
     (id: string, trackId: string, index?: number): void => {
-      setTasks((prev) => {
-        const moving = prev.find((task) => task.id === id);
-        if (!moving) return prev;
-
-        const rest = prev.filter((task) => task.id !== id);
-        const targetTasks = rest.filter(
-          (task) => task.trackId === trackId && !task.archived,
-        );
-        const insertIndex = Math.max(
-          0,
-          Math.min(index ?? targetTasks.length, targetTasks.length),
-        );
-        const anchorId = targetTasks[insertIndex]?.id;
-        const moved: ITask = { ...moving, trackId };
-
-        const result: ITask[] = [];
-        let inserted = false;
-        for (const task of rest) {
-          if (task.id === anchorId) {
-            result.push(moved);
-            inserted = true;
-          }
-          result.push(task);
-        }
-        if (!inserted) {
-          result.push(moved);
-        }
-        return result;
-      });
+      setTasks((prev) => applyMove(prev, id, trackId, index));
     },
     [],
   );

@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITask } from '../types/task';
 
@@ -38,6 +38,54 @@ function getNaturalRect(card: HTMLElement) {
 function rotationAngle(dx: number): number {
   const angle = -dx * ROTATE_SCALE;
   return Math.max(-MAX_ROTATE_DEG, Math.min(MAX_ROTATE_DEG, angle));
+}
+
+// Стопка шифт-слияния и панелька «Объединить с» рендерятся порталами
+// в body — вне transform-предка: гост при драге получает rotate, а
+// Chrome не включает backdrop-сэмпл страницы внутри transform-предка,
+// поэтому блюр панельки «выключается». Обёртка стопки копирует бокс
+// госта и его rotate — сборка (гост + цель) вращается как одна вокруг
+// того же центра. Панелька живёт в неповёрнутом родителе: её позиция
+// вычисляется геометрией повёрнутой сборки, а rotate висит на самой
+// панели — transform на самом элементе блюр не ломает, ломает
+// transform на предке.
+export function syncMergeGhost(
+  ghost: HTMLElement,
+  mergeGhost: HTMLElement | null,
+  mergeLabel: HTMLElement | null,
+) {
+  if (!mergeGhost) return;
+  mergeGhost.style.left = ghost.style.left;
+  mergeGhost.style.top = ghost.style.top;
+  mergeGhost.style.transform = ghost.style.transform;
+  if (!mergeLabel) return;
+  const match = /rotate\((-?[\d.]+)deg\)/.exec(ghost.style.transform);
+  const angle = match ? (Number(match[1]) * Math.PI) / 180 : 0;
+  // Расстояние от центра бокса госта до центра панели: половина высоты
+  // госта + гэп 4px + половина высоты панели.
+  const distance = ghost.offsetHeight / 2 + 4 + mergeLabel.offsetHeight / 2;
+  // Вектор (0, distance), повёрнутый на angle: (-d·sin, d·cos).
+  const labelLeft =
+    parseFloat(ghost.style.left) +
+    ghost.offsetWidth / 2 -
+    distance * Math.sin(angle) -
+    mergeLabel.offsetWidth / 2;
+  const labelTop =
+    parseFloat(ghost.style.top) +
+    ghost.offsetHeight / 2 +
+    distance * Math.cos(angle) -
+    mergeLabel.offsetHeight / 2;
+  mergeLabel.style.left = `${labelLeft}px`;
+  mergeLabel.style.top = `${labelTop}px`;
+  mergeLabel.style.transform = ghost.style.transform;
+  // Карточка цели висит под панелькой: гэп 4px под боксом госта,
+  // панелька, гэп 4px — сборка «гост — панелька — цель» без наложений.
+  // Высота панельки измеряется, а не зашита (CSS держит тот же расчёт
+  // как фолбэк: calc(100% + 30px) = 4 + 22 + 4).
+  const card = mergeGhost.firstElementChild as HTMLElement | null;
+  if (card) {
+    card.style.top = `${ghost.offsetHeight + 4 + mergeLabel.offsetHeight + 4}px`;
+  }
 }
 
 function autoScrollTrack(y: number): void {
@@ -227,6 +275,12 @@ interface UseTaskDragOptions {
   // Бросок драгаемой задачи на задачу-цель с зажатым шифтом:
   // цель поглощает драгаемую (заголовки через « / », описания через «———»).
   onMergeTasks?: (dragged: ITask, targetTaskId: string) => void;
+  // Порталы стопки шифт-слияния: обёртка-бокс (копия бокса госта, с его
+  // rotate) и панелька «Объединить с» (неповёрнутый родитель — иначе
+  // Chrome не включает backdrop-сэмпл страницы и блюр «выключается»).
+  // Позиция/rotate синхронизируются с гостом в handleMove.
+  mergeGhostRef?: RefObject<HTMLDivElement | null>;
+  mergeLabelRef?: RefObject<HTMLDivElement | null>;
 }
 
 export function useTaskDrag({
@@ -236,6 +290,8 @@ export function useTaskDrag({
   allowAltDuplicate = true,
   allowShiftMerge = true,
   onMergeTasks,
+  mergeGhostRef,
+  mergeLabelRef,
 }: UseTaskDragOptions) {
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
@@ -262,6 +318,7 @@ export function useTaskDrag({
         document.removeEventListener('pointermove', handleMove);
         document.removeEventListener('pointerup', handleUp);
         document.removeEventListener('pointercancel', handleCancel);
+        document.removeEventListener('keydown', handleKeyDown);
         document.body.classList.remove('is-dragging');
         document.body.classList.remove('is-alt-copy');
         cleanupRef.current = null;
@@ -299,6 +356,11 @@ export function useTaskDrag({
           ghostRef.current.style.transform = `rotate(${rotationAngle(
             e.clientX - startX,
           )}deg)`;
+          syncMergeGhost(
+            ghostRef.current,
+            mergeGhostRef?.current ?? null,
+            mergeLabelRef?.current ?? null,
+          );
         }
         const altActive = allowAltDuplicate && e.altKey;
         document.body.classList.toggle('is-alt-copy', altActive);
@@ -379,12 +441,33 @@ export function useTaskDrag({
         reset();
       };
 
+      // Esc во время перетягивания отменяет перенос: задача остаётся там,
+      // где была, точка undo/redo не создаётся. Метка lastDragEndRef гасит
+      // последующий клик по карточке, чтобы он не открыл модалку задачи.
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        lastDragEndRef.current = Date.now();
+        handleCancel();
+      };
+
       document.addEventListener('pointermove', handleMove);
       document.addEventListener('pointerup', handleUp);
       document.addEventListener('pointercancel', handleCancel);
+      document.addEventListener('keydown', handleKeyDown);
       cleanupRef.current = finish;
     },
-    [onMoveTask, onDuplicateTask, onMergeTasks, onDragStart, allowAltDuplicate, allowShiftMerge],
+    [
+      onMoveTask,
+      onDuplicateTask,
+      onMergeTasks,
+      onDragStart,
+      allowAltDuplicate,
+      allowShiftMerge,
+      mergeGhostRef,
+      mergeLabelRef,
+    ],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);

@@ -229,6 +229,21 @@
   outline: 1px solid var(--accent-danger);
 }
 
+// Чип тэга: цвета по темам в токенах --tag-bg/--tag-text (_variables.scss) —
+// в светлой теме тёмный чип, в тёмной белый. Размеры задают контексты
+// (.tag-input в модалке, .task__tag на карточке).
+.tag {
+  display: inline-block;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
+  background-color: var(--tag-bg);
+  color: var(--tag-text);
+  font-family: inherit;
+  @include md-weight(500);
+  white-space: nowrap;
+}
+
 // Markdown-редактор описания задачи (MDXEditor): визуальный режим и режим
 // исходного Markdown, панель инструментов в нижней части поля.
 .mdxeditor-popup-container {
@@ -821,6 +836,197 @@
   }
 }
 
+// Поле тэгов в модалке задачи: чипы с разделителями-запятыми и ввод
+// следующего тэга в конце ряда; ряд переносится на следующую строку, когда
+// чипы не влезают. Фейд края поля (общий .field-fade::after) тут отключаем:
+// при переносе он резал бы край поля всегда — растворение длинного текста
+// живёт внутри чипа (см. .tag ниже). Паддинг различается по наполнению,
+// высота — минимум 48px: пустое и однорядное ровно 48, перенос растит.
+// Правило .field-fade > input { display: block; width: 100% } тут отключаем —
+// инпуты лежат в ряду с чипами.
+.tag-input.field-fade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  // Высота поля — минимум 48px и не зависит от состояния (пустое, с тэгами,
+  // в правке): пустое и однорядное всегда ровно 48. Многорядное растёт.
+  min-height: 48px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--background-card);
+
+  // Фейд края поля отключён: при переносе рядов он перекрывал бы чипы
+  // правого края даже без переполнения; растворение — внутри чипа.
+  &::after {
+    display: none;
+  }
+
+  // Поле считает себя «с чипами», когда есть закоммиченные (кнопки),
+  // правка на месте или непустая оболочка ввода; пустая оболочка ввода
+  // вида чипа не имеет и сохраняет раскладку пустого поля.
+  &:has(button.tag, .tag-input__chip:not(.tag-input__chip--empty)) {
+    padding: 10px;
+  }
+
+  &:focus-within {
+    background-color: var(--background-ghost);
+  }
+
+  > input {
+    display: inline;
+    width: auto;
+  }
+
+  // Чип тэга в модалке: кликабелен — открывает правку тэга на месте.
+  // Контейнер тэга не шире 490px (кап юзера, на узком поле — кап полю);
+  // текст длиннее контейнера растворяется у его краёв фейд-оверлеями
+  // цвета фона чипа. Оверлей фоном чипа невидим на самом чипе и проявляется
+  // только там, где под ним текст, — то есть фейд виден исключительно при
+  // переполнении (короткий текст до краёв не доходит). На пустой оболочке
+  // оверлеи погашены отдельно (см. .tag-input__chip--empty).
+  .tag {
+    --tag-input-pad-y: 4px;
+    --tag-input-pad-x: 6px;
+    position: relative;
+    flex-shrink: 0;
+    max-width: min(490px, 100%);
+    overflow: hidden;
+    padding: var(--tag-input-pad-y) var(--tag-input-pad-x);
+    font-size: 16px;
+    line-height: 20px;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 24px;
+      background-color: var(--tag-bg);
+      pointer-events: none;
+      // Оверлеи поверх содержимого чипа: в оболочке ввода/правки инпут идёт
+      // в DOM позже призрака и перекрыл бы левую маску — z-index поднимает
+      // обе маски над инпутом, чтобы фейд был и в начале тэга, и в конце.
+      z-index: 2;
+      // Фейд скрыт, пока чип не упёрся в max-width: оверлеи включает только
+      // tag--overflow (детекция переполнения в TagInput по scrollWidth) —
+      // на коротком тексте фейда нет вообще.
+      display: none;
+    }
+
+    &::before {
+      right: auto;
+      left: 0;
+      // Текст затухает к левому краю: видимость оверлея убывает к центру.
+      mask-image: linear-gradient(270deg, transparent, #000);
+    }
+
+    &::after {
+      right: 0;
+      mask-image: linear-gradient(90deg, transparent, #000);
+    }
+  }
+
+  // Чип переполнен (текст не вмещается в max-width) — фейды у краёв видны.
+  .tag--overflow {
+    &::before,
+    &::after {
+      display: block;
+    }
+  }
+
+  button.tag {
+    cursor: pointer;
+    text-align: center;
+  }
+
+  // Оболочка чипа над инпутом (ввод нового тэга и правка на месте): ширину
+  // держит невидимый текст-призрак, инпут лежит поверх и совпадает по
+  // ширине с чипом без правки. Выравнивание по центру обязательно: дефолтный
+  // stretch растягивает призрак по высоте чипа и прижимает его строку вверх,
+  // текст госта (0px) расходится с текстом инпута (4px) — при стирании
+  // текст «смещается»; min-height держит высоту заполненного чипа, иначе
+  // при пустом призраке чип схлопывается и текст/каретка обрезаются.
+  .tag-input__chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: calc(20px + 2 * var(--tag-input-pad-y, 4px));
+  }
+
+  // Пустая оболочка ввода: вида чипа нет, инпут растянут на остаток ряда
+  // (раскладка пустого поля из макета) — без капа 490px: растянута ровно
+  // на поле. В поле лежит только плейсхолдер: паддинги чипа обнулены —
+  // текст плейсхолдера идёт от паддинга поля (16px), а растянутый инпут
+  // доходит до правого края без запаса. Минимальная высота — как у
+  // заполненного чипа (28px), чтобы пустой тэг не схлопывался по высоте.
+  .tag-input__chip--empty {
+    // Базис 0 с min-width 0: оболочка не требует места и не переносится на
+    // следующую строку, растягивается на свободное место текущего ряда.
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: calc(20px + 2 * var(--tag-input-pad-y, 4px));
+    max-width: none;
+    background: transparent;
+    padding: 0;
+  }
+
+  .tag-input__chip--empty .tag-input__ghost {
+    display: none;
+  }
+
+  .tag-input__chip--empty .tag-input__edit {
+    position: static;
+    width: auto;
+    height: auto;
+    flex: 1;
+    min-width: 2ch;
+    padding: 0;
+    color: var(--foreground-body);
+  }
+
+  .tag-input__ghost {
+    visibility: hidden;
+    // pre-wrap: инпут не схлопывает последовательные и конечные пробелы,
+    // а спан без pre схлопывает — при «а  б» ширина призрака расходилась
+    // бы с шириной текста инпута, чип был бы уже.
+    white-space: pre-wrap;
+  }
+
+  .tag-input__edit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    padding: var(--tag-input-pad-y, 4px) var(--tag-input-pad-x, 6px);
+    background: none;
+    font: inherit;
+    // Явно слева: текст и каретка не смещаются относительно призрака.
+    text-align: left;
+    color: var(--tag-text);
+    cursor: text;
+
+    &:focus {
+      outline: none;
+    }
+
+    &::placeholder {
+      color: var(--foreground-muted);
+      opacity: 1;
+    }
+  }
+
+  .tag-input__separator {
+    flex-shrink: 0;
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--foreground-muted);
+  }
+}
+
 .checkbox {
   display: flex;
   justify-content: center;
@@ -1099,29 +1305,42 @@
   background-color: var(--dropdown-accent);
 }
 
+.assignee-select__item {
+  display: flex;
+  align-items: center;
+  // Врап нужен, чтобы ::after-дивайдер уходил на собственную строку
+  // под рядом «портрет + имя + чекбокс», как при блочном пункте.
+  flex-wrap: wrap;
+}
+
 .assignee-select__item:not(:last-child)::after {
   content: '';
   display: block;
+  flex: 0 0 100%;
   height: 1px;
   margin-left: 0;
   background-color: var(--dropdown-accent);
 }
 
+// Селект типа — одиночный: текущий выбор подсвечен постоянно.
+// Селект исполнителей — мультивыбор с чекбоксами: выбранный пункт
+// отличается только галкой, фон ведёт себя как у невыбранного —
+// появляется по ховеру/фокусу.
 .task-type__item:is(:hover, :focus-within),
-.assignee-select__item:is(:hover, :focus-within),
-.task-type__item:has(.task-type__option--selected),
-.assignee-select__item:has(.assignee-select__option--selected) {
+.task-type__item:has(.task-type__option--selected) {
+  background-color: var(--dropdown-accent);
+}
+
+.assignee-select__item:is(:hover, :focus-within) {
   background-color: var(--dropdown-accent);
 }
 
 .task-type__item:is(:hover, :focus-within)::after,
-.assignee-select__item:is(:hover, :focus-within)::after,
 .task-type__item:has(+ :is(:hover, :focus-within))::after,
-.assignee-select__item:has(+ :is(:hover, :focus-within))::after,
 .task-type__item:has(.task-type__option--selected)::after,
-.assignee-select__item:has(.assignee-select__option--selected)::after,
 .task-type__item:has(+ .task-type__item:has(.task-type__option--selected))::after,
-.assignee-select__item:has(+ .assignee-select__item:has(.assignee-select__option--selected))::after {
+.assignee-select__item:is(:hover, :focus-within)::after,
+.assignee-select__item:has(+ :is(:hover, :focus-within))::after {
   margin-left: 0;
 }
 
@@ -1281,6 +1500,51 @@
   filter: brightness(1.2) saturate(1.2);
 }
 
+// Стопка портретов выбранных исполнителей в триггере. Портреты лежат
+// пирамидой: новый исполнитель добавляется вниз, не меняя ширину стопки
+// (она всегда равна одному портрету), нижние — поверх верхних
+// (DOM-порядок). Относительные сдвиги вниз (4px × уровень) и уменьшение
+// перекрытых приходят инлайном из TaskAssigneeSelect, а контейнер целиком
+// смещается вверх на половину добавленной пирамидой высоты с довеском
+// 0.5px за уровень — инлайном же, с плавным переходом ниже: общая
+// стопка остаётся по центру селекта.
+.assignee-select__stack {
+  position: relative;
+  width: 30px;
+  height: 36px;
+  flex-shrink: 0;
+  transition: transform 0.3s var(--ease-out-quint);
+}
+
+.assignee-select__stack .assignee-select__avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  // Перекрытый портрет плавно уменьшается, когда его уровень меняется.
+  transition:
+    scale 0.3s var(--ease-out-quint),
+    transform 0.3s var(--ease-out-quint);
+}
+
+// Вход нового портрета: приезжает снизу из небольшого блюра (4px).
+// Класс ставит TaskAssigneeSelect на только что добавленного исполнителя
+// и снимает его по окончании анимации.
+@keyframes assignee-avatar-enter {
+  from {
+    translate: 0 8px;
+    filter: blur(4px);
+  }
+
+  to {
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+
+.assignee-select__stack .assignee-select__avatar--enter {
+  animation: assignee-avatar-enter 0.3s var(--ease-out-quint);
+}
+
 .assignee-select__label {
   flex: 1;
   min-width: 0;
@@ -1330,8 +1594,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 6px 16px 6px 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px 6px 6px;
   background-color: transparent;
   border: none;
   color: var(--foreground-body);
@@ -1346,10 +1611,6 @@
   &:focus {
     background-color: var(--dropdown-accent);
   }
-}
-
-.assignee-select__option--selected {
-  background-color: var(--dropdown-accent);
 }
 
 .assignee-select__option-avatar {
@@ -1376,8 +1637,16 @@
   text-overflow: ellipsis;
 }
 
-.assignee-select__option:hover .assignee-select__option-avatar,
-.assignee-select__option--selected .assignee-select__option-avatar {
+// Чекбокс в пункте дропдауна: всегда видим (в отличие от чекбокса на
+// карточке задачи) и clickable — вся строка переключает исполнителя.
+// Справа резервируем 16px до края пункта, как в макете.
+.assignee-select__checkbox {
+  flex-shrink: 0;
+  margin-right: 16px;
+  opacity: 1;
+}
+
+.assignee-select__option:hover .assignee-select__option-avatar {
   filter: brightness(1.2) saturate(1.2);
 }
 

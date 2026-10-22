@@ -92,6 +92,7 @@ export function useTrackDrag({
         document.removeEventListener('pointermove', handleMove);
         document.removeEventListener('pointerup', handleUp);
         document.removeEventListener('pointercancel', handleCancel);
+        document.removeEventListener('keydown', handleKeyDown);
         document.body.classList.remove('is-dragging');
         document.body.classList.remove('is-alt-copy');
         cleanupRef.current = null;
@@ -165,9 +166,21 @@ export function useTrackDrag({
         reset();
       };
 
+      // Esc во время перетаскивания отменяет перенос трека: трек остаётся
+      // там, где был, точка undo/redo не создаётся. Метка lastDragEndRef
+      // гасит последующий клик по заголовку, чтобы он не открыл модалку трека.
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        lastDragEndRef.current = Date.now();
+        handleCancel();
+      };
+
       document.addEventListener('pointermove', handleMove);
       document.addEventListener('pointerup', handleUp);
       document.addEventListener('pointercancel', handleCancel);
+      document.addEventListener('keydown', handleKeyDown);
       cleanupRef.current = finish;
     },
     [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex, allowAltDuplicate],

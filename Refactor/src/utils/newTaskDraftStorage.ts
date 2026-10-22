@@ -24,14 +24,26 @@ export function loadNewTaskDraft(): TaskDraft | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
-    const draft = parsed as Partial<TaskDraft>;
+    const draft = parsed as Partial<TaskDraft> & { assignee?: unknown };
     if (typeof draft.title !== 'string') return null;
+    // `assignees` — новый формат (массив имён), `assignee` — legacy (одно имя);
+    // принимаем его, чтобы черновик, сохранённый до мультивыбора, не потерялся.
+    const names = Array.isArray(draft.assignees)
+      ? draft.assignees.filter(
+          (name): name is string => typeof name === 'string' && Boolean(name),
+        )
+      : [];
+    const legacyAssignee = typeof draft.assignee === 'string' ? draft.assignee : null;
+    const tags = Array.isArray(draft.tags)
+      ? draft.tags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag))
+      : [];
     return {
       title: draft.title,
       description: typeof draft.description === 'string' ? draft.description : '',
       type: isTaskType(draft.type) ? draft.type : undefined,
       priority: isTaskPriority(draft.priority) ? draft.priority : undefined,
-      assignee: typeof draft.assignee === 'string' ? draft.assignee : null,
+      assignees: names.length ? names : legacyAssignee ? [legacyAssignee] : [],
+      ...(tags.length ? { tags } : {}),
     };
   } catch (error) {
     console.error('Ошибка чтения черновика новой задачи из localStorage:', error);

@@ -21,11 +21,13 @@ import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
 import { TaskPrioritySelect } from '../TaskPrioritySelect/TaskPrioritySelect';
 import { TaskAssigneeSelect } from '../TaskAssigneeSelect/TaskAssigneeSelect';
+import { TagInput } from '../TagInput/TagInput';
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor';
 import { IconTrash } from '../Icons';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useToast } from '../Toast/ToastContext';
 import { useTranslation } from '../../i18n/LangContext';
 import {
   clearNewTaskDraft,
@@ -55,6 +57,7 @@ export function TaskModal({
   instantOverlay,
 }: TaskModalProps) {
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [editingTask, setEditingTask] = useState<ITask | null>(null);
   const isEditing = editingTask !== null;
   const { hotkeysEnabled } = useHotkeys();
@@ -63,7 +66,8 @@ export function TaskModal({
   const [description, setDescription] = useState('');
   const [type, setType] = useState<TaskType>(DEFAULT_TASK_TYPE);
   const [priority, setPriority] = useState<TaskPriority>(DEFAULT_TASK_PRIORITY);
-  const [assignee, setAssignee] = useState<string | null>(null);
+  const [assignees, setAssignees] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
   const [isTitleInvalid, setIsTitleInvalid] = useState(false);
 
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
@@ -71,7 +75,7 @@ export function TaskModal({
   // не пишем — чтобы при следующем открытии форма была пустой.
   const wasCreatedRef = useRef(false);
 
-  // «Сохранять задачу при закрытии»: закрытие модалки (крестик/оверлей/Escape/драг
+  // «Сохранять задачу при закрытии»: закрытие модалки (крестик/оверлей/драг
   // за шапку) сохраняет редактируемую задачу, а для новой задачи оставляет внесённые
   // данные как черновик (он восстанавливается при повторном открытии).
   const handleClose = useCallback(() => {
@@ -83,12 +87,18 @@ export function TaskModal({
             description: description.trim(),
             type,
             priority,
-            assignee,
+            assignees,
+            tags,
           });
           return;
         }
       } else if (!wasCreatedRef.current) {
-        saveNewTaskDraft({ title, description, type, priority, assignee });
+        saveNewTaskDraft({ title, description, type, priority, assignees, tags });
+        // Пустую форму не считаем сохранением черновика — тост только если
+        // в нём есть хоть что-то.
+        if (title.trim() || description.trim() || tags.length) {
+          showToast(t('toast.draftSaved'));
+        }
       }
     }
     onClose();
@@ -99,12 +109,28 @@ export function TaskModal({
     description,
     type,
     priority,
-    assignee,
+    assignees,
+    tags,
     onSubmit,
     onClose,
+    showToast,
+    t,
   ]);
 
-  useModalFocus({ open, onClose: handleClose, firstFieldRef: titleInputRef });
+  // Escape закрывает модалку без сохранения — даже при включённой настройке
+  // «Сохранять задачу при закрытии»: правки отбрасываются, черновик новой
+  // задачи чистится. Это «отмена», а не сохранение.
+  const handleCloseDiscard = useCallback(() => {
+    clearNewTaskDraft();
+    onClose();
+  }, [onClose]);
+
+  useModalFocus({
+    open,
+    onClose: handleClose,
+    onEscape: handleCloseDiscard,
+    firstFieldRef: titleInputRef,
+  });
 
   // Сброс полей выполняется во время рендера, а не в эффекте: MDXEditor
   // читает markdown-проп только при монтировании, и редактор должен
@@ -122,7 +148,8 @@ export function TaskModal({
       setDescription(persistedDraft?.description ?? task?.description ?? '');
       setType(persistedDraft?.type ?? task?.type ?? DEFAULT_TASK_TYPE);
       setPriority(persistedDraft?.priority ?? task?.priority ?? DEFAULT_TASK_PRIORITY);
-      setAssignee(persistedDraft?.assignee ?? task?.assignee ?? null);
+      setAssignees(persistedDraft?.assignees ?? task?.assignees ?? []);
+      setTags(persistedDraft?.tags ?? task?.tags ?? []);
       setIsTitleInvalid(false);
     }
   }
@@ -160,7 +187,8 @@ export function TaskModal({
       description: description.trim(),
       type,
       priority,
-      assignee,
+      assignees,
+      tags,
     };
   };
 
@@ -193,7 +221,7 @@ export function TaskModal({
     }
     if (open) {
       if (isEditing || wasCreatedRef.current) return;
-      saveNewTaskDraft({ title, description, type, priority, assignee });
+      saveNewTaskDraft({ title, description, type, priority, assignees, tags });
     }
   }, [
     open,
@@ -203,7 +231,8 @@ export function TaskModal({
     description,
     type,
     priority,
-    assignee,
+    assignees,
+    tags,
   ]);
 
   const handleFormSubmit = (event: FormEvent) => {
@@ -287,6 +316,12 @@ export function TaskModal({
         </FormField>
 
         <div className="task-modal__row">
+          <FormField as="div" label={t('taskModal.tags')}>
+            <TagInput value={tags} onChange={setTags} />
+          </FormField>
+        </div>
+
+        <div className="task-modal__row task-modal__row--type-priority">
           <FormField as="div" label={t('taskModal.type')}>
             <TaskTypeSelect value={type} onChange={setType} />
           </FormField>
@@ -297,7 +332,7 @@ export function TaskModal({
 
         <div className="task-modal__row task-modal__row--assignee">
           <FormField as="div" label={t('taskModal.assignee')}>
-            <TaskAssigneeSelect value={assignee} onChange={setAssignee} />
+            <TaskAssigneeSelect value={assignees} onChange={setAssignees} />
           </FormField>
         </div>
 

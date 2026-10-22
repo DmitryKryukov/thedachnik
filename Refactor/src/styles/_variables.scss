@@ -21,6 +21,14 @@
   --accent-danger: #ff7033;
   --accent-danger: color(display-p3 1 0.44 0.2);
   --modal-overlay: #000000cc;
+  // Чип тэга: в светлой теме тёмный с светлым текстом, в тёмной — белый
+  // с тёмным (инверсия по темам, значения из макета Task After).
+  --tag-bg: #3e3e3e;
+  --tag-text: #808080;
+  // Тэги на карточке задачи — приглушённый тёмный чип (макет Task After):
+  // значения одинаковы в обеих темах, тёмный блок их не переопределяет.
+  --task-tag-bg: #3e3e3e;
+  --task-tag-text: #808080;
   --checkbox-base: #e3e4e3;
   --checkbox-base-hover: #d7d8d7;
   --checkbox-base-press: #c9cac9;
@@ -115,6 +123,9 @@
   --checkbox-checked-hover: #dbfe80;
   --checkbox-checked-press: #e1fe94;
   --drag-ghost-filter: brightness(1.9) saturate(1.4) contrast(1.08);
+  // Чип тэга в тёмной теме — белый с тёмным текстом (как в макете модалки).
+  --tag-bg: #fff;
+  --tag-text: #212121;
   // Блок кода в тёмной теме — белая плашка с тёмным текстом (как в макете).
   --code-bg: #fff;
   --code-foreground: #212121;

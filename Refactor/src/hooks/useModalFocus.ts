@@ -5,12 +5,16 @@ import { useIsDesktop } from './useIsDesktop';
 interface UseModalFocusOptions {
   open: boolean;
   onClose: () => void;
+  // Закрытие по Escape, если отличается от обычного закрытия (например, для
+  // задачи — отбросить правки вместо «сохранить при закрытии»).
+  onEscape?: () => void;
   firstFieldRef: RefObject<HTMLElement>;
 }
 
 export function useModalFocus({
   open,
   onClose,
+  onEscape,
   firstFieldRef,
 }: UseModalFocusOptions) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -37,10 +41,10 @@ export function useModalFocus({
     if (!open) return;
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        (onEscape ?? onClose)();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, onEscape]);
 }

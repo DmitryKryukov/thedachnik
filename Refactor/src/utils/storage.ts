@@ -11,7 +11,7 @@ export function isPlainTask(data: unknown): data is Record<string, unknown> {
 export function isValidTask(task: unknown): boolean {
   if (!isPlainTask(task)) return false;
 
-  const { id, title, description, status, createdAt, type, priority, assignee, archived } = task;
+  const { id, title, description, status, createdAt, type, priority, assignees, assignee, tags, archived } = task;
 
   const isIdValid = typeof id === 'string';
   const isTitleValid = typeof title === 'string';
@@ -29,8 +29,17 @@ export function isValidTask(task: unknown): boolean {
     priority === undefined ||
     (typeof priority === 'string' &&
       (TASK_PRIORITIES as readonly string[]).includes(priority));
-  const isAssigneeValid =
+  // `assignees` — новый формат (массив имён). `assignee` — legacy (одно имя);
+  // принимаем его для миграции задач, сохранённых до мультивыбора.
+  const isAssigneesValid =
+    assignees === undefined ||
+    (Array.isArray(assignees) &&
+      assignees.every((name) => typeof name === 'string' && Boolean(name)));
+  const isLegacyAssigneeValid =
     assignee === undefined || assignee === null || typeof assignee === 'string';
+  const isTagsValid =
+    tags === undefined ||
+    (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string' && Boolean(tag)));
   const isArchivedValid = archived === undefined || typeof archived === 'boolean';
 
   return (
@@ -41,12 +50,28 @@ export function isValidTask(task: unknown): boolean {
     isCreatedAtValid &&
     isTypeValid &&
     isPriorityValid &&
-    isAssigneeValid &&
+    isAssigneesValid &&
+    isLegacyAssigneeValid &&
+    isTagsValid &&
     isArchivedValid
   );
 }
 
 export function parseTask(data: Record<string, unknown>): ITask {
+  const names = Array.isArray(data.assignees)
+    ? (data.assignees as unknown[]).filter(
+        (name): name is string => typeof name === 'string' && Boolean(name),
+      )
+    : [];
+  const legacyAssignee =
+    typeof data.assignee === 'string' && data.assignee ? data.assignee : null;
+  const assignees = names.length ? names : legacyAssignee ? [legacyAssignee] : [];
+  const tags = Array.isArray(data.tags)
+    ? (data.tags as unknown[]).filter(
+        (tag): tag is string => typeof tag === 'string' && Boolean(tag),
+      )
+    : [];
+
   return {
     id: data.id as string,
     title: data.title as string,
@@ -65,9 +90,8 @@ export function parseTask(data: Record<string, unknown>): ITask {
     (TASK_PRIORITIES as readonly string[]).includes(data.priority)
       ? { priority: data.priority as ITask['priority'] }
       : {}),
-    ...(typeof data.assignee === 'string' && data.assignee
-      ? { assignee: data.assignee }
-      : {}),
+    ...(assignees.length ? { assignees } : {}),
+    ...(tags.length ? { tags } : {}),
     ...(data.archived ? { archived: true } : {}),
   };
 }

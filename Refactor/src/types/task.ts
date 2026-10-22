@@ -35,7 +35,8 @@ export interface ITask {
   trackId: string;
   type?: TaskType;
   priority?: TaskPriority;
-  assignee?: string | null;
+  assignees?: string[];
+  tags?: string[];
   archived?: boolean;
 }
 
@@ -44,7 +45,8 @@ export interface TaskDraft {
   description: string;
   type?: TaskType;
   priority?: TaskPriority;
-  assignee?: string | null;
+  assignees?: string[];
+  tags?: string[];
 }
 
 export function getTaskStatuses(): TaskStatus[] {

@@ -75,6 +75,8 @@ const HOTKEY_SECTIONS: HotkeySection[] = [
         labelKey: 'hotkeys.saveKeepOpen',
         keys: ['command', 'shift', 's'],
       },
+      { type: 'divider' },
+      { type: 'row', labelKey: 'hotkeys.closeDiscard', keys: ['esc'] },
     ],
   },
   {

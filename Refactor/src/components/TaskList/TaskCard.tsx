@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
+import { tagRotate } from '../../utils/tagRotate';
 
 interface TaskCardProps {
   task: ITask;
@@ -36,6 +37,16 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
   return (
     <>
       <div className="task-info">
+        {task.tags && task.tags.length > 0 && (
+          <div className="task__tags">
+            {task.tags.map((tag, index) => (
+              <span key={`${index}:${tag}`} className="tag task__tag" style={tagRotate(tag)}>
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
         <h3
           ref={titleRef}
           className={`task__title${isTitleOverflow ? ' task__title--overflow' : ''}`}
@@ -48,26 +59,26 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
           <span className="task__type-label">{typeLabel}</span>
         </div>
 
-        {task.assignee && (
+        {task.assignees && task.assignees.length > 0 && (
           <div className="task__assignee">
-            <span
-              className={`task__assignee-avatar${
-                assigneeColorClass[task.assignee as Assignee]
-                  ? ` ${assigneeColorClass[task.assignee as Assignee]}`
-                  : ''
-              }`}
-              style={assigneeRotate(task.assignee)}
-              aria-hidden="true"
-            >
-              {assigneeAvatars[task.assignee as Assignee] ? (
-                <img
-                  src={assigneeAvatars[task.assignee as Assignee]}
-                  alt=""
-                />
-              ) : (
-                task.assignee.charAt(0)
-              )}
-            </span>
+            {task.assignees.map((name) => (
+              <span
+                key={name}
+                className={`task__assignee-avatar${
+                  assigneeColorClass[name as Assignee]
+                    ? ` ${assigneeColorClass[name as Assignee]}`
+                    : ''
+                }`}
+                style={assigneeRotate(name)}
+                aria-hidden="true"
+              >
+                {assigneeAvatars[name as Assignee] ? (
+                  <img src={assigneeAvatars[name as Assignee]} alt="" />
+                ) : (
+                  name.charAt(0)
+                )}
+              </span>
+            ))}
           </div>
         )}
       </div>

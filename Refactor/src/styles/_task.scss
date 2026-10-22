@@ -25,13 +25,16 @@
 
 .task {
   --task-foreground-color: var(--foreground-body);
+  // Фон карточки в переменной: рамка тэга берёт его же — вокруг повёрнутого
+  // чипа выглядит зазор «прорезанным» в карточке, в том числе на hover.
+  --task-bg: #f5f5f5;
   position: relative;
   display: flex;
   gap: 4px;
   align-items: flex-start;
   list-style: none;
   padding: 10px 10px 11px 12px;
-  background-color: #f5f5f5;
+  background-color: var(--task-bg);
   border-radius: 16px;
   overflow: clip;
   color: var(--task-foreground-color);
@@ -42,27 +45,32 @@
   cursor: pointer;
 
   &:not(.task--zero):hover {
-    background-color: #e5e6e5;
+    --task-bg: #e5e6e5;
+    background-color: var(--task-bg);
     transition: none;
   }
 }
 
 :root[data-theme='dark'] .task:not(.task--zero):hover {
-  background-color: #212121;
+  --task-bg: #212121;
+  background-color: var(--task-bg);
 }
 
 :root[data-theme='dark'] .task {
-  background-color: #0d0d0d;
+  --task-bg: #0d0d0d;
+  background-color: var(--task-bg);
   mix-blend-mode: screen;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .task:not(.task--zero):hover {
-    background-color: #212121;
+    --task-bg: #212121;
+    background-color: var(--task-bg);
   }
 
   :root:not([data-theme]) .task {
-    background-color: #0d0d0d;
+    --task-bg: #0d0d0d;
+    background-color: var(--task-bg);
     mix-blend-mode: screen;
   }
 }
@@ -137,11 +145,48 @@
   white-space: nowrap;
 }
 
+// Тэги задачи — первым блоком над заголовком (макет Task After): переносятся
+// на несколько строк, у каждого чипа свой поворот ±5° (--tag-rotate из
+// tagRotate), внешняя обводка цветом фона карточки прорезает вокруг него
+// зазор.
+.task__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 2px;
+}
+
+.task__tag {
+  padding: 0 4px;
+  // Цвета тэгов карточки — по макету Task After, не как у чипа поля.
+  background-color: var(--task-tag-bg);
+  color: var(--task-tag-text);
+  // Медиум явно в контексте карточки (в макете Roboto Flex:Medium) —
+  // через ось 'wght' миксином, а не font-weight.
+  @include md-weight(500);
+  // Внешняя обводка 2px цветом фона карточки: box-shadow не съедает
+  // размер чипа (контентная зона совпадает с макетом) и даёт зазор
+  // цвета карточки снаружи. Цвет берём из `--task-bg`, чтобы на hover
+  // (фон карточки меняется) обводка следовала за ним.
+  box-shadow: 0 0 0 2px var(--task-bg);
+  font-size: 14px;
+  line-height: 20px;
+  rotate: var(--tag-rotate, 0deg);
+}
+
 .task__assignee {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding-top: 3px;
   color: #212121;
+}
+
+// Портреты исполнителей идут в ряду с перекрытием: каждый следующий
+// лежит поверх предыдущего (DOM-порядок), как в макете.
+.task__assignee-avatar + .task__assignee-avatar {
+  margin-left: -6px;
 }
 
 .task__assignee-avatar {
