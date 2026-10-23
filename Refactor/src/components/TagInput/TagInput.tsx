@@ -9,19 +9,17 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useTranslation } from '../../i18n/LangContext';
-import { normalizeTagList, parseTagText } from '../../utils/tags';
+import { normalizeTagList, parseTagText, resolveTagDraft } from '../../utils/tags';
 
 interface TagInputProps {
   value: string[];
   onChange: (value: string[]) => void;
+  onDraftChange?: (value: string[]) => void;
 }
 
 interface TagEdit {
   index: number;
   text: string;
-  // Куда поставить курсор при входе в правку: «start» — при движении вправо,
-  // «end» — при движении влево и клике по чипу.
-  caret: Caret;
 }
 
 type Caret = 'start' | 'end';
@@ -30,29 +28,31 @@ function isSameTagList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((tag, index) => tag === b[index]);
 }
 
-export function TagInput({ value, onChange }: TagInputProps) {
+export function TagInput({ value, onChange, onDraftChange }: TagInputProps) {
   const { t } = useTranslation();
   const [input, setInput] = useState('');
   const [edit, setEdit] = useState<TagEdit | null>(null);
-  // Хвостовой сепаратор «, » в конце ряда: появляется только когда
-  // пользователь ввёл запятую с клавиатуры — нажатием в инпуте ввода или
-  // в правке тэга. Enter-коммит и стирание влево его снимают.
+  // Хвостовой сепаратор появляется после ввода/вставки запятой.
+  // Подтверждение через Enter и стирание влево его снимают.
   const [trailingSeparator, setTrailingSeparator] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const lastDraft = useRef<string[] | null>(null);
   // Фокус в инпут ввода после закрытия правки: на момент обработчика инпут
   // ещё не смонтирован (setEdit отложен), фокус восстанавливается эффектом.
   const pendingTrailingFocus = useRef<Caret | null>(null);
+  const pendingEditFocus = useRef<Caret | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
-  // Фейд по бокам чипа показываем, только когда текст реально не вмещается
-  // (чип упёрся в max-width): измеряем переполнение по scrollWidth и вешаем
-  // класс tag--overflow, который включает оверлеи. Класс добавляем напрямую
+  // Правый фейд показываем только у переполненного тэга в режиме просмотра.
+  // Ввод/правка используют нативный скролл текста к каретке без оверлеев.
+  // Класс tag--overflow добавляем напрямую
   // в DOM — className в JSX стабилен, React его не переписывает.
   const syncOverflow = useCallback(() => {
     const field = fieldRef.current;
     if (!field) return;
     field.querySelectorAll<HTMLElement>('.tag').forEach((chip) => {
-      const overflow = chip.scrollWidth > chip.clientWidth + 1;
+      const overflow = chip.tagName === 'BUTTON' && chip.scrollWidth > chip.clientWidth + 1;
       chip.classList.toggle('tag--overflow', overflow);
     });
   }, []);
@@ -61,6 +61,14 @@ export function TagInput({ value, onChange }: TagInputProps) {
     syncOverflow();
   }, [value, edit, input, syncOverflow]);
 
+  useLayoutEffect(() => {
+    const draft = resolveTagDraft(value, input, edit);
+    if (lastDraft.current === null || !isSameTagList(lastDraft.current, draft)) {
+      lastDraft.current = draft;
+      onDraftChange?.(draft);
+    }
+  }, [value, input, edit, onDraftChange]);
+
   useEffect(() => {
     window.addEventListener('resize', syncOverflow);
     // Шрифт подгружается асинхронно — после него мерки меняются.
@@ -68,17 +76,17 @@ export function TagInput({ value, onChange }: TagInputProps) {
     return () => window.removeEventListener('resize', syncOverflow);
   }, [syncOverflow]);
 
-  const editIndex = edit?.index;
-  const editCaret = edit?.caret;
-  useEffect(() => {
-    if (editIndex === undefined) return;
+  useLayoutEffect(() => {
+    if (edit === null || pendingEditFocus.current === null) return;
     const el = editInputRef.current;
     if (!el) return;
+    const caret = pendingEditFocus.current;
+    pendingEditFocus.current = null;
     el.focus();
     // Без выделения текста: Backspace должен удалять по букве.
-    const position = editCaret === 'start' ? 0 : el.value.length;
+    const position = caret === 'start' ? 0 : el.value.length;
     el.setSelectionRange(position, position);
-  }, [editIndex, editCaret]);
+  });
 
   const focusTrailing = (caret: Caret) => {
     const el = inputRef.current;
@@ -91,7 +99,7 @@ export function TagInput({ value, onChange }: TagInputProps) {
     el.setSelectionRange(position, position);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (edit !== null || pendingTrailingFocus.current === null) return;
     const caret = pendingTrailingFocus.current;
     pendingTrailingFocus.current = null;
@@ -102,51 +110,82 @@ export function TagInput({ value, onChange }: TagInputProps) {
     el.setSelectionRange(position, position);
   }, [edit]);
 
-  const commitInput = () => {
-    if (!input.trim()) return;
+  const commitInput = (): string[] => {
     const next = normalizeTagList([...value, ...parseTagText(input)]);
     if (!isSameTagList(next, value)) onChange(next);
     setInput('');
     setTrailingSeparator(false);
+    return next;
   };
 
-  // Коммит правки; возвращает число тэгов, в которое развернулась правка
-  // (запятая вставляет блок), — нужно для сдвига индекса при перекидывании
-  // курсора стрелками.
-  const commitEdit = (): number => {
-    if (edit === null) return 0;
-    const parts = parseTagText(edit.text);
-    const rest = value.filter((_, index) => index !== edit.index);
-    const next =
-      parts.length > 0
-        ? normalizeTagList([
-            ...rest.slice(0, edit.index),
-            ...parts,
-            ...rest.slice(edit.index),
-          ])
-        : rest;
+  const commitEdit = (text = edit?.text): string[] => {
+    if (edit === null || text === undefined) return value;
+    const next = resolveTagDraft(value, '', { ...edit, text });
     if (!isSameTagList(next, value)) onChange(next);
     setEdit(null);
-    return parts.length;
+    return next;
   };
 
-  const openEdit = (index: number, caret: Caret) =>
-    setEdit({ index, caret, text: value[index] });
+  const openEdit = (index: number, caret: Caret, tags = value) => {
+    if (index < 0 || index >= tags.length) {
+      focusTrailing(caret);
+      return;
+    }
+    pendingEditFocus.current = caret;
+    setEdit({ index, text: tags[index] });
+  };
+
+  const handleInputChange = (text: string) => {
+    const separator = text.lastIndexOf(',');
+    if (composing.current || separator < 0) {
+      setInput(text);
+      return;
+    }
+    const next = normalizeTagList([
+      ...value,
+      ...parseTagText(text.slice(0, separator)),
+    ]);
+    if (!isSameTagList(next, value)) onChange(next);
+    setInput(text.slice(separator + 1).trimStart());
+    setTrailingSeparator(true);
+  };
+
+  const handleEditChange = (text: string) => {
+    if (edit === null) return;
+    if (composing.current || !text.includes(',')) {
+      setEdit({ ...edit, text });
+      return;
+    }
+    commitEdit(text);
+    setTrailingSeparator(true);
+    focusTrailing('end');
+  };
+
+  const handleTagClick = (tag: string) => {
+    const next = edit === null ? commitInput() : commitEdit();
+    // После трима/схлопывания дублей индексы меняются. Ищем сам тэг.
+    openEdit(next.indexOf(tag), 'end', next);
+  };
 
   const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === ',') {
       event.preventDefault();
-      // Сепаратор «, » ставится только нажатием запятой: тэг коммитится,
-      // после него появляется «, » и курсор встаёт сразу после пробела.
-      // Запятая вставляется и на пустом инпуте — после введённых тэгов
-      // (commitInput без текста ничего не коммитит, остаётся только «, »).
-      commitInput();
-      setTrailingSeparator(true);
+      const { selectionStart, selectionEnd } = event.currentTarget;
+      handleInputChange(
+        `${input.slice(0, selectionStart ?? input.length)},${input.slice(selectionEnd ?? input.length)}`,
+      );
     } else if (event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
       commitInput();
-    } else if (event.key === 'Backspace' && !input && value.length > 0) {
+    } else if (
+      event.key === 'Backspace' &&
+      !event.altKey && !event.metaKey && !event.ctrlKey &&
+      !input && value.length > 0
+    ) {
       event.preventDefault();
       // Вместо удаления тэга — фокус в его правку со стёртой последней буквой
       // (по кодпоинтам, чтобы не разрезать эмодзи); пустая правка — легальное
@@ -156,23 +195,29 @@ export function TagInput({ value, onChange }: TagInputProps) {
       const chars = Array.from(value[lastIndex]);
       setEdit({
         index: lastIndex,
-        caret: 'end',
         text: chars.slice(0, -1).join(''),
       });
+      pendingEditFocus.current = 'end';
     } else if (
       event.key === 'ArrowLeft' &&
+      !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey &&
       event.currentTarget.selectionStart === 0 &&
       event.currentTarget.selectionEnd === 0
     ) {
-      // Курсор перекидывается внутрь последнего тэга; набранный текст
-      // остаётся в инпуте и коммитится при расфокусе.
       event.preventDefault();
-      if (value.length > 0) openEdit(value.length - 1, 'end');
+      if (value.length > 0) {
+        const lastTag = value[value.length - 1];
+        const next = commitInput();
+        openEdit(next.indexOf(lastTag), 'end', next);
+      }
     }
   };
 
   const handleEditKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (edit === null) return;
+    if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
     const el = event.currentTarget;
     const caretStart = el.selectionStart === 0 && el.selectionEnd === 0;
     const caretEnd =
@@ -180,46 +225,48 @@ export function TagInput({ value, onChange }: TagInputProps) {
     if (event.key === ',' || event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
-      commitEdit();
+      if (event.key === ',') {
+        const before = edit.text.slice(0, el.selectionStart ?? edit.text.length);
+        const after = edit.text.slice(el.selectionEnd ?? edit.text.length);
+        commitEdit(`${before},${after}`);
+      } else {
+        commitEdit();
+      }
       // Нажатая запятая — конец тэга и разделение: в конце ряда появляется
       // «, » (Enter коммитит без хвостовой запятой).
-      if (event.key === ',') setTrailingSeparator(true);
+      setTrailingSeparator(event.key === ',');
       focusTrailing('end');
-    } else if (event.key === 'Escape') {
-      // Нативное всплытие останавливаем: synthetic stopPropagation не доходит
-      // до document-листенера useModalFocus — иначе Escape закроет модалку.
-      event.nativeEvent.stopPropagation();
-      setEdit(null);
-      focusTrailing('end');
+    } else if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) {
+      // С выделением/модификаторами сохраняем нативную навигацию в тексте.
+      return;
     } else if (event.key === 'ArrowLeft' && caretStart) {
       // Из тэга влево: коммит правки, курсор в конец текста предыдущего.
       event.preventDefault();
       const { index } = edit;
       if (index === 0) return;
-      commitEdit();
-      openEdit(index - 1, 'end');
+      const previous = value[index - 1];
+      const next = commitEdit();
+      openEdit(next.indexOf(previous), 'end', next);
     } else if (event.key === 'ArrowRight' && caretEnd) {
       // Из тэга вправо: коммит правки, курсор в начало следующего,
       // после последнего — в инпут ввода.
       event.preventDefault();
       const { index } = edit;
-      const parts = commitEdit();
-      // Перекидываемся только при обычной правке (один тэг): при блоке из
-      // запятой или очистке индексы соседа в старом списке ненадёжны.
-      if (parts === 1 && index < value.length - 1) openEdit(index + 1, 'start');
+      const following = value[index + 1];
+      const next = commitEdit();
+      if (following !== undefined) openEdit(next.indexOf(following), 'start', next);
       else focusTrailing('start');
     } else if (event.key === 'Backspace' && caretStart) {
       // Выйти из тэга влево: непустая правка коммитится, пустая удаляет тэг.
       event.preventDefault();
       const { index } = edit;
       if (!edit.text) {
-        onChange(value.filter((_, i) => i !== index));
-        setEdit(null);
-        if (index > 0) openEdit(index - 1, 'end');
+        const next = commitEdit();
+        if (index > 0) openEdit(next.indexOf(value[index - 1]), 'end', next);
         else focusTrailing('end');
       } else if (index > 0) {
-        commitEdit();
-        openEdit(index - 1, 'end');
+        const next = commitEdit();
+        openEdit(next.indexOf(value[index - 1]), 'end', next);
       }
     }
   };
@@ -229,7 +276,8 @@ export function TagInput({ value, onChange }: TagInputProps) {
     const target = event.target as HTMLElement;
     if (!target.closest('input, button, .tag-input__chip')) {
       event.preventDefault();
-      if (edit === null) focusTrailing('end');
+      if (edit !== null) commitEdit();
+      focusTrailing('end');
     }
   };
 
@@ -242,9 +290,7 @@ export function TagInput({ value, onChange }: TagInputProps) {
       {value.map((tag, index) => (
         <Fragment key={`${index}:${tag}`}>
           {index > 0 && (
-            // Запятая между тэгами существует, только когда она реально
-            // вставлена (коммит по нажатой запятой или блок из правки);
-            // пробел после неё неразрывный — не отбрасывается при рендере.
+            // Между подтверждёнными тэгами — запятая и неразрывный пробел.
             <span className="tag-input__separator" aria-hidden="true">
               ,{'\u00A0'}
             </span>
@@ -260,9 +306,13 @@ export function TagInput({ value, onChange }: TagInputProps) {
                 ref={editInputRef}
                 className="tag-input__edit"
                 value={edit.text}
-                onChange={(event) =>
-                  setEdit({ index, caret: edit.caret, text: event.target.value })
-                }
+                aria-label={t('taskModal.tags')}
+                onChange={(event) => handleEditChange(event.target.value)}
+                onCompositionStart={() => { composing.current = true; }}
+                onCompositionEnd={(event) => {
+                  composing.current = false;
+                  handleEditChange(event.currentTarget.value);
+                }}
                 onKeyDown={handleEditKeyDown}
                 onBlur={() => commitEdit()}
                 autoComplete="off"
@@ -273,7 +323,8 @@ export function TagInput({ value, onChange }: TagInputProps) {
             <button
               type="button"
               className="tag"
-              onClick={() => openEdit(index, 'end')}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => handleTagClick(tag)}
             >
               {tag}
             </button>
@@ -285,13 +336,12 @@ export function TagInput({ value, onChange }: TagInputProps) {
         // запятой. Структура стабильна при «пусто ↔ текст» (инпут не
         // пересоздаётся и не теряет фокус); пустая оболочка — без вида,
         // инпут растянут на остаток ряда. Сепаратор «, » перед ней стоит
-        // только после нажатия запятой пользователем; при наборе без запятой
+        // только после ввода/вставки запятой; при наборе без запятой
         // тэг идёт без разделителя, в конце ряда хвостовой запятой нет.
         <Fragment>
           {trailingSeparator && value.length > 0 && (
-            // Хвостовая запятая появляется в конце только по нажатию запятой
-            // с клавиатуры (в инпуте ввода или в правке); Enter-коммит и
-            // стирание влево снимают её. Пробел после запятой неразрывный —
+            // Хвостовая запятая появляется после ввода/вставки разделителя;
+            // Enter-коммит и стирание влево снимают её. Пробел неразрывный —
             // не отбрасывается.
             <span className="tag-input__separator" aria-hidden="true">
               ,{'\u00A0'}
@@ -307,10 +357,16 @@ export function TagInput({ value, onChange }: TagInputProps) {
               ref={inputRef}
               className="tag-input__edit"
               value={input}
+              aria-label={t('taskModal.tags')}
               placeholder={
                 value.length === 0 && !input ? t('taskModal.tagsPlaceholder') : ''
               }
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => handleInputChange(event.target.value)}
+              onCompositionStart={() => { composing.current = true; }}
+              onCompositionEnd={(event) => {
+                composing.current = false;
+                handleInputChange(event.currentTarget.value);
+              }}
               onKeyDown={handleInputKeyDown}
               onBlur={commitInput}
               autoComplete="off"

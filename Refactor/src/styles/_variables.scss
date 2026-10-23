@@ -25,10 +25,10 @@
   // с тёмным (инверсия по темам, значения из макета Task After).
   --tag-bg: #3e3e3e;
   --tag-text: #808080;
-  // Тэги на карточке задачи — приглушённый тёмный чип (макет Task After):
-  // значения одинаковы в обеих темах, тёмный блок их не переопределяет.
-  --task-tag-bg: #3e3e3e;
-  --task-tag-text: #808080;
+  // Тэги на карточке задачи: в светлой теме светлый чип с тёмно-серым
+  // текстом, в тёмной (dark-vars) — приглушённый тёмный чип.
+  --task-tag-bg: #e3e4e3;
+  --task-tag-text: #404040;
   --checkbox-base: #e3e4e3;
   --checkbox-base-hover: #d7d8d7;
   --checkbox-base-press: #c9cac9;
@@ -90,6 +90,98 @@
   --track-pink: #ec65f8;
   --track-pink: color(display-p3 0.925 0.396 0.973);
 
+  // Палитра интерфейса (модалка «Управление аккаунтом»): значения — точно
+  // из макета Account (Display P3; у хроматических цветов P3-компоненты
+  // совпадают с sRGB — так экспортирует Figma и так заданы трековые цвета).
+  // Значения константны в обеих темах, кроме зелёного — он точный текущий
+  // акцент темы (deep в светлой, pastel в тёмной). hover/press — производные
+  // checked-состояний галочки (в макете их нет; как у зелёного
+  // #dbfe80/#e1fe94). -deep хранит значения светлой темы — используется
+  // только ссылками в код-блоке тёмной темы (его фон инвертирован, pastel
+  // на белом не читается). Выбор применяется ремап-блоками [data-ui-color]
+  // в конце файла.
+  --ui-gray: #808080;
+  --ui-gray-hover: #d8d8d8;
+  --ui-gray-press: #dddddd;
+  --ui-pink: #f4b6c0;
+  --ui-pink: color(display-p3 0.9569 0.7137 0.7529);
+  --ui-pink-deep: #d20022;
+  --ui-pink-deep: color(display-p3 0.8235 0 0.1344);
+  --ui-pink-hover: #ffc8cf;
+  --ui-pink-hover: color(display-p3 1 0.7829 0.811);
+  --ui-pink-press: #ffced5;
+  --ui-pink-press: color(display-p3 1 0.8095 0.834);
+  --ui-orange: #f5c289;
+  --ui-orange: color(display-p3 0.9608 0.7608 0.5373);
+  --ui-orange-deep: #772d00;
+  --ui-orange-deep: color(display-p3 0.4661 0.1769 0);
+  --ui-orange-hover: #ffd09d;
+  --ui-orange-hover: color(display-p3 1 0.8152 0.6172);
+  --ui-orange-press: #ffd6a9;
+  --ui-orange-press: color(display-p3 1 0.8383 0.6616);
+  --ui-yellow: #f2ea4d;
+  --ui-yellow: color(display-p3 0.949 0.9176 0.302);
+  --ui-yellow-deep: #494200;
+  --ui-yellow-deep: color(display-p3 0.2855 0.2577 0);
+  --ui-yellow-hover: #ffe908;
+  --ui-yellow-hover: color(display-p3 1 0.9119 0.0328);
+  --ui-yellow-press: #ffed1c;
+  --ui-yellow-press: color(display-p3 1 0.9301 0.108);
+  --ui-green-deep: #00a31b;
+  --ui-green-deep: color(display-p3 0 0.64 0.1067);
+  --ui-green-pastel: #c9ff00;
+  --ui-green-pastel: color(display-p3 0.8333 1 0);
+  --ui-green-hover: #dbfe80;
+  --ui-green-press: #e1fe94;
+  --ui-cyan: #8dfbfd;
+  --ui-cyan: color(display-p3 0.5529 0.9843 0.9922);
+  --ui-cyan-deep: #00555c;
+  --ui-cyan-deep: color(display-p3 0 0.332 0.3602);
+  --ui-cyan-hover: #81faff;
+  --ui-cyan-hover: color(display-p3 0.5048 0.9803 1);
+  --ui-cyan-press: #8ffbff;
+  --ui-cyan-press: color(display-p3 0.5623 0.984 1);
+  --ui-blue: #b7cbfb;
+  --ui-blue: color(display-p3 0.7176 0.7961 0.9843);
+  --ui-blue-deep: #182eff;
+  --ui-blue-deep: color(display-p3 0.0923 0.1807 1);
+  --ui-blue-hover: #cad8ff;
+  --ui-blue-hover: color(display-p3 0.7934 0.846 1);
+  --ui-blue-press: #d1ddff;
+  --ui-blue-press: color(display-p3 0.8184 0.8651 1);
+  --ui-violet: #d8b4fa;
+  --ui-violet: color(display-p3 0.8471 0.7059 0.9804);
+  --ui-violet-deep: #640bff;
+  --ui-violet-deep: color(display-p3 0.3918 0.0412 1);
+  --ui-violet-hover: #e2cdff;
+  --ui-violet-hover: color(display-p3 0.8856 0.8036 1);
+  --ui-violet-press: #e5d3ff;
+  --ui-violet-press: color(display-p3 0.8998 0.8276 1);
+  --ui-magenta: #f5c3fb;
+  --ui-magenta: color(display-p3 0.9608 0.7647 0.9843);
+  --ui-magenta-deep: #8e00ce;
+  --ui-magenta-deep: color(display-p3 0.5573 0 0.8086);
+  --ui-magenta-hover: #f3c5ff;
+  --ui-magenta-hover: color(display-p3 0.952 0.7732 1);
+  --ui-magenta-press: #f4ccff;
+  --ui-magenta-press: color(display-p3 0.9583 0.8008 1);
+
+  // Рабочее значение зелёного различается по темам (точный акцент);
+  // хроматические значения выше константны. Ссылки в код-блоке: его фон
+  // инвертируется по теме, поэтому светлая тема берёт значение палитры
+  // (фон кода тёмный), тёмная — -deep (фон кода белый). Зелёные ссылки —
+  // точные текущие значения темы.
+  --ui-gray-code: var(--ui-gray);
+  --ui-green: var(--ui-green-deep);
+  --ui-green-code: var(--ui-green-pastel);
+  --ui-pink-code: var(--ui-pink);
+  --ui-orange-code: var(--ui-orange);
+  --ui-yellow-code: var(--ui-yellow);
+  --ui-cyan-code: var(--ui-cyan);
+  --ui-blue-code: var(--ui-blue);
+  --ui-violet-code: var(--ui-violet);
+  --ui-magenta-code: var(--ui-magenta);
+
   --container-padding: 16px;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
@@ -126,6 +218,10 @@
   // Чип тэга в тёмной теме — белый с тёмным текстом (как в макете модалки).
   --tag-bg: #fff;
   --tag-text: #212121;
+  // Тэги на карточке задачи в тёмной теме — приглушённый тёмный чип
+  // (как до появления светлых значений).
+  --task-tag-bg: #3e3e3e;
+  --task-tag-text: #808080;
   // Блок кода в тёмной теме — белая плашка с тёмным текстом (как в макете).
   --code-bg: #fff;
   --code-foreground: #212121;
@@ -143,6 +239,21 @@
 
   --auth-field-bg: #131313;
   --auth-field-bg-focus: #1f1f1f;
+
+  // Палитра интерфейса в тёмной теме: хроматические значения константны
+  // (см. :root), зелёный — точный текущий акцент. Ссылки в код-блоке
+  // (фон инвертирован) — -deep; зелёная ссылка — точное текущее значение
+  // #008215.
+  --ui-gray-code: var(--ui-gray);
+  --ui-green: var(--ui-green-pastel);
+  --ui-green-code: #008215;
+  --ui-pink-code: var(--ui-pink-deep);
+  --ui-orange-code: var(--ui-orange-deep);
+  --ui-yellow-code: var(--ui-yellow-deep);
+  --ui-cyan-code: var(--ui-cyan-deep);
+  --ui-blue-code: var(--ui-blue-deep);
+  --ui-violet-code: var(--ui-violet-deep);
+  --ui-magenta-code: var(--ui-magenta-deep);
 }
 
 :root[data-theme='dark'] {
@@ -154,5 +265,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     @include dark-vars;
+  }
+}
+
+// Выбор цвета интерфейса (модалка «Управление аккаунтом»): атрибут на <html>
+// перекрашивает акцентные поверхности — кнопки (в футерах модалок и окне
+// ссылок markdown-редактора), свитчи, чекбоксы, ссылки в код-блоке и
+// подложку аватара (она на --accent-primary). Блоки идут последними и
+// перекрывают значения тем; значения палитры константны в обеих темах,
+// кроме ссылок в код-блоке (--ui-<цвет>-code). Зелёный совпадает с
+// дефолтным акцентом, но блок оставлен явно: выбор пинится к палитре.
+@each $c in ('gray', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'violet', 'magenta') {
+  :root[data-ui-color='#{$c}'] {
+    --accent-primary: var(--ui-#{$c});
+    --checkbox-checked: var(--ui-#{$c});
+    --checkbox-checked-hover: var(--ui-#{$c}-hover);
+    --checkbox-checked-press: var(--ui-#{$c}-press);
+    --code-link-color: var(--ui-#{$c}-code);
   }
 }

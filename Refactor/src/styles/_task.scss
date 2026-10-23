@@ -158,6 +158,10 @@
 }
 
 .task__tag {
+  position: relative;
+  flex-shrink: 0;
+  max-width: min(220px, 100%);
+  overflow: hidden;
   padding: 0 4px;
   // Цвета тэгов карточки — по макету Task After, не как у чипа поля.
   background-color: var(--task-tag-bg);
@@ -168,11 +172,37 @@
   // Внешняя обводка 2px цветом фона карточки: box-shadow не съедает
   // размер чипа (контентная зона совпадает с макетом) и даёт зазор
   // цвета карточки снаружи. Цвет берём из `--task-bg`, чтобы на hover
-  // (фон карточки меняется) обводка следовала за ним.
+  // (фон карточки меняется) обводка следовала за ним: тухнет вместе
+  // с фоном при уходе курсора (те же 0.3s), а на ховере меняется
+  // мгновенно — transition: none в состоянии ховера карточки.
+  transition: box-shadow var(--ease-out-quint) 0.3s;
   box-shadow: 0 0 0 2px var(--task-bg);
   font-size: 14px;
   line-height: 20px;
   rotate: var(--tag-rotate, 0deg);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 24px;
+    background-color: var(--task-tag-bg);
+    mask-image: linear-gradient(90deg, transparent, #000);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-out-quint);
+  }
+}
+
+.task__tag--overflow::after {
+  opacity: 1;
+}
+
+// Обводка тэга на ховере карточки меняется мгновенно, как её фон
+// (в светлой теме фон на ховере мгновенный; базовый transition тэга
+// нужен только для обратного направления).
+.task:not(.task--zero):hover .task__tag {
+  transition: none;
 }
 
 .task__assignee {

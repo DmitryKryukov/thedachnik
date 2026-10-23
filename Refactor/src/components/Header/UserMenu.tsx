@@ -4,12 +4,15 @@ import { IconArrowUpRight, IconLogOut, IconShareIos } from '../Icons';
 import { usePopover } from '../../hooks/usePopover';
 import { useSmartAnchor } from '../../hooks/useSmartAnchor';
 import { useTranslation } from '../../i18n/LangContext';
+import type { AvatarEmotion } from '../../types/uiColor';
 
 interface UserMenuProps {
   userName: string;
+  avatarEmotion: AvatarEmotion;
   onOpenSettings: () => void;
   onOpenSubscription: () => void;
   onOpenHotkeys: () => void;
+  onOpenHelp: () => void;
   onLogout: () => void;
   onImportBoard: (file: File) => void;
   onExportBoard: () => void;
@@ -17,9 +20,11 @@ interface UserMenuProps {
 
 export function UserMenu({
   userName,
+  avatarEmotion,
   onOpenSettings,
   onOpenSubscription,
   onOpenHotkeys,
+  onOpenHelp,
   onLogout,
   onImportBoard,
   onExportBoard,
@@ -82,7 +87,7 @@ export function UserMenu({
         aria-expanded={isOpen}
         onClick={handleClick}
       >
-        <Avatar className="main-header__avatar" />
+        <Avatar emotion={avatarEmotion} className="main-header__avatar" />
       </button>
 
       <input
@@ -107,7 +112,7 @@ export function UserMenu({
             }
           >
             <div className="user-menu__account">
-              <Avatar className="user-menu__avatar" />
+              <Avatar emotion={avatarEmotion} className="user-menu__avatar" />
               <div className="user-menu__account-text">
                 <span className="user-menu__account-name">{userName}</span>
                 <span className="user-menu__account-email">{email}</span>
@@ -158,7 +163,16 @@ export function UserMenu({
 
             <div className="user-menu__divider" aria-hidden="true" />
 
-            <button type="button" className="user-menu__item" onClick={close}>
+            <button
+              type="button"
+              className="user-menu__item"
+              onClick={() => {
+                // Меню размонтируется: возвращать фокус нужно на его триггер.
+                triggerRef.current?.focus({ preventScroll: true });
+                close();
+                onOpenHelp();
+              }}
+            >
               <span className="user-menu__item-label">{t('userMenu.help')}</span>
             </button>
 

@@ -40,6 +40,7 @@ export function useModalFocus({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') {
         (onEscape ?? onClose)();
       }

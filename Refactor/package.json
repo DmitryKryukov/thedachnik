@@ -9,7 +9,11 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:editor": "node scripts/test-markdown-editor.mjs"
+    "test:editor": "node scripts/test-markdown-editor.mjs",
+    "test:tags": "node scripts/test-tags.mjs",
+    "test:tags:browser": "node --test --test-concurrency=1 tests/tag-input.browser.test.mjs",
+    "test:drag": "node scripts/test-task-move.mjs",
+    "test:drag:browser": "node --test --test-concurrency=1 tests/task-drag.browser.test.mjs"
   },
   "dependencies": {
     "@codemirror/state": "^6.7.6",
@@ -40,6 +44,7 @@
     "typescript": "^5.6.3",
     "vite": "^5.4.10",
     "esbuild": "^0.21.5",
-    "@types/mdast": "^4.0.4"
+    "@types/mdast": "^4.0.4",
+    "playwright": "^1.64.1"
   }
 }

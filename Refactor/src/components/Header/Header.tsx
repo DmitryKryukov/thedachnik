@@ -4,10 +4,12 @@ import { StatusFilter } from './StatusFilter';
 import { UserMenu } from './UserMenu';
 import { NotificationButton } from './NotificationButton';
 import { TaskStatus } from '../../types/task';
+import type { AvatarEmotion } from '../../types/uiColor';
 import { Logo } from '../Graphics';
 
 interface HeaderProps {
   userName: string;
+  avatarEmotion: AvatarEmotion;
   searchValue: string;
   status: TaskStatus | '';
   onSearchChange: (value: string) => void;
@@ -15,6 +17,7 @@ interface HeaderProps {
   onOpenSettings: () => void;
   onOpenSubscription: () => void;
   onOpenHotkeys: () => void;
+  onOpenHelp: () => void;
   onLogout: () => void;
   onImportBoard: (file: File) => void;
   onExportBoard: () => void;
@@ -23,6 +26,7 @@ interface HeaderProps {
 
 export function Header({
   userName,
+  avatarEmotion,
   searchValue,
   status,
   onSearchChange,
@@ -30,6 +34,7 @@ export function Header({
   onOpenSettings,
   onOpenSubscription,
   onOpenHotkeys,
+  onOpenHelp,
   onLogout,
   onImportBoard,
   onExportBoard,
@@ -48,7 +53,7 @@ export function Header({
       </div>
       <div className="main-header__aside">
         <NotificationButton />
-        <UserMenu userName={userName} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
+        <UserMenu userName={userName} avatarEmotion={avatarEmotion} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onOpenHelp={onOpenHelp} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
       </div>
     </header>
   );

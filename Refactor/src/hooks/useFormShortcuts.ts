@@ -5,6 +5,7 @@ export function useFormShortcuts(onSave: () => void, onSaveKeepOpen?: () => void
   const { hotkeysEnabled } = useHotkeys();
 
   return (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const isCommand = event.metaKey || event.ctrlKey;
 
     if (hotkeysEnabled) {

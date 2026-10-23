@@ -1,6 +1,7 @@
 import { ITask, TASK_PRIORITIES, TASK_TYPES, TaskStatus } from '../types/task';
 import { ITrack } from '../types/track';
 import { DEFAULT_TRACK_ID } from './tracksStorage';
+import { normalizeTagList } from './tags';
 
 export const STORAGE_KEY = 'tasks';
 
@@ -39,7 +40,7 @@ export function isValidTask(task: unknown): boolean {
     assignee === undefined || assignee === null || typeof assignee === 'string';
   const isTagsValid =
     tags === undefined ||
-    (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string' && Boolean(tag)));
+    (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string'));
   const isArchivedValid = archived === undefined || typeof archived === 'boolean';
 
   return (
@@ -66,11 +67,11 @@ export function parseTask(data: Record<string, unknown>): ITask {
   const legacyAssignee =
     typeof data.assignee === 'string' && data.assignee ? data.assignee : null;
   const assignees = names.length ? names : legacyAssignee ? [legacyAssignee] : [];
-  const tags = Array.isArray(data.tags)
-    ? (data.tags as unknown[]).filter(
-        (tag): tag is string => typeof tag === 'string' && Boolean(tag),
-      )
-    : [];
+  const tags = normalizeTagList(
+    Array.isArray(data.tags)
+      ? (data.tags as unknown[]).filter((tag): tag is string => typeof tag === 'string')
+      : [],
+  );
 
   return {
     id: data.id as string,

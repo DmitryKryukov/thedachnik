@@ -5,6 +5,7 @@ import {
   TASK_PRIORITIES,
   TASK_TYPES,
 } from '../types/task';
+import { normalizeTagList } from './tags';
 
 export const NEW_TASK_DRAFT_STORAGE_KEY = 'dk_new_task_draft';
 
@@ -34,9 +35,11 @@ export function loadNewTaskDraft(): TaskDraft | null {
         )
       : [];
     const legacyAssignee = typeof draft.assignee === 'string' ? draft.assignee : null;
-    const tags = Array.isArray(draft.tags)
-      ? draft.tags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag))
-      : [];
+    const tags = normalizeTagList(
+      Array.isArray(draft.tags)
+        ? draft.tags.filter((tag): tag is string => typeof tag === 'string')
+        : [],
+    );
     return {
       title: draft.title,
       description: typeof draft.description === 'string' ? draft.description : '',
@@ -53,7 +56,10 @@ export function loadNewTaskDraft(): TaskDraft | null {
 
 export function saveNewTaskDraft(draft: TaskDraft): void {
   try {
-    localStorage.setItem(NEW_TASK_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    localStorage.setItem(
+      NEW_TASK_DRAFT_STORAGE_KEY,
+      JSON.stringify({ ...draft, tags: normalizeTagList(draft.tags ?? []) }),
+    );
   } catch (error) {
     console.error('Ошибка сохранения черновика новой задачи в localStorage:', error);
   }

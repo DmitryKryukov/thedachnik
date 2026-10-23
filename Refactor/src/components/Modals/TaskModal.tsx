@@ -34,6 +34,7 @@ import {
   loadNewTaskDraft,
   saveNewTaskDraft,
 } from '../../utils/newTaskDraftStorage';
+import { normalizeTagList } from '../../utils/tags';
 
 interface TaskModalProps {
   open: boolean;
@@ -68,6 +69,7 @@ export function TaskModal({
   const [priority, setPriority] = useState<TaskPriority>(DEFAULT_TASK_PRIORITY);
   const [assignees, setAssignees] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
+  const [tagsDraft, setTagsDraft] = useState<string[]>([]);
   const [isTitleInvalid, setIsTitleInvalid] = useState(false);
 
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
@@ -88,15 +90,17 @@ export function TaskModal({
             type,
             priority,
             assignees,
-            tags,
+            tags: tagsDraft,
           });
           return;
         }
       } else if (!wasCreatedRef.current) {
-        saveNewTaskDraft({ title, description, type, priority, assignees, tags });
+        saveNewTaskDraft({
+          title, description, type, priority, assignees, tags: tagsDraft,
+        });
         // Пустую форму не считаем сохранением черновика — тост только если
         // в нём есть хоть что-то.
-        if (title.trim() || description.trim() || tags.length) {
+        if (title.trim() || description.trim() || tagsDraft.length) {
           showToast(t('toast.draftSaved'));
         }
       }
@@ -110,7 +114,7 @@ export function TaskModal({
     type,
     priority,
     assignees,
-    tags,
+    tagsDraft,
     onSubmit,
     onClose,
     showToast,
@@ -149,9 +153,20 @@ export function TaskModal({
       setType(persistedDraft?.type ?? task?.type ?? DEFAULT_TASK_TYPE);
       setPriority(persistedDraft?.priority ?? task?.priority ?? DEFAULT_TASK_PRIORITY);
       setAssignees(persistedDraft?.assignees ?? task?.assignees ?? []);
-      setTags(persistedDraft?.tags ?? task?.tags ?? []);
+      const initialTags = normalizeTagList(persistedDraft?.tags ?? task?.tags ?? []);
+      setTags(initialTags);
+      setTagsDraft(initialTags);
       setIsTitleInvalid(false);
     }
+  }
+
+  // Первое сохранение без закрытия превращает новую задачу в редактируемую.
+  // Для пустого заголовка подхватываем автоматически созданное имя задачи;
+  // остальные поля и каретка сохраняются. Синхронизируем до коммита рендера,
+  // чтобы быстрый повтор хоткея не сохранял промежуточный пустой заголовок.
+  if (open && task && !editingTask) {
+    setEditingTask(task);
+    setTitle(task.title);
   }
 
   const autoResizeTitle = () => {
@@ -188,7 +203,7 @@ export function TaskModal({
       type,
       priority,
       assignees,
-      tags,
+      tags: tagsDraft,
     };
   };
 
@@ -221,7 +236,9 @@ export function TaskModal({
     }
     if (open) {
       if (isEditing || wasCreatedRef.current) return;
-      saveNewTaskDraft({ title, description, type, priority, assignees, tags });
+      saveNewTaskDraft({
+        title, description, type, priority, assignees, tags: tagsDraft,
+      });
     }
   }, [
     open,
@@ -232,7 +249,7 @@ export function TaskModal({
     type,
     priority,
     assignees,
-    tags,
+    tagsDraft,
   ]);
 
   const handleFormSubmit = (event: FormEvent) => {
@@ -256,6 +273,7 @@ export function TaskModal({
   useEffect(() => {
     if (!open) return;
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (!hotkeysEnabled) return;
       const isCommand = event.metaKey || event.ctrlKey;
       if (isCommand && event.shiftKey && event.code === 'KeyS') {
@@ -317,7 +335,9 @@ export function TaskModal({
 
         <div className="task-modal__row">
           <FormField as="div" label={t('taskModal.tags')}>
-            <TagInput value={tags} onChange={setTags} />
+            {open && (
+              <TagInput value={tags} onChange={setTags} onDraftChange={setTagsDraft} />
+            )}
           </FormField>
         </div>
 

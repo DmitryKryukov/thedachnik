@@ -2,9 +2,11 @@
 // (порядок первых вхождений сохраняется) — то же правило, что при слиянии задач.
 export function normalizeTagList(tags: readonly string[]): string[] {
   const result: string[] = [];
+  const seen = new Set<string>();
   for (const tag of tags) {
     const trimmed = tag.trim();
-    if (trimmed && !result.includes(trimmed)) {
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
       result.push(trimmed);
     }
   }
@@ -14,6 +16,24 @@ export function normalizeTagList(tags: readonly string[]): string[] {
 // Разбор текста поля тэгов: тэги разделяются запятыми.
 export function parseTagText(text: string): string[] {
   return normalizeTagList(text.split(','));
+}
+
+// Снимок всего поля, включая ещё не подтверждённый текст. Сохранение формы
+// не должно зависеть от blur: хоткеи и драг шапки его не гарантируют.
+export function resolveTagDraft(
+  tags: readonly string[],
+  input: string,
+  edit: { index: number; text: string } | null = null,
+): string[] {
+  const committed =
+    edit === null
+      ? tags
+      : [
+          ...tags.slice(0, edit.index),
+          ...parseTagText(edit.text),
+          ...tags.slice(edit.index + 1),
+        ];
+  return normalizeTagList([...committed, ...parseTagText(input)]);
 }
 
 // Объединение тэгов двух задач: тэги цели идут первыми, затем уникальные

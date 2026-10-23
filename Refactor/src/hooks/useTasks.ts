@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITask, TaskDraft, TaskStatus } from '../types/task';
 import { ITrack, TrackSort } from '../types/track';
 import { loadTasksFromStorage, saveTasksToStorage } from '../utils/storage';
+import { normalizeTagList } from '../utils/tags';
 
 const sortComparators: Record<TrackSort, (a: ITask, b: ITask) => number> = {
   new: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
@@ -39,6 +40,14 @@ export function applyMove(
     0,
     Math.min(index ?? targetTasks.length, targetTasks.length),
   );
+  if (moving.trackId === trackId) {
+    const currentIndex = prev
+      .filter((task) => task.trackId === trackId && !task.archived)
+      .findIndex((task) => task.id === id);
+    // Не переставляем задачу в общем массиве, если её видимая позиция
+    // внутри трека не изменилась: иначе появится пустой шаг undo.
+    if (currentIndex === insertIndex) return prev;
+  }
   const anchorId = targetTasks[insertIndex]?.id;
   const moved: ITask = { ...moving, trackId };
 
@@ -57,12 +66,12 @@ export function applyMove(
   return result;
 }
 
-// Совпадает ли порядок задач (по id) — используется, чтобы понять, стал ли
-// перенос фактическим или это отмена (порядок не изменился).
+// Совпадают ли порядок задач и их треки. При вставке в конец id могут
+// остаться в том же порядке, хотя задача реально перешла в другой трек.
 export function isSameTaskOrder(a: ITask[], b: ITask[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
-    if (a[i].id !== b[i].id) return false;
+    if (a[i].id !== b[i].id || a[i].trackId !== b[i].trackId) return false;
   }
   return true;
 }
@@ -90,7 +99,7 @@ export function useTasks(tracks: ITrack[]) {
       type: draft.type,
       priority: draft.priority,
       assignees: draft.assignees,
-      tags: draft.tags,
+      tags: normalizeTagList(draft.tags ?? []),
     };
     setTasks((prev) => [task, ...prev]);
     return task;
@@ -107,7 +116,7 @@ export function useTasks(tracks: ITrack[]) {
               type: draft.type,
               priority: draft.priority,
               assignees: draft.assignees,
-              tags: draft.tags,
+              tags: normalizeTagList(draft.tags ?? []),
             }
           : task,
       ),

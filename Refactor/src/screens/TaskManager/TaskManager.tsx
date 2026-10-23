@@ -12,8 +12,9 @@ import { Track } from '../../components/Track/Track';
 import { TaskCard } from '../../components/TaskList/TaskCard';
 import { TaskModal } from '../../components/Modals/TaskModal';
 import { SettingsModal } from '../../components/Modals/SettingsModal';
-import { SubscriptionModal } from '../../components/Modals/SubscriptionModal';
+import { AccountModal } from '../../components/Modals/AccountModal';
 import { HotkeysModal } from '../../components/Modals/HotkeysModal';
+import { HelpModal } from '../../components/Modals/HelpModal';
 import { TrackModal } from '../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../components/Modals/TrackEditModal';
 import { IconTrackAdd } from '../../components/Icons';
@@ -24,6 +25,8 @@ import { useTrackDrag } from '../../hooks/useTrackDrag';
 import { useUndo } from '../../hooks/useUndo';
 import { useGrabScroll } from '../../hooks/useGrabScroll';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useUiColor } from '../../hooks/useUiColor';
+import { useAvatarEmotion } from '../../hooks/useAvatarEmotion';
 import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
 import {
@@ -100,6 +103,8 @@ export function TaskManager({
   const { capture, undo, redo } = useUndo();
   const { showToast } = useToast();
   const { hotkeysEnabled } = useHotkeys();
+  const { uiColor, setUiColor } = useUiColor();
+  const { avatarEmotion, setAvatarEmotion } = useAvatarEmotion();
 
   const undoStateRef = useRef({ tasks, tracks });
   undoStateRef.current = { tasks, tracks };
@@ -175,7 +180,7 @@ export function TaskManager({
 
   const handleMoveTask = (taskId: string, trackId: string, index?: number) => {
     // Бросок задачи в свою же позицию (перенос «туда же», фактически отмена
-    // переноса) не меняет порядок — такую точку undo/redo не создаём.
+    // переноса) не меняет порядок и трек — такую точку undo/redo не создаём.
     const next = applyMove(
       undoStateRef.current.tasks,
       taskId,
@@ -321,6 +326,7 @@ export function TaskManager({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
   const [isHotkeysOpen, setIsHotkeysOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [markCopyOnDuplicate, setMarkCopyOnDuplicate] = useState<boolean>(() =>
     loadMarkCopyOnDuplicate(),
   );
@@ -391,6 +397,7 @@ export function TaskManager({
   const closeSettings = () => setIsSettingsOpen(false);
   const closeSubscription = () => setIsSubscriptionOpen(false);
   const closeHotkeys = () => setIsHotkeysOpen(false);
+  const closeHelp = () => setIsHelpOpen(false);
   const closeTrackModal = () => setIsTrackModalOpen(false);
 
   const openTrackEditModal = (track: ITrack) => {
@@ -451,8 +458,15 @@ export function TaskManager({
   };
 
   const handleModalSaveKeepOpen = (draft: TaskDraft) => {
-    applyTaskDraft(draft);
-    showToast(t('toast.taskSaved'));
+    if (modalTask === null) {
+      captureUndo(t('undo.createTask'));
+      const created = createTask(draft, activeTrackId ?? tracks[0].id);
+      setModalTask(created);
+      showToast(t('toast.taskCreated'));
+    } else if (modalTask && applyTaskDraft(draft)) {
+      setModalTask({ ...modalTask, ...draft });
+      showToast(t('toast.taskSaved'));
+    }
   };
 
   const applyTrackCreate = (name: string, color?: TrackColor, icon?: TrackIcon) => {
@@ -709,6 +723,7 @@ export function TaskManager({
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (isHelpOpen || isSubscriptionOpen) return;
       if (!(event.metaKey || event.ctrlKey)) return;
       const target = event.target as HTMLElement | null;
       // В текстовых полях и редакторе описания (contenteditable, включая
@@ -731,7 +746,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, isHelpOpen, isSubscriptionOpen]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -741,6 +756,8 @@ export function TaskManager({
         modalTask !== undefined ||
         isSettingsOpen ||
         isHotkeysOpen ||
+        isHelpOpen ||
+        isSubscriptionOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -753,7 +770,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isHelpOpen, isSubscriptionOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -763,6 +780,8 @@ export function TaskManager({
         modalTask !== undefined ||
         isSettingsOpen ||
         isHotkeysOpen ||
+        isHelpOpen ||
+        isSubscriptionOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -784,7 +803,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack, tracks]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isHelpOpen, isSubscriptionOpen, isTrackModalOpen, editingTrack, tracks]);
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -794,6 +813,8 @@ export function TaskManager({
         modalTask !== undefined ||
         isSettingsOpen ||
         isHotkeysOpen ||
+        isHelpOpen ||
+        isSubscriptionOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -806,7 +827,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, handleExportReserve, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, handleExportReserve, modalTask, isSettingsOpen, isHotkeysOpen, isHelpOpen, isSubscriptionOpen, isTrackModalOpen, editingTrack]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -841,6 +862,8 @@ export function TaskManager({
         modalTask !== undefined ||
         isSettingsOpen ||
         isHotkeysOpen ||
+        isHelpOpen ||
+        isSubscriptionOpen ||
         isTrackModalOpen ||
         editingTrack !== null
       ) {
@@ -853,7 +876,7 @@ export function TaskManager({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isTrackModalOpen, editingTrack]);
+  }, [hotkeysEnabled, modalTask, isSettingsOpen, isHotkeysOpen, isHelpOpen, isSubscriptionOpen, isTrackModalOpen, editingTrack]);
 
   const activeTracks = useMemo(
     () => tracks.filter((track) => !track.archived),
@@ -967,6 +990,7 @@ export function TaskManager({
     <>
       <Header
         userName={userName}
+        avatarEmotion={avatarEmotion}
         searchValue={searchValue}
         status={status}
         onSearchChange={setSearchValue}
@@ -974,6 +998,7 @@ export function TaskManager({
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenSubscription={() => setIsSubscriptionOpen(true)}
         onOpenHotkeys={() => setIsHotkeysOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
         onLogout={onLogout}
         onImportBoard={handleImportBoard}
         onExportBoard={handleExportBoard}
@@ -1074,14 +1099,19 @@ export function TaskManager({
         onClose={closeSettings}
       />
 
-      <SubscriptionModal
+      <AccountModal
         open={isSubscriptionOpen}
         userName={userName}
+        uiColor={uiColor}
+        avatarEmotion={avatarEmotion}
+        onUiColorChange={setUiColor}
+        onAvatarEmotionChange={setAvatarEmotion}
         onSave={onUpdateUser}
         onClose={closeSubscription}
       />
 
       <HotkeysModal open={isHotkeysOpen} onClose={closeHotkeys} />
+      <HelpModal open={isHelpOpen} onClose={closeHelp} />
 
       <TrackModal
         open={isTrackModalOpen}

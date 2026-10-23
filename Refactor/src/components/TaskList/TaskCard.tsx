@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus } from '../../types/task';
 import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
@@ -19,6 +19,7 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
   const TypeIcon = taskTypeIcons[task.type ?? DEFAULT_TASK_TYPE];
 
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const tagsRef = useRef<HTMLDivElement>(null);
   const [isTitleOverflow, setIsTitleOverflow] = useState(false);
 
   useEffect(() => {
@@ -34,11 +35,33 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
     return () => observer.disconnect();
   }, [title]);
 
+  useLayoutEffect(() => {
+    const list = tagsRef.current;
+    if (!list) return;
+    const tags = list.querySelectorAll<HTMLElement>('.task__tag');
+    let active = true;
+    const check = () => {
+      if (!active) return;
+      tags.forEach((tag) => {
+        tag.classList.toggle('task__tag--overflow', tag.scrollWidth > tag.clientWidth + 1);
+      });
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(list);
+    tags.forEach((tag) => observer.observe(tag));
+    document.fonts?.ready.then(check);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [task.tags]);
+
   return (
     <>
       <div className="task-info">
         {task.tags && task.tags.length > 0 && (
-          <div className="task__tags">
+          <div ref={tagsRef} className="task__tags">
             {task.tags.map((tag, index) => (
               <span key={`${index}:${tag}`} className="tag task__tag" style={tagRotate(tag)}>
                 {tag}
