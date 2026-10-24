@@ -57,12 +57,15 @@ const HELP_SECTIONS: HelpSection[] = [
       { titleKey: 'help.cutsIntro.title', textKey: 'help.cutsIntro.text' },
       { titleKey: 'help.cmdDrag.title', textKey: 'help.cmdDrag.text' },
       { titleKey: 'help.cmdEmptyCuts.title', textKey: 'help.cmdEmptyCuts.text' },
+      { titleKey: 'help.tagEntity.title', textKey: 'help.tagEntity.text' },
+      { titleKey: 'help.tagShortcuts.title', textKey: 'help.tagShortcuts.text' },
     ],
   },
   {
     titleKey: 'help.automation',
     items: [
       { titleKey: 'help.autoComplete.title', textKey: 'help.autoComplete.text' },
+      { titleKey: 'help.tagComplete.title', textKey: 'help.tagComplete.text' },
     ],
   },
   {

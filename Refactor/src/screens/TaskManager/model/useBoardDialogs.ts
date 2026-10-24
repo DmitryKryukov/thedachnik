@@ -3,11 +3,15 @@ import type { ComponentProps } from 'react';
 import type { TaskModal } from '../../../components/Modals/TaskModal';
 import type { TrackModal } from '../../../components/Modals/TrackModal';
 import type { TrackEditModal } from '../../../components/Modals/TrackEditModal';
+import type { TagModal } from '../../../components/Modals/TagModal';
+import type { TagEditModal } from '../../../components/Modals/TagEditModal';
 import type { ITask, TaskCut, TaskDraft, TaskType } from '../../../types/task';
 import type { ITrack } from '../../../types/track';
+import type { ITag } from '../../../types/tag';
 import { cutSectionValue, CUT_NONE_KEY, type CutSection } from '../../../utils/taskCuts';
 import { taskCommands, taskFromDraft } from '../../../domain/board/taskCommands';
 import { trackCommands } from '../../../domain/board/trackCommands';
+import { tagCommands, uniqueTagName } from '../../../domain/board/tagCommands';
 import { useTranslation } from '../../../i18n/LangContext';
 import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
@@ -15,7 +19,8 @@ import type { BoardApi } from './useBoard';
 type EntityDialog = { kind: 'closed' }
   | { kind: 'createTask'; trackId: string; prefill?: Partial<TaskDraft> }
   | { kind: 'editTask'; taskId: string; fromFocus: boolean }
-  | { kind: 'createTrack' } | { kind: 'editTrack'; trackId: string };
+  | { kind: 'createTrack' } | { kind: 'editTrack'; trackId: string }
+  | { kind: 'createTag' } | { kind: 'editTag'; tagName: string };
 type UtilityDialog = 'settings' | 'account' | 'hotkeys' | 'help' | null;
 
 export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) {
@@ -45,6 +50,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
   };
   const editTask = (task: ITask, fromFocus = false) => setEntity({ kind: 'editTask', taskId: task.id, fromFocus });
   const editTrack = (track: ITrack) => setEntity({ kind: 'editTrack', trackId: track.id });
+  const openTag = () => setEntity({ kind: 'createTag' });
+  const editTag = (tag: ITag) => setEntity({ kind: 'editTag', tagName: tag.name });
 
   const saveTask = (draft: TaskDraft, keepOpen: boolean) => {
     if (entity.kind === 'createTask') {
@@ -100,8 +107,46 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onToggleTrackCutsExclusion: (id, enabled) => { board.execute(trackCommands.update(id, { excludedFromCuts: enabled || undefined }), 'excludeTrackFromCuts'); },
     onToggleTrackCompleteOnMove: (id, enabled) => { board.execute(trackCommands.update(id, { completeOnMove: enabled || undefined }), 'completeOnMove'); },
   };
+  const createTag = (name: string, color: ITag['color'], icon: ITag['icon'], completeOnAdd?: boolean) => {
+    const active = board.read().tags.filter((tag) => !tag.archived);
+    const tag: ITag = {
+      name: uniqueTagName(active, name.trim() || t('tag.new')),
+      ...(color ? { color } : {}),
+      ...(icon ? { icon } : {}),
+      ...(completeOnAdd ? { completeOnAdd: true } : {}),
+    };
+    board.execute(tagCommands.create(tag), 'createTag');
+    showToast(t('toast.tagCreated'));
+    return tag;
+  };
+  const tagProps: ComponentProps<typeof TagModal> = {
+    open: entity.kind === 'createTag', onClose: closeEntity,
+    onSubmit: (...args) => { createTag(...args); closeEntity(); },
+    onSaveKeepOpen: (name, color, icon, completeOnAdd) => {
+      const tag = createTag(name, color, icon, completeOnAdd);
+      setEntity({ kind: 'editTag', tagName: tag.name });
+    },
+  };
+  const tagEditProps: ComponentProps<typeof TagEditModal> = {
+    open: entity.kind === 'editTag',
+    tag: entity.kind === 'editTag' ? board.state.tags.find((tag) => tag.name === entity.tagName) : undefined,
+    onClose: closeEntity,
+    onSave: (previous, name, color, icon) => {
+      if (board.execute(tagCommands.update(previous, { name, color, icon }), 'updateTag')) {
+        showToast(t('toast.tagSaved'));
+        if (entity.kind === 'editTag') setEntity({ kind: 'editTag', tagName: (name || previous).trim() || previous });
+      }
+    },
+    onToggleCompleteOnAdd: (name, enabled) => {
+      board.execute(tagCommands.update(name, { completeOnAdd: enabled || undefined }), 'updateTag');
+    },
+    onArchive: (name) => {
+      if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived'));
+    },
+  };
   return { entity, utility, setUtility, closeUtility, isOpen: entity.kind !== 'closed' || utility !== null,
-    openTask, openTaskInSection, openTrack, editTask, editTrack, taskProps, trackProps, trackEditProps };
+    openTask, openTaskInSection, openTrack, editTask, editTrack, openTag, editTag,
+    taskProps, trackProps, trackEditProps, tagProps, tagEditProps };
 }
 
 export type BoardDialogsApi = ReturnType<typeof useBoardDialogs>;

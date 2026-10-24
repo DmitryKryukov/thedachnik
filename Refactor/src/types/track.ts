@@ -25,6 +25,7 @@ export const TRACK_ICONS = [
   'cross',
   'pause',
   'play',
+  'bug-fill',
   // Иконки типов задач: доступны и для треков.
   'new-component',
   'improvement',

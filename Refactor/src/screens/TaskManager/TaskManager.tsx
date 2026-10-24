@@ -8,6 +8,7 @@ import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
 import { taskCommands } from '../../domain/board/taskCommands';
 import { boardCommands, trackCommands } from '../../domain/board/trackCommands';
+import { tagCommands } from '../../domain/board/tagCommands';
 import type { ITask, TaskStatus } from '../../types/task';
 import type { ThemeMode } from '../../types/theme';
 import { useBoard } from './model/useBoard';
@@ -65,10 +66,11 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     preferences.selectCut(cut, activation?.metaKey);
   };
 
-  useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag,
+  useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag || !!drag.tagDrag.drag,
     searchRef: searchInputRef, cut: view.cut, hideCompleted: prefs.hideCompleted,
     onCut: selectCut, onHideCompleted: (next) => preferences.set('hideCompleted', next),
-    onNewTask: () => dialogs.openTask(), onNewTrack: dialogs.openTrack, onReserveExport: () => { void transfer.exportReserve(); },
+    onNewTask: () => dialogs.openTask(), onNewTrack: dialogs.openTrack, onNewTag: dialogs.openTag,
+    onReserveExport: () => { void transfer.exportReserve(); },
     onUndo: () => { const operation = board.undo(); if (operation) showToast(t(`undo.${operation}`)); },
     onRedo: () => { const operation = board.redo(); if (operation) showToast(t(`redo.${operation}`)); },
   });
@@ -93,11 +95,15 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onSortTrack={(id, sort) => { board.execute(taskCommands.sortTrack(id, sort), 'sortTasks'); }}
       onSortSection={(key, sort) => { board.execute(taskCommands.sortSection(view.cut, key, sort), 'sortTasks'); }}
       onArchiveTrack={(id) => { if (board.execute(trackCommands.archive(id), 'archiveTrack')) showToast(t('toast.trackArchived')); }}
-      onArchiveTasks={(id) => { if (board.execute(taskCommands.archiveTrack(id), 'archiveTasks')) showToast(t('toast.tasksArchived')); }} />
+      onArchiveTasks={(id) => { if (board.execute(taskCommands.archiveTrack(id), 'archiveTasks')) showToast(t('toast.tasksArchived')); }}
+      onArchiveTag={(name) => { if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived')); }}
+      onArchiveTagTasks={(name) => { if (board.execute(tagCommands.archiveTasks(name), 'archiveTagTasks')) showToast(t('toast.tasksArchived')); }}
+      onStripTagTasks={(name) => { if (board.execute(tagCommands.strip(name), 'stripTag')) showToast(t('toast.tagStripped')); }} />
     <BoardDialogs dialogs={dialogs} settings={{ theme, ...prefs, onThemeChange,
       onMarkCopyOnDuplicateChange: (next) => preferences.set('markCopyOnDuplicate', next),
       onSaveTaskDraftOnCloseChange: (next) => preferences.set('saveTaskDraftOnClose', next),
       onAltDuplicateEnabledChange: (next) => preferences.set('altDuplicateEnabled', next),
+      onShortcutDuplicateEnabledChange: (next) => preferences.set('shortcutDuplicateEnabled', next),
       onShiftMergeEnabledChange: (next) => preferences.set('shiftMergeEnabled', next),
       onCmdAddEnabledChange: (next) => preferences.set('cmdAddEnabled', next),
       onCmdToggleEmptyCutsEnabledChange: (next) => preferences.set('cmdToggleEmptyCutsEnabled', next),

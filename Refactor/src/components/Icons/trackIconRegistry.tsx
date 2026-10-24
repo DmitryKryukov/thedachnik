@@ -3,6 +3,7 @@ import { TrackIcon } from '../../types/track';
 import {
   IconCalendar,
   IconCase,
+  IconBugFill,
   IconCodeBlock,
   IconCrossCircle,
   IconDocs,
@@ -39,6 +40,7 @@ export const trackIconComponents: Record<
   cross: IconCrossCircle,
   pause: IconPause,
   play: IconPlay,
+  'bug-fill': IconBugFill,
   // Иконки типов задач — те же компоненты, что в типе задачи.
   'new-component': IconShapeRhombusFill,
   improvement: IconImprovement,

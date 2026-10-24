@@ -107,6 +107,32 @@ export function saveAltDuplicateEnabled(value: boolean): void {
   }
 }
 
+// Дубль-ярлыки: жест Alt+Shift при перетаскивании колонки копирует
+// сущность, а содержимое помечает ярлыками (у тегов — дополнительный
+// тег-копия). Жест универсальный для всех разрезов, поэтому настройка
+// общая; пока реализован у тегов.
+export const SHORTCUT_DUPLICATE_ENABLED_STORAGE_KEY = 'dk_shortcut_duplicate_enabled';
+
+export function loadShortcutDuplicateEnabled(): boolean {
+  try {
+    const value = localStorage.getItem(SHORTCUT_DUPLICATE_ENABLED_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «ставить ярлыки с зажатым Alt+Shift» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveShortcutDuplicateEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(SHORTCUT_DUPLICATE_ENABLED_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «ставить ярлыки с зажатым Alt+Shift» в localStorage:', error);
+  }
+}
+
 export const SHIFT_MERGE_ENABLED_STORAGE_KEY = 'dk_shift_merge_enabled';
 
 export function loadShiftMergeEnabled(): boolean {

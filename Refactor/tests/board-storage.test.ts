@@ -50,12 +50,12 @@ test('legacy файл без версии мигрирует одиночног�
   const raw = JSON.stringify({ tracks: [track], tasks: [{ ...task, assignees: undefined, assignee: 'Пётр' }] });
   const board = parseBoard(raw);
   assert.deepEqual(board?.tasks[0].assignees, ['Пётр']);
-  assert.equal(board?.version, 1);
+  assert.equal(board?.version, 2);
   assert.equal(JSON.parse(raw).version, undefined);
 });
 
 test('будущая, строковая и null версия файла отклоняются явно', () => {
-  for (const version of [2, '1', null]) {
+  for (const version of [3, '1', null]) {
     const result = parseBoardDetailed(JSON.stringify({ version, tracks: [], tasks: [] }));
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.issues[0].code, 'version');
@@ -90,7 +90,7 @@ test('ошибки структуры, флагов и полей отклоня
     if (!result.ok) assert.ok(result.issues.every((issue) => issue.message));
   }
   assert.deepEqual(parseBoardDetailed('{"tracks":[],"tasks":[]}'), {
-    ok: true, board: { version: 1, tracks: [], tasks: [] },
+    ok: true, board: { version: 2, tracks: [], tasks: [], tags: [] },
   });
 });
 

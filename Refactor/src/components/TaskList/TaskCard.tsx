@@ -6,15 +6,18 @@ import { IconFireFill } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
 import { tagRotate } from '../../utils/tagRotate';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 
 interface TaskCardProps {
   task: ITask;
   track?: ITrack;
+  /** Сущности тегов: у чипов с иконкой она выводится перед именем. */
+  tags?: ITag[];
   onToggleStatus?: (id: string) => void;
 }
 
-export function TaskCard({ task, track, onToggleStatus }: TaskCardProps) {
+export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
   const { t } = useTranslation();
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || t('task.untitled');
@@ -85,11 +88,18 @@ export function TaskCard({ task, track, onToggleStatus }: TaskCardProps) {
       <div className="task-info">
         {task.tags && task.tags.length > 0 && (
           <div ref={tagsRef} className="task__tags">
-            {task.tags.map((tag, index) => (
-              <span key={`${index}:${tag}`} className="tag task__tag" style={tagRotate(tag)}>
-                {tag}
-              </span>
-            ))}
+            {task.tags.map((tag, index) => {
+              // Иконка — у сущности тега; сопоставление без учёта регистра.
+              const entity = tags?.find((item) => !item.archived &&
+                item.name.toLowerCase() === tag.toLowerCase());
+              const TagIcon = entity?.icon ? trackIconComponents[entity.icon] : null;
+              return (
+                <span key={`${index}:${tag}`} className="tag task__tag" style={tagRotate(tag)}>
+                  {TagIcon && <TagIcon className="task__tag-icon" aria-hidden="true" />}
+                  {tag}
+                </span>
+              );
+            })}
           </div>
         )}
 

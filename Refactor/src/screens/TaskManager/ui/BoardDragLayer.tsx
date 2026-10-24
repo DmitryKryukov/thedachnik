@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Track } from '../../../components/Track/Track';
 import { TaskCard } from '../../../components/TaskList/TaskCard';
+import { TaskSection } from '../../../components/TaskList/TaskSection';
 import { syncMergeGhost } from '../../../hooks/useTaskDrag';
 import type { Assignee } from '../../../types/task';
 import { assigneeSectionColor } from '../../../utils/assigneeAvatars';
-import { CUT_NONE_KEY } from '../../../utils/taskCuts';
+import { CUT_NONE_KEY, tagSectionKey } from '../../../utils/taskCuts';
 import { useTranslation } from '../../../i18n/LangContext';
 import type { BoardState } from '../../../domain/board/types';
 import type { BoardView } from '../model/useBoardView';
@@ -16,11 +17,12 @@ interface Props { state: BoardState; view: BoardView; dragApi: BoardDragApi }
 export function BoardDragLayer({ state, view, dragApi }: Props) {
   const { t } = useTranslation();
   const { tasks, tracks } = state;
-  const { cut, cutSections, tasksByTrack, totalTasksByTrack, emptyMessage } = view;
+  const { cut, cutSections, cutInstances, cutTotals, tasksByTrack, totalTasksByTrack, emptyMessage } = view;
   const { mergeGhostRef, mergeLabelRef } = dragApi;
   const { drag, targetTrackId, targetSectionId, mergeTargetId, ghostRef,
     cmdAddSectionId: cmdAddSectionIdRaw } = dragApi.taskDrag;
   const { drag: trackDrag, ghostRef: trackGhostRef } = dragApi.trackDrag;
+  const { drag: tagDrag, ghostRef: tagGhostRef } = dragApi.tagDrag;
   const taskSourceTrack = drag
     ? tracks.find((track) => track.id === drag.task.trackId)
     : undefined;
@@ -157,7 +159,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             }
           >
             <div className="task task--drag-source">
-              <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} />
+              <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} tags={view.tags} />
             </div>
           </div>
         </div>
@@ -190,7 +192,8 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
               >
                 <div className="task">
                   <TaskCard task={mergeTargetTask}
-                    track={cut !== 'track' ? tracks.find((track) => track.id === mergeTargetTask.trackId) : undefined} />
+                    track={cut !== 'track' ? tracks.find((track) => track.id === mergeTargetTask.trackId) : undefined}
+                    tags={view.tags} />
                 </div>
               </div>
             </div>,
@@ -236,9 +239,9 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
           }}
         >
           <Track
-            track={trackDrag.track}
-            tasks={tasksByTrack.get(trackDrag.track.id) ?? []}
-            taskCount={totalTasksByTrack.get(trackDrag.track.id) ?? 0}
+            track={trackDrag.entity}
+            tasks={tasksByTrack.get(trackDrag.entity.id) ?? []}
+            taskCount={totalTasksByTrack.get(trackDrag.entity.id) ?? 0}
             emptyMessage={emptyMessage}
             isDropTarget={false}
             isDragSource={false}
@@ -260,6 +263,46 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
           />
         </div>
       )}
+      {tagDrag && (() => {
+        // Гост колонки тега — бокс-копия секции: те же задачи и счётчик,
+        // никакой интерактивности. Ключ секции кодирует имя тега.
+        const key = tagSectionKey(tagDrag.entity.name);
+        const section = cutSections.find((item) => item.key === key);
+        if (!section) return null;
+        return (
+          <div
+            ref={tagGhostRef}
+            className="drag-ghost drag-ghost--track"
+            style={{
+              width: tagDrag.width,
+              left: tagDrag.x - tagDrag.offsetX,
+              top: tagDrag.y - tagDrag.offsetY,
+              ['--track-ghost-max-height' as string]:
+                tagDrag.maxHeight != null
+                  ? `${tagDrag.maxHeight}px`
+                  : undefined,
+            }}
+          >
+            <TaskSection
+              cut="tag"
+              section={section}
+              tag={tagDrag.entity}
+              tracks={view.activeTracks}
+              tasks={cutInstances.get(key) ?? []}
+              taskCount={cutTotals.get(key) ?? 0}
+              emptyMessage={emptyMessage}
+              isDropTarget={false}
+              draggingTaskId={null}
+              onAddTask={() => {}}
+              onSortSection={() => {}}
+              onEdit={() => {}}
+              onToggleStatus={() => {}}
+              onCardPointerDown={() => {}}
+              onTaskContextMenu={() => {}}
+            />
+          </div>
+        );
+      })()}
 
   </>;
 }

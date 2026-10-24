@@ -49,7 +49,12 @@ const tracks = [
 ];
 
 function section(cut: TaskCut, key: string, tasks: ITask[] = []): CutSection {
-  const sections = buildCutSections(cut, tracks, tasks, t);
+  // Теги — сущности: набор секций тег-разреза собирается из тегов
+  // переданных задач (имя — идентичность), порядок появления.
+  const entities = cut === 'tag'
+    ? [...new Set(tasks.flatMap((item) => item.tags ?? []))].map((name) => ({ name }))
+    : [];
+  const sections = buildCutSections(cut, tracks, tasks, t, entities);
   const resolvedKey = cut === 'tag' && key !== CUT_NONE_KEY ? tagSectionKey(key) : key;
   const found = sections.find((item) => item.key === resolvedKey);
   assert.ok(found, `секция ${key} существует в разрезе ${cut}`);
@@ -71,22 +76,23 @@ test('набор секций: «Без …» первая, справочник
   assert.deepEqual(tag, [CUT_NONE_KEY]);
 });
 
-test('секции тегов строятся из всех задач, складываются по регистру, порядок алфавитный', () => {
-  const tasks = [
-    task('a', { tags: ['Релиз', 'дизайн'] }),
-    task('b', { tags: ['релиз', 'Интерфейс'] }),
-  ];
-  const sections = buildCutSections('tag', tracks, tasks, t);
+test('секции тегов строятся из сущностей: порядок ручной, ключ свёрнут по регистру', () => {
+  const tags = [{ name: 'Релиз' }, { name: 'дизайн' }, { name: 'Интерфейс' }, { name: 'Архив', archived: true }];
+  const sections = buildCutSections('tag', tracks, [], t, tags);
   assert.deepEqual(
     sections.map((s) => [s.key, s.title]),
     [
       [CUT_NONE_KEY, 'Без тегов'],
+      [tagSectionKey('Релиз'), 'Релиз'],
       [tagSectionKey('дизайн'), 'дизайн'],
-      [tagSectionKey('интерфейс'), 'Интерфейс'],
-      [tagSectionKey('релиз'), 'Релиз'],
+      [tagSectionKey('Интерфейс'), 'Интерфейс'],
     ],
-    'ключ — lowercase, заголовок — первое встреченное написание, порядок по алфавиту',
+    'ключ — lowercase имени сущности, заголовок — каноническое написание, порядок — порядок сущностей, архив не строится',
   );
+  // Задачи с тегами в любом регистре попадают в секцию сущности.
+  const tasks = [task('a', { tags: ['РЕЛИЗ'] })];
+  const instances = buildCutInstances('tag', sections, tasks);
+  assert.deepEqual(instances.get(tagSectionKey('Релиз'))?.map((x) => x.id), ['a']);
 });
 
 test('дубли: задача с несколькими исполнителями видима в каждой секции', () => {
@@ -321,7 +327,8 @@ test('теги none и empty: имеют собственные секции б�
     task('namespace', { tags: ['empty:', 'tag:none'] }),
     task('empty'),
   ];
-  const sections = buildCutSections('tag', tracks, tasks, t);
+  const sections = buildCutSections('tag', tracks, tasks, t,
+    [{ name: 'None' }, { name: 'empty:' }, { name: 'tag:none' }]);
   assert.equal(new Set(sections.map((section) => section.key)).size, sections.length);
   const instances = buildCutInstances('tag', sections, tasks);
   const totals = buildCutTotals('tag', sections, tasks);
@@ -405,7 +412,7 @@ test('пётр и Пётр — отдельные исполнители при 
 test('любые UTF-16 теги получают обратимые уникальные ключи без изменения обычных ключей', () => {
   const tags = ['\ud800', '\udc00', 'A\ud800Z', '%ud800', '%udc00', '%u0061%ud800%u007a', 'tag:%ud800', '😀'];
   const tasks = tags.map((tag, index) => task(`utf-${index}`, { tags: [tag] }));
-  const sections = buildCutSections('tag', tracks, tasks, t);
+  const sections = buildCutSections('tag', tracks, tasks, t, tags.map((name) => ({ name })));
   const keys = tags.map(tagSectionKey);
   assert.equal(new Set(keys).size, tags.length);
   assert.equal(tagSectionKey('Релиз'), `tag:${encodeURIComponent('релиз')}`, 'обычный URI namespace сохранён');

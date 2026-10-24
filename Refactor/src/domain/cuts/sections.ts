@@ -1,18 +1,20 @@
 import { ASSIGNEES, TASK_TYPES, type ITask, type TaskCut } from '../../types/task';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 import { CUT_NONE_KEY, assigneeSectionKey, tagSectionKey } from './keys';
 import type { CutSection, CutTranslate } from './types';
 
 // Набор секций разреза: «Без …» всегда первая и всегда в наборе; треки —
 // порядок ленты; исполнители — порядок справочника ASSIGNEES; типы — порядок
-// TASK_TYPES; теги — по алфавиту (сложенные по регистру). Секции строятся
-// из всех активных задач — поиск и фильтр статуса сужают содержимое секций,
-// но не их набор.
+// TASK_TYPES; теги — порядок справочника-сущностей (ручной, как у треков).
+// Секции строятся из всех активных задач и сущностей — поиск и фильтр
+// статуса сужают содержимое секций, но не их набор.
 export function buildCutSections(
   cut: TaskCut,
   tracks: ITrack[],
   activeTasks: ITask[],
   t: CutTranslate,
+  tags: ITag[] = [],
 ): CutSection[] {
   switch (cut) {
     case 'track':
@@ -43,26 +45,13 @@ export function buildCutSections(
         title: t(`type.${type}`),
       }));
     case 'tag': {
-      // Теги без справочника: ключ — сложенное по lowercase написание,
-      // в шапке — первое встреченное написание. Порядок — по алфавиту.
-      const firstWritings = new Map<string, string>();
-      for (const task of activeTasks) {
-        for (const tag of task.tags ?? []) {
-          const folded = tag.toLowerCase();
-          if (!firstWritings.has(folded)) {
-            firstWritings.set(folded, tag);
-          }
-        }
-      }
-      const foldedTags = [...firstWritings.entries()].sort((a, b) =>
-        a[1].localeCompare(b[1], 'ru'),
-      );
+      // Теги — сущности: ключ — свёрнутое по lowercase имя, в шапке —
+      // каноническое написание сущности. Порядок — порядок массива тегов,
+      // как у треков. Архивные теги колонок не строят.
       return [
         { key: CUT_NONE_KEY, title: t('cut.withoutTags') },
-        ...foldedTags.map(([folded, writing]) => ({
-          key: tagSectionKey(folded),
-          title: writing,
-        })),
+        ...tags.filter((tag) => !tag.archived)
+          .map((tag) => ({ key: tagSectionKey(tag.name), title: tag.name })),
       ];
     }
   }

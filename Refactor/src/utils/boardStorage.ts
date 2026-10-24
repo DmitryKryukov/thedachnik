@@ -1,13 +1,14 @@
 import { ITask } from '../types/task';
 import { ITrack } from '../types/track';
+import { ITag } from '../types/tag';
 import { BOARD_VERSION, decodeBoardDocument, type BoardData, type BoardParseResult } from './boardCodec';
 
 export type { BoardData, BoardIssue, BoardParseResult } from './boardCodec';
 
 export const BOARD_FILE_EXTENSION = 'json';
 
-export function serializeBoard(tracks: ITrack[], tasks: ITask[]): string {
-  const data: BoardData = { version: BOARD_VERSION, tracks, tasks };
+export function serializeBoard(tracks: ITrack[], tasks: ITask[], tags: ITag[] = []): string {
+  const data: BoardData = { version: BOARD_VERSION, tracks, tasks, tags };
   return JSON.stringify(data, null, 2);
 }
 

@@ -234,6 +234,10 @@
   width: 20px;
   height: 20px;
   color: var(--foreground-dim);
+  // Асимметрия: переход описан в состоянии, в которое входим. База (выключен)
+  // крутит только цвет — пила возвращается из 1080deg в 0 мгновенно (углы
+  // совпадают, скачка не видно); включение дополнительно крутит её на 3
+  // оборота по часовой.
   transition: color var(--ease-out-quint) 0.2s;
 }
 
@@ -276,6 +280,8 @@
 
 .cut-toggle--on .cut-toggle__icon {
   color: var(--foreground-body);
+  rotate: 1080deg;
+  transition: color var(--ease-out-quint) 0.2s, rotate var(--ease-out-quint) 0.9s;
 }
 
 .user-menu {

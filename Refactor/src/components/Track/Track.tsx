@@ -1,6 +1,7 @@
 import type { MouseEvent as ReactMouseEvent, PointerEvent } from 'react';
 import { ITrack, TrackSort } from '../../types/track';
 import { ITask } from '../../types/task';
+import type { ITag } from '../../types/tag';
 import { ColumnShell } from '../Column/ColumnShell';
 import { ColumnMenu } from '../Column/ColumnMenu';
 import { useColumnMenu } from '../../hooks/useColumnMenu';
@@ -10,6 +11,8 @@ import { TrackMenu } from './TrackMenu';
 interface TrackProps {
   track: ITrack;
   tasks: ITask[];
+  /** Сущности тегов для иконок чипов в карточках. */
+  tags?: ITag[];
   taskCount?: number;
   emptyMessage?: string;
   isDropTarget: boolean;
@@ -37,6 +40,7 @@ interface TrackProps {
 export function Track({
   track,
   tasks,
+  tags,
   taskCount = 0,
   emptyMessage,
   isDropTarget,
@@ -89,6 +93,7 @@ export function Track({
       headerProps={{ onPointerDown: onHeaderPointerDown, onClick: handleHeaderClick }}
       onColumnContextMenu={handleTrackContextMenu}
       tasks={tasks}
+      tags={tags}
       emptyMessage={emptyMessage}
       draggingTaskId={draggingTaskId}
       taskDropTarget={taskDropTarget}

@@ -261,7 +261,10 @@ export function useGrabScroll<T extends HTMLElement>(): UseGrabScrollReturn<T> {
   }, [isDragging]);
 
   const onPointerDown = (event: ReactPointerEvent<T>) => {
-    if (!shiftRef.current || event.button !== 0) return;
+    // Alt+Shift — жест дубля-ярлыка колонки: панорамирование уступает ему,
+    // иначе на переполненной ленте зажатый Shift всегда перехватывал бы
+    // нажатие и колонку нельзя было бы перетащить.
+    if (!shiftRef.current || event.altKey || event.button !== 0) return;
     const element = ref.current;
     if (!element || element.scrollWidth <= element.clientWidth) return;
 

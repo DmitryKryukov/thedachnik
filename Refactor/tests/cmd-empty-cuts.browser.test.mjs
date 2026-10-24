@@ -29,27 +29,30 @@ async function settings(page) {
 }
 
 for (const [cut, all, other] of [['assignee', 5, 'type'], ['type', 6, 'tag'], ['tag', 3, 'assignee']]) {
+  // Секция «Без …» видима всегда, даже пустая: при скрытии пустых колонок
+  // остаётся «Без …» плюс секции с задачами (у type секции «Без …» нет).
+  const hidden = cut === 'type' ? 1 : 2;
   for (const baseline of [true, false]) {
     test(`Cmd-click in ${cut}, baseline=${baseline}: invert, repeat, restore and reload`, async (t) => {
       const page = await setup(t, { dk_show_empty_cut_sections: baseline });
       const before = await readStoredBoard(page);
       await select(page, cut, true, '.segmented-control__text');
-      await count(page, baseline ? 1 : all);
+      await count(page, baseline ? hidden : all);
       await select(page, cut, true, 'svg');
-      await count(page, baseline ? all : 1);
+      await count(page, baseline ? all : hidden);
       await select(page, cut, true);
-      await count(page, baseline ? 1 : all);
+      await count(page, baseline ? hidden : all);
       await select(page, cut);
-      await count(page, baseline ? all : 1);
+      await count(page, baseline ? all : hidden);
       await select(page, other, true);
       await select(page, cut);
-      await count(page, baseline ? all : 1);
+      await count(page, baseline ? all : hidden);
       await select(page, cut, true);
       assert.equal(await page.evaluate(() => localStorage.getItem('dk_show_empty_cut_sections')), String(baseline));
       assert.deepEqual(await readStoredBoard(page), before, 'view gesture does not change board data');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('.main-header').waitFor();
-      await count(page, baseline ? all : 1);
+      await count(page, baseline ? all : hidden);
       await select(page, 'track', true);
       assert.equal(await page.locator('.main-content [data-track-id]').count(), 2, 'track strip keeps empty tracks');
     });
@@ -59,7 +62,7 @@ for (const [cut, all, other] of [['assignee', 5, 'type'], ['type', 6, 'tag'], ['
 test('new switch applies immediately, persists, and global setting changes reset the temporary mode', async (t) => {
   const page = await setup(t);
   await select(page, 'assignee', true);
-  await count(page, 1);
+  await count(page, 2);
   await settings(page);
   const toggle = page.locator('#js-checkbox-cmd-toggle-empty-cuts');
   assert.equal(await toggle.isChecked(), true);
@@ -96,7 +99,7 @@ test('Cmd is independent of feature hotkeys and keyboard navigation restores the
   await select(page, 'assignee');
   await count(page, 5);
   await select(page, 'assignee', true);
-  await count(page, 1);
+  await count(page, 2);
   await chip(page, 'assignee').locator('input').focus();
   await page.keyboard.press('ArrowLeft');
   await count(page, 6);
@@ -109,7 +112,7 @@ test('temporary visibility preserves redo and repeated activation toggles once p
   await card.locator('input.checkbox').click();
   await page.keyboard.press('Control+KeyZ');
   await select(page, 'assignee', true);
-  await count(page, 1);
+  await count(page, 2);
   await select(page, 'assignee', true);
   await count(page, 5);
   await page.keyboard.press('Control+Shift+KeyZ');
@@ -146,9 +149,9 @@ for (const baseline of [true, false]) {
   test(`disabled Cmd gesture always uses baseline=${baseline}`, async (t) => {
     const page = await setup(t, { dk_show_empty_cut_sections: baseline, dk_cmd_toggle_empty_cuts_enabled: false });
     await select(page, 'assignee', true);
-    await count(page, baseline ? 5 : 1);
+    await count(page, baseline ? 5 : 2);
     await select(page, 'assignee', true);
-    await count(page, baseline ? 5 : 1);
+    await count(page, baseline ? 5 : 2);
   });
 }
 

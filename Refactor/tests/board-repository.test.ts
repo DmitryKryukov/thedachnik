@@ -29,16 +29,16 @@ test('invalid raw data survives subsequent edits until explicit recovery', () =>
   const values = storage({ [BOARD_STORAGE_KEY]: raw });
   const result = loadBoard();
   assert.ok(result.error);
-  assert.equal(saveBoard({ tasks: [], tracks: [] }).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, false);
   assert.equal(values.get(BOARD_STORAGE_KEY), raw);
-  assert.equal(saveBoard({ tasks: [], tracks: [] }, true).ok, true);
-  assert.deepEqual(loadBoard().board, { version: 1, tracks: [], tasks: [] });
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }, true).ok, true);
+  assert.deepEqual(loadBoard().board, { version: 2, tracks: [], tasks: [], tags: [] });
 });
 
 test('corrupt legacy data is preserved and cannot silently become an empty canonical board', () => {
   const values = storage({ tasks: 'not-json', dk_tracks: '[]' });
   assert.ok(loadBoard().error);
-  assert.equal(saveBoard({ tasks: [], tracks: [] }).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, false);
   assert.equal(values.get('tasks'), 'not-json');
   assert.equal(values.has(BOARD_STORAGE_KEY), false);
 });
@@ -48,7 +48,7 @@ test('a clean reload after deleting data clears prior write protection', () => {
   assert.ok(loadBoard().error);
   storage();
   assert.equal(loadBoard().error, undefined);
-  assert.equal(saveBoard({ tasks: [], tracks: [] }).ok, true);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, true);
 });
 
 test('read and write access failures are surfaced to the controller', () => {
@@ -56,5 +56,5 @@ test('read and write access failures are surfaced to the controller', () => {
     getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); },
   } });
   assert.ok(loadBoard().error);
-  assert.equal(saveBoard({ tasks: [], tracks: [] }, true).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }, true).ok, false);
 });

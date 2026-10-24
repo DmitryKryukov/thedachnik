@@ -2,6 +2,8 @@ import type { ComponentProps } from 'react';
 import { TaskModal } from '../../../components/Modals/TaskModal';
 import { TrackModal } from '../../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../../components/Modals/TrackEditModal';
+import { TagModal } from '../../../components/Modals/TagModal';
+import { TagEditModal } from '../../../components/Modals/TagEditModal';
 import { SettingsModal } from '../../../components/Modals/SettingsModal';
 import { AccountModal } from '../../../components/Modals/AccountModal';
 import { HotkeysModal } from '../../../components/Modals/HotkeysModal';
@@ -19,6 +21,8 @@ export function BoardDialogs({ dialogs, settings, account }: Props) {
     <TaskModal {...dialogs.taskProps} />
     <TrackModal {...dialogs.trackProps} />
     <TrackEditModal {...dialogs.trackEditProps} />
+    <TagModal {...dialogs.tagProps} />
+    <TagEditModal {...dialogs.tagEditProps} />
     <SettingsModal {...settings} open={dialogs.utility === 'settings'} onClose={dialogs.closeUtility} />
     <AccountModal {...account} open={dialogs.utility === 'account'} onClose={dialogs.closeUtility} />
     <HotkeysModal open={dialogs.utility === 'hotkeys'} onClose={dialogs.closeUtility} />

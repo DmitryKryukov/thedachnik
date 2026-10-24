@@ -202,6 +202,15 @@
   line-height: 20px;
   rotate: var(--tag-rotate, 0deg);
 
+  // Иконка сущности тега перед именем: 14×14 с зазором 2px,
+  // по вертикали центрируется к строке чипа.
+  .task__tag-icon {
+    width: 14px;
+    height: 14px;
+    margin-right: 2px;
+    vertical-align: -2px;
+  }
+
   &::after {
     content: '';
     position: absolute;

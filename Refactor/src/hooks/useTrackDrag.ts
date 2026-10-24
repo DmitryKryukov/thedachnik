@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITrack } from '../types/track';
 import { startDragAutoScroll } from './dragAutoScroll';
 
-interface TrackDragInfo {
-  track: ITrack;
+interface ColumnDragInfo<T> {
+  entity: T;
   width: number;
-  // Расстояние от верха заголовка трека до низа кнопки «Добавить задачу»,
-  // измеренное на треке доски: потолок высоты госта при перетягивании.
+  // Расстояние от верха заголовка колонки до низа кнопки «Добавить задачу»,
+  // измеренное на колонке доски: потолок высоты госта при перетягивании.
   maxHeight: number | null;
   x: number;
   y: number;
@@ -25,21 +25,39 @@ function rotationAngle(dx: number): number {
   return Math.max(-MAX_ROTATE_DEG, Math.min(MAX_ROTATE_DEG, angle));
 }
 
-interface UseTrackDragOptions {
-  onMoveTrack: (trackId: string, targetIndex: number) => void;
-  onDuplicateTrack: (track: ITrack, targetIndex: number) => void;
+// Общий драг колонок ленты: треки (селектор по data-track-id) и теги
+// (колонки тег-разреза без «Без тегов» — селектор передаётся вызывающим).
+interface UseColumnDragOptions<T> {
+  onMove: (entity: T, targetIndex: number) => void;
+  onDuplicate: (entity: T, targetIndex: number) => void;
   // Дублирование с зажатым альтом: выключается свитчем
   // «Дублировать с зажатым альтом» в настройках — тогда альт-драг
-  // переносит трек как обычный драг.
+  // переносит колонку как обычный драг.
   allowAltDuplicate?: boolean;
+  // Дубль-ярлык с зажатым Alt+Shift: копия сущности без копирования
+  // содержимого (у тегов задачи получают дополнительный тег). Когда
+  // свитч выключен, Alt+Shift ведёт себя как обычный альт-дубль.
+  allowShortcutDuplicate?: boolean;
+  onShortcutDuplicate?: (entity: T, targetIndex: number) => void;
+  /** Селектор колонок-целей: считаются середины этих элементов. */
+  columnSelector: string;
+  rootSelector?: string;
+  headerSelector?: string;
+  addTaskSelector?: string;
 }
 
-export function useTrackDrag({
-  onMoveTrack,
-  onDuplicateTrack,
+export function useTrackDrag<T = ITrack>({
+  onMove,
+  onDuplicate,
   allowAltDuplicate = true,
-}: UseTrackDragOptions) {
-  const [drag, setDrag] = useState<TrackDragInfo | null>(null);
+  allowShortcutDuplicate = false,
+  onShortcutDuplicate,
+  columnSelector,
+  rootSelector = '.track',
+  headerSelector = '.track__header',
+  addTaskSelector = '.track__add-task',
+}: UseColumnDragOptions<T>) {
+  const [drag, setDrag] = useState<ColumnDragInfo<T> | null>(null);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [duplicateIndex, setDuplicateIndex] = useState<number | null>(null);
   const [isCopy, setIsCopy] = useState(false);
@@ -47,48 +65,45 @@ export function useTrackDrag({
   const cleanupRef = useRef<(() => void) | null>(null);
   const lastDragEndRef = useRef(0);
 
-  const computeTargetIndex = useCallback((x: number, trackEl: HTMLElement) => {
+  const computeTargetIndex = useCallback((x: number, columnEl: HTMLElement) => {
     let index = 0;
-    for (const el of document.querySelectorAll<HTMLElement>(
-      '.tracks > [data-track-id]',
-    )) {
-      if (el === trackEl) continue;
+    for (const el of document.querySelectorAll<HTMLElement>(columnSelector)) {
+      if (el === columnEl) continue;
       const rect = el.getBoundingClientRect();
       if (x > rect.left + rect.width / 2) index += 1;
     }
     return index;
-  }, []);
+  }, [columnSelector]);
 
-  const computeDuplicateIndex = useCallback((x: number, trackEl: HTMLElement) => {
+  const computeDuplicateIndex = useCallback((x: number, columnEl: HTMLElement) => {
     let index = 0;
-    for (const el of document.querySelectorAll<HTMLElement>(
-      '.tracks > [data-track-id]',
-    )) {
+    for (const el of document.querySelectorAll<HTMLElement>(columnSelector)) {
       const rect = el.getBoundingClientRect();
-      if (el === trackEl) {
-        if (x > rect.left + rect.width / 2) index += 1;
+      const past = x > rect.left + rect.width / 2;
+      if (el === columnEl) {
+        if (past) index += 1;
         continue;
       }
-      if (x > rect.left + rect.width / 2) index += 1;
+      if (past) index += 1;
     }
     return index;
-  }, []);
+  }, [columnSelector]);
 
-  const startTrackDrag = useCallback(
-    (event: ReactPointerEvent<HTMLElement>, track: ITrack) => {
+  const startDrag = useCallback(
+    (event: ReactPointerEvent<HTMLElement>, entity: T) => {
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
       if (target.closest('button, input, a')) return;
-      const header = target.closest('.track__header');
+      const header = target.closest(headerSelector);
       if (!header) return;
-      const trackEl = header.closest<HTMLElement>('.track');
-      if (!trackEl) return;
+      const columnEl = header.closest<HTMLElement>(rootSelector);
+      if (!columnEl) return;
 
-      const rect = trackEl.getBoundingClientRect();
+      const rect = columnEl.getBoundingClientRect();
       const startX = event.clientX;
       const startY = event.clientY;
       let moved = false;
-      let pointer = { clientX: startX, clientY: startY, altKey: event.altKey };
+      let pointer = { clientX: startX, clientY: startY, altKey: event.altKey, shiftKey: event.shiftKey };
       let stopAutoScroll: (() => void) | undefined;
 
       const finish = () => {
@@ -111,7 +126,7 @@ export function useTrackDrag({
       };
 
       const handleMove = (e: PointerEvent) => {
-        pointer = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
+        pointer = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey, shiftKey: e.shiftKey };
         if (!moved) {
           if (
             Math.hypot(e.clientX - startX, e.clientY - startY) <
@@ -122,13 +137,13 @@ export function useTrackDrag({
           moved = true;
           document.body.classList.add('is-dragging');
           document.body.classList.toggle('is-alt-copy', allowAltDuplicate && event.altKey);
-          const addTask = trackEl.querySelector<HTMLElement>('.track__add-task');
+          const addTask = columnEl.querySelector<HTMLElement>(addTaskSelector);
           const maxHeight = addTask
             ? addTask.getBoundingClientRect().bottom -
               header.getBoundingClientRect().top
             : null;
           setDrag({
-            track,
+            entity,
             width: rect.width,
             maxHeight,
             x: e.clientX,
@@ -154,9 +169,9 @@ export function useTrackDrag({
       const updateTarget = () => {
         const altActive = allowAltDuplicate && pointer.altKey;
         document.body.classList.toggle('is-alt-copy', altActive);
-        setTargetIndex(computeTargetIndex(pointer.clientX, trackEl));
+        setTargetIndex(computeTargetIndex(pointer.clientX, columnEl));
         setDuplicateIndex(
-          altActive ? computeDuplicateIndex(pointer.clientX, trackEl) : null,
+          altActive ? computeDuplicateIndex(pointer.clientX, columnEl) : null,
         );
         setIsCopy(altActive);
       };
@@ -165,10 +180,12 @@ export function useTrackDrag({
         finish();
         if (moved) {
           lastDragEndRef.current = Date.now();
-          if (allowAltDuplicate && e.altKey) {
-            onDuplicateTrack(track, computeDuplicateIndex(e.clientX, trackEl));
+          if (allowAltDuplicate && e.altKey && e.shiftKey && allowShortcutDuplicate && onShortcutDuplicate) {
+            onShortcutDuplicate(entity, computeDuplicateIndex(e.clientX, columnEl));
+          } else if (allowAltDuplicate && e.altKey) {
+            onDuplicate(entity, computeDuplicateIndex(e.clientX, columnEl));
           } else {
-            onMoveTrack(track.id, computeTargetIndex(e.clientX, trackEl));
+            onMove(entity, computeTargetIndex(e.clientX, columnEl));
           }
         }
         reset();
@@ -181,12 +198,13 @@ export function useTrackDrag({
 
       const handleModifiers = (e: KeyboardEvent) => {
         pointer.altKey = e.altKey;
-        if (moved && e.key === 'Alt') updateTarget();
+        pointer.shiftKey = e.shiftKey;
+        if (moved && (e.key === 'Alt' || e.key === 'Shift')) updateTarget();
       };
 
-      // Esc во время перетаскивания отменяет перенос трека: трек остаётся
-      // там, где был, точка undo/redo не создаётся. Метка lastDragEndRef
-      // гасит последующий клик по заголовку, чтобы он не открыл модалку трека.
+      // Esc во время перетаскивания отменяет перенос: колонка остаётся
+      // там, где была, точка undo/redo не создаётся. Метка lastDragEndRef
+      // гасит последующий клик по заголовку, чтобы он не открыл модалку.
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key !== 'Escape') { handleModifiers(e); return; }
         e.preventDefault();
@@ -202,7 +220,8 @@ export function useTrackDrag({
       document.addEventListener('keyup', handleModifiers);
       cleanupRef.current = finish;
     },
-    [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex, allowAltDuplicate],
+    [onMove, onDuplicate, onShortcutDuplicate, computeTargetIndex, computeDuplicateIndex, allowAltDuplicate,
+      allowShortcutDuplicate, columnSelector, rootSelector, headerSelector, addTaskSelector],
   );
 
   useEffect(() => () => cleanupRef.current?.(), []);
@@ -212,5 +231,5 @@ export function useTrackDrag({
     [],
   );
 
-  return { drag, targetIndex, duplicateIndex, isCopy, ghostRef, startTrackDrag, wasDragging };
+  return { drag, targetIndex, duplicateIndex, isCopy, ghostRef, startDrag, wasDragging };
 }

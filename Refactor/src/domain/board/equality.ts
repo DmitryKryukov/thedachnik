@@ -1,5 +1,6 @@
 import { DEFAULT_TASK_PRIORITY, DEFAULT_TASK_TYPE, type ITask } from '../../types/task';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 import type { BoardState } from './types';
 
 // Persisted entity data consists of primitives, records, arrays and Dates.
@@ -35,10 +36,17 @@ function sameTrack(a: ITrack, b: ITrack): boolean {
   return a === b || sameData(normalized(a), normalized(b));
 }
 
+function sameTag(a: ITag, b: ITag): boolean {
+  const normalized = (tag: ITag) => ({ ...tag, completeOnAdd: !!tag.completeOnAdd, archived: !!tag.archived });
+  return a === b || sameData(normalized(a), normalized(b));
+}
+
 export function sameBoard(a: BoardState, b: BoardState): boolean {
   return a === b || (a.tasks.length === b.tasks.length && a.tracks.length === b.tracks.length &&
+    a.tags.length === b.tags.length &&
     a.tasks.every((task, index) => sameTask(task, b.tasks[index])) &&
-    a.tracks.every((track, index) => sameTrack(track, b.tracks[index])));
+    a.tracks.every((track, index) => sameTrack(track, b.tracks[index])) &&
+    a.tags.every((tag, index) => sameTag(tag, b.tags[index])));
 }
 
 export function isSameTaskOrder(a: ITask[], b: ITask[]): boolean {

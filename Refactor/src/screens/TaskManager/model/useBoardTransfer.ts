@@ -12,7 +12,7 @@ export function useBoardTransfer(board: BoardApi) {
   const { read, execute } = board;
   const exportBoard = useCallback(() => {
     const current = exportableBoard(read());
-    downloadBoard('Thedachnik', serializeBoard(current.tracks, current.tasks));
+    downloadBoard('Thedachnik', serializeBoard(current.tracks, current.tasks, current.tags));
   }, [read]);
   const importBoard = useCallback((file: File) => {
     void readBoardFileDetailed(file).then((result) => {
@@ -32,7 +32,11 @@ export function useBoardTransfer(board: BoardApi) {
     const current = exportableBoard(read());
     const track = current.tracks.find((item) => item.name === 'Резерв');
     if (!track) { showToast(t('toast.reserveNotFound')); return; }
-    const content = serializeBoard([track], current.tasks.filter((task) => task.trackId === track.id));
+    const tasks = current.tasks.filter((task) => task.trackId === track.id);
+    // Справочник резерва — только теги его задач, без архивных.
+    const used = new Set(tasks.flatMap((task) => task.tags ?? []).map((tag) => tag.toLowerCase()));
+    const content = serializeBoard([track], tasks,
+      current.tags.filter((tag) => !tag.archived && used.has(tag.name.toLowerCase())));
     if (!isFileSystemAccessSupported()) {
       downloadBoard('Rezerv', content); showToast(t('toast.downloadHint')); return;
     }

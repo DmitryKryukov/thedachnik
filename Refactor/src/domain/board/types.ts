@@ -1,9 +1,11 @@
 import type { ITask } from '../../types/task';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 
 export interface BoardState {
   tasks: ITask[];
   tracks: ITrack[];
+  tags: ITag[];
 }
 
 export type BoardUpdate = (board: BoardState) => BoardState;
@@ -14,7 +16,10 @@ export type BoardOperation =
   | 'updateTask' | 'cutValue' | 'createTrack' | 'archiveTask'
   | 'toggleStatus' | 'cutTask' | 'pasteTask' | 'cutTasks' | 'pasteTasks'
   | 'renameTrack' | 'excludeTrackFromCuts' | 'sortTasks'
-  | 'archiveTrack' | 'archiveTasks' | 'archiveAll' | 'deleteArchive';
+  | 'archiveTrack' | 'archiveTasks' | 'archiveAll' | 'deleteArchive'
+  | 'createTag' | 'updateTag' | 'moveTag' | 'duplicateTag' | 'stripTag'
+  | 'shortcutDuplicateTag'
+  | 'archiveTag' | 'archiveTagTasks' | 'cutTagTasks' | 'pasteTagTasks';
 
 // An anchor belongs to the visible instance, but identifies a real entity in
 // the full board. Hidden cards never change the meaning of before/after.

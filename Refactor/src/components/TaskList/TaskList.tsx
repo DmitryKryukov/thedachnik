@@ -3,11 +3,14 @@ import { ITask } from '../../types/task';
 import { EmptyState } from './EmptyState';
 import { TaskItem } from './TaskItem';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 
 interface TaskListProps {
   tasks: ITask[];
   /** Track metadata is supplied only for alternative cuts. */
   tracks?: ITrack[];
+  /** Сущности тегов: иконки чипов в карточках задачи. */
+  tags?: ITag[];
   emptyMessage?: string;
   draggingTaskId?: string | null;
   taskDropTarget?: { taskId: string; isEnd: boolean } | null;
@@ -20,6 +23,7 @@ interface TaskListProps {
 export function TaskList({
   tasks,
   tracks,
+  tags,
   emptyMessage,
   draggingTaskId,
   taskDropTarget = null,
@@ -45,6 +49,7 @@ export function TaskList({
             key={task.id}
             task={task}
             track={tracks?.find((track) => track.id === task.trackId)}
+            tags={tags}
             draggingTaskId={draggingTaskId}
             dropGapClass={getDropGapClass(task.id)}
             onEdit={onEdit}

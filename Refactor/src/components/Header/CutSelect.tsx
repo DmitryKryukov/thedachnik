@@ -6,9 +6,9 @@ import { SegmentedControl, type SegmentActivation } from '../SegmentedControl/Se
 import { Tooltip } from '../Tooltip/Tooltip';
 import {
   IconBrand,
-  IconCheckmarkBold,
   IconConstructor,
   IconCourierBackpack,
+  IconSaw,
   IconViewCarousel,
 } from '../Icons';
 
@@ -38,7 +38,7 @@ const CUT_ICONS: Record<TaskCut, ComponentType<SVGProps<SVGSVGElement>>> = {
 
 // Переключатель разрезов списка задач — чипы-радио в группе-контейнере
 // в шапке (по макету: иконка + подпись, активный чип выделен подложкой),
-// справа — свитч «Скрыть выполненные» с галочкой. Выбор применяется
+// справа — свитч «Скрыть выполненные» с пилой. Выбор применяется
 // сразу и персистится вызовом onChange. На пустой доске (нет треков
 // и задач) панель не выводится содержимо: она прозрачна и некликабельна
 // и появляется из прозрачности после появления доски.
@@ -62,7 +62,7 @@ export function CutSelect({
           return { value: cut, label: t(CUT_LABELS[cut]), icon: <Icon /> };
         })} />
       {/* Подсказка под свитчем (хвост вверх) с кейкапами хоткея: кликабельна
-          вся группа «галочка + свитч», тултип центрируется по ней со сдвигом
+          вся группа «пила + свитч», тултип центрируется по ней со сдвигом
           12px вправо. */}
       <Tooltip label={t('cut.hideCompleted')} keys={['shift', 'h']} placement="bottom" offsetX={12}>
         <button
@@ -73,7 +73,7 @@ export function CutSelect({
           className={`cut-toggle${hideCompleted ? ' cut-toggle--on' : ''}`}
           onClick={() => onHideCompletedChange(!hideCompleted)}
         >
-          <IconCheckmarkBold className="cut-toggle__icon" />
+          <IconSaw className="cut-toggle__icon" />
           <span className="cut-toggle__track" aria-hidden="true">
             <span className="cut-toggle__thumb" />
           </span>

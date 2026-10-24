@@ -7,6 +7,7 @@ const definitions = {
   cut: [loadTaskCut, saveTaskCut],
   hideCompleted: [loadHideCompleted, saveHideCompleted],
   altDuplicateEnabled: [settings.loadAltDuplicateEnabled, settings.saveAltDuplicateEnabled],
+  shortcutDuplicateEnabled: [settings.loadShortcutDuplicateEnabled, settings.saveShortcutDuplicateEnabled],
   shiftMergeEnabled: [settings.loadShiftMergeEnabled, settings.saveShiftMergeEnabled],
   cmdAddEnabled: [settings.loadCmdAddEnabled, settings.saveCmdAddEnabled],
   cmdToggleEmptyCutsEnabled: [settings.loadCmdToggleEmptyCutsEnabled, settings.saveCmdToggleEmptyCutsEnabled],
@@ -19,6 +20,7 @@ export interface BoardPreferences {
   cut: TaskCut;
   hideCompleted: boolean;
   altDuplicateEnabled: boolean;
+  shortcutDuplicateEnabled: boolean;
   shiftMergeEnabled: boolean;
   cmdAddEnabled: boolean;
   showEmptyCutSections: boolean;
@@ -32,6 +34,7 @@ export function useBoardPreferences() {
     values: {
       cut: definitions.cut[0](), hideCompleted: definitions.hideCompleted[0](),
       altDuplicateEnabled: definitions.altDuplicateEnabled[0](),
+      shortcutDuplicateEnabled: definitions.shortcutDuplicateEnabled[0](),
       shiftMergeEnabled: definitions.shiftMergeEnabled[0](), cmdAddEnabled: definitions.cmdAddEnabled[0](),
       showEmptyCutSections: definitions.showEmptyCutSections[0](),
       cmdToggleEmptyCutsEnabled: definitions.cmdToggleEmptyCutsEnabled[0](),

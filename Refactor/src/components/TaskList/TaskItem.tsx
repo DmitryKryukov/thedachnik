@@ -2,10 +2,13 @@ import type { MouseEvent, PointerEvent } from 'react';
 import { ITask } from '../../types/task';
 import { TaskCard } from './TaskCard';
 import type { ITrack } from '../../types/track';
+import type { ITag } from '../../types/tag';
 
 interface TaskItemProps {
   task: ITask;
   track?: ITrack;
+  /** Сущности тегов: иконки чипов в карточке. */
+  tags?: ITag[];
   draggingTaskId?: string | null;
   dropGapClass?: string;
   onEdit: (task: ITask) => void;
@@ -17,6 +20,7 @@ interface TaskItemProps {
 export function TaskItem({
   task,
   track,
+  tags,
   draggingTaskId,
   dropGapClass = '',
   onEdit,
@@ -48,7 +52,7 @@ export function TaskItem({
       onPointerDown={(event) => onCardPointerDown?.(event, task)}
       onContextMenu={(event) => onContextMenu?.(event, task)}
     >
-      <TaskCard task={task} track={track} onToggleStatus={onToggleStatus} />
+      <TaskCard task={task} track={track} tags={tags} onToggleStatus={onToggleStatus} />
     </li>
   );
 }

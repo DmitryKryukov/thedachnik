@@ -15,7 +15,7 @@ export async function beginServer() {
 // Each test has its own Chromium process and ephemeral context. Reload keeps
 // state, while subsequent tests cannot inherit cookies or localStorage.
 export async function useTestPage(t, {
-  baseURL, tasks = [], tracks = [], settings = {}, theme = 'light', motion = false,
+  baseURL, tasks = [], tracks = [], tags = [], settings = {}, theme = 'light', motion = false,
   width = 1440, height = 1000, username = 'Browser QA',
   readySelector = '.main-header', storage = 'board',
 } = {}) {
@@ -26,7 +26,7 @@ export async function useTestPage(t, {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   t.after(() => assert.deepEqual(errors, [], 'нет исключений React/браузера'));
-  await page.addInitScript(({ tasks, tracks, settings, theme, motion, username, storage }) => {
+  await page.addInitScript(({ tasks, tracks, tags, settings, theme, motion, username, storage }) => {
     if (localStorage.getItem('dk_browser_test_seeded')) return;
     localStorage.setItem('dk_browser_test_seeded', 'true');
     localStorage.setItem('dk_user', JSON.stringify({ name: username, password: '123' }));
@@ -35,13 +35,15 @@ export async function useTestPage(t, {
     if (storage === 'legacy') {
       localStorage.setItem('dk_tracks', JSON.stringify(tracks));
       localStorage.setItem('tasks', JSON.stringify(tasks));
+    } else if (tags.length) {
+      localStorage.setItem('dk_board', JSON.stringify({ version: 2, tracks, tasks, tags }));
     } else {
       localStorage.setItem('dk_board', JSON.stringify({ version: 1, tracks, tasks }));
     }
     localStorage.setItem('dk_theme', theme);
     localStorage.setItem('dk_motion_enabled', String(motion));
     for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, String(value));
-  }, { tasks, tracks, settings, theme, motion, username, storage });
+  }, { tasks, tracks, tags, settings, theme, motion, username, storage });
   try {
     await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 10000 });
   } catch (error) {

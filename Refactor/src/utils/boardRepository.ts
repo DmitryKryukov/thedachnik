@@ -5,7 +5,7 @@ import { allowStorageWrites, protectStorageKey, readStorageValue, writeStorageVa
 
 export const BOARD_STORAGE_KEY = 'dk_board';
 export interface BoardLoadResult { board: BoardState; error?: unknown; migrated: boolean }
-const emptyBoard = (): BoardState => ({ tracks: [], tasks: [] });
+const emptyBoard = (): BoardState => ({ tracks: [], tasks: [], tags: [] });
 
 function failed(error: unknown): BoardLoadResult {
   protectStorageKey(BOARD_STORAGE_KEY, error);
@@ -40,5 +40,5 @@ export function loadBoard(): BoardLoadResult {
 
 export function saveBoard(board: BoardState, recover = false) {
   if (recover) allowStorageWrites(BOARD_STORAGE_KEY);
-  return writeStorageValue(BOARD_STORAGE_KEY, serializeBoard(board.tracks, board.tasks));
+  return writeStorageValue(BOARD_STORAGE_KEY, serializeBoard(board.tracks, board.tasks, board.tags));
 }

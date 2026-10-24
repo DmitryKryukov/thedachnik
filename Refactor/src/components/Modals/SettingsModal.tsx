@@ -24,6 +24,7 @@ interface SettingsModalProps {
   markCopyOnDuplicate: boolean;
   saveTaskDraftOnClose: boolean;
   altDuplicateEnabled: boolean;
+  shortcutDuplicateEnabled: boolean;
   shiftMergeEnabled: boolean;
   cmdAddEnabled: boolean;
   showEmptyCutSections: boolean;
@@ -32,6 +33,7 @@ interface SettingsModalProps {
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSaveTaskDraftOnCloseChange: (value: boolean) => void;
   onAltDuplicateEnabledChange: (value: boolean) => void;
+  onShortcutDuplicateEnabledChange: (value: boolean) => void;
   onShiftMergeEnabledChange: (value: boolean) => void;
   onCmdAddEnabledChange: (value: boolean) => void;
   onShowEmptyCutSectionsChange: (value: boolean) => void;
@@ -48,6 +50,7 @@ export function SettingsModal({
   markCopyOnDuplicate,
   saveTaskDraftOnClose,
   altDuplicateEnabled,
+  shortcutDuplicateEnabled,
   shiftMergeEnabled,
   cmdAddEnabled,
   showEmptyCutSections,
@@ -56,6 +59,7 @@ export function SettingsModal({
   onMarkCopyOnDuplicateChange,
   onSaveTaskDraftOnCloseChange,
   onAltDuplicateEnabledChange,
+  onShortcutDuplicateEnabledChange,
   onShiftMergeEnabledChange,
   onCmdAddEnabledChange,
   onShowEmptyCutSectionsChange,
@@ -165,6 +169,27 @@ export function SettingsModal({
                 name="checkbox-alt-duplicate"
                 checked={altDuplicateEnabled}
                 onChange={(event) => onAltDuplicateEnabledChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row settings-row--dim">
+              <label
+                className="settings-row__label settings-row__label--with-icon"
+                htmlFor="js-checkbox-shortcut-duplicate"
+              >
+                {t('settings.toggleShortcuts')}
+                <IconOption className="settings-row__option-icon" />
+                <IconShift className="settings-row__option-icon" />
+              </label>
+              <input
+                id="js-checkbox-shortcut-duplicate"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-shortcut-duplicate"
+                checked={shortcutDuplicateEnabled}
+                onChange={(event) => onShortcutDuplicateEnabledChange(event.target.checked)}
               />
             </div>
 

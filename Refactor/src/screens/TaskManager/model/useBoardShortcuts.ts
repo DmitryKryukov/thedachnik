@@ -11,6 +11,7 @@ interface BoardShortcutActions {
   onHideCompleted: (value: boolean) => void;
   onNewTask: () => void;
   onNewTrack: () => void;
+  onNewTag: () => void;
   onReserveExport: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -32,7 +33,9 @@ export function useBoardShortcuts(actions: BoardShortcutActions) {
       }
       if (!hotkeysEnabled || command || event.altKey) return;
       const bindings: Record<string, () => void> = {
-        KeyT: actions.onNewTrack, KeyN: actions.onNewTask, KeyS: actions.onReserveExport,
+        // Shift+T контекстный: в разрезе тегов создаёт тег, иначе — трек.
+        KeyT: actions.cut === 'tag' ? actions.onNewTag : actions.onNewTrack,
+        KeyN: actions.onNewTask, KeyS: actions.onReserveExport,
         KeyC: () => actions.onCut(TASK_CUTS[(TASK_CUTS.indexOf(actions.cut) + 1) % TASK_CUTS.length]),
         KeyH: () => actions.onHideCompleted(!actions.hideCompleted),
       };
