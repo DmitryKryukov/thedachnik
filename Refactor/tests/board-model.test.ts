@@ -40,7 +40,7 @@ test('semantic no-op preserves both undo and redo branches', () => {
 test('saving an untouched imported task does not turn form normalization into an edit', () => {
   const before = createHistory(board([task('one', 'A', { title: ' one ', description: ' description ' })]));
   const saved = commitBoard(before, taskCommands.update('one', {
-    title: 'one', description: 'description', type: 'new-component', priority: 'normal', assignees: [], tags: [],
+    title: 'one', description: 'description', priority: 'normal', assignees: [], tags: [],
   }), 'updateTask');
   assert.equal(saved, before);
   assert.equal(saved.board.tasks[0].title, ' one ');

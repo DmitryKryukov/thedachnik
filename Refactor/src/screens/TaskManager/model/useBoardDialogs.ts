@@ -17,7 +17,7 @@ import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
 
 type EntityDialog = { kind: 'closed' }
-  | { kind: 'createTask'; trackId: string; prefill?: Partial<TaskDraft> }
+  | { kind: 'createTask'; trackId?: string; prefill?: Partial<TaskDraft> }
   | { kind: 'editTask'; taskId: string; fromFocus: boolean }
   | { kind: 'createTrack' } | { kind: 'editTrack'; trackId: string }
   | { kind: 'createTag' } | { kind: 'editTag'; tagName: string };
@@ -32,13 +32,17 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
   const closeUtility = useCallback(() => setUtility(null), []);
   const openTrack = () => setEntity({ kind: 'createTrack' });
   const openTask = (trackId?: string) => {
-    const track = board.read().tracks.find((item) => !item.archived && (!trackId || item.id === trackId));
-    if (!track) { openTrack(); return; }
-    setEntity({ kind: 'createTask', trackId: track.id });
+    const tracks = board.read().tracks;
+    if (trackId) {
+      if (!tracks.some((track) => !track.archived && track.id === trackId)) { openTrack(); return; }
+      setEntity({ kind: 'createTask', trackId });
+      return;
+    }
+    if (!tracks.some((track) => !track.archived)) { openTrack(); return; }
+    setEntity({ kind: 'createTask' });
   };
   const openTaskInSection = (section: CutSection, cut: TaskCut) => {
-    const track = board.read().tracks.find((item) => !item.archived);
-    if (!track) { openTrack(); return; }
+    if (!board.read().tracks.some((track) => !track.archived)) { openTrack(); return; }
     const value = cutSectionValue(cut, section.key);
     let prefill: Partial<TaskDraft> = {};
     if (section.key !== CUT_NONE_KEY && value !== null) {
@@ -46,7 +50,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       if (cut === 'tag') prefill = { tags: [section.title] };
       if (cut === 'type') prefill = { type: value as TaskType };
     }
-    setEntity({ kind: 'createTask', trackId: track.id, prefill });
+    setEntity({ kind: 'createTask', prefill });
   };
   const editTask = (task: ITask, fromFocus = false) => setEntity({ kind: 'editTask', taskId: task.id, fromFocus });
   const editTrack = (track: ITrack) => setEntity({ kind: 'editTrack', trackId: track.id });
@@ -55,7 +59,9 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
 
   const saveTask = (draft: TaskDraft, keepOpen: boolean) => {
     if (entity.kind === 'createTask') {
-      const task = taskFromDraft(draft, entity.trackId, crypto.randomUUID(), new Date(), t('taskModal.titleNew'));
+      const trackId = draft.trackId || entity.trackId
+        || board.read().tracks.find((track) => !track.archived)?.id || '';
+      const task = taskFromDraft(draft, trackId, crypto.randomUUID(), new Date(), t('taskModal.titleNew'));
       if (!board.execute(taskCommands.create(task), 'createTask')) return;
       showToast(t('toast.taskCreated'));
       if (keepOpen) setEntity({ kind: 'editTask', taskId: task.id, fromFocus: false });
@@ -75,6 +81,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
   const taskProps: ComponentProps<typeof TaskModal> = {
     open: entity.kind === 'createTask' || entity.kind === 'editTask',
     task: entity.kind === 'editTask' ? board.state.tasks.find((task) => task.id === entity.taskId) ?? null : null,
+    tracks: board.state.tracks,
+    targetTrackId: entity.kind === 'createTask' ? entity.trackId : undefined,
     prefill: entity.kind === 'createTask' ? entity.prefill : undefined,
     instantOverlay: entity.kind === 'editTask' && entity.fromFocus,
     saveTaskDraftOnClose, onClose: closeEntity,

@@ -1,4 +1,4 @@
-import { DEFAULT_TASK_PRIORITY, DEFAULT_TASK_TYPE, type ITask } from '../../types/task';
+import { DEFAULT_TASK_PRIORITY, type ITask } from '../../types/task';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
 import type { BoardState } from './types';
@@ -25,7 +25,7 @@ function sameData(a: unknown, b: unknown): boolean {
 export function sameTask(a: ITask, b: ITask): boolean {
   const normalized = (task: ITask) => ({ ...task,
     title: task.title.trim(), description: task.description.trim(),
-    type: task.type ?? DEFAULT_TASK_TYPE, priority: task.priority ?? DEFAULT_TASK_PRIORITY,
+    type: task.type, priority: task.priority ?? DEFAULT_TASK_PRIORITY,
     assignees: task.assignees ?? [], tags: task.tags ?? [], archived: !!task.archived });
   return a === b || sameData(normalized(a), normalized(b));
 }

@@ -28,10 +28,11 @@ async function settings(page) {
   await page.locator('.user-menu__item', { hasText: 'Настройки' }).click();
 }
 
-for (const [cut, all, other] of [['assignee', 5, 'type'], ['type', 6, 'tag'], ['tag', 3, 'assignee']]) {
+for (const [cut, all, other] of [['assignee', 5, 'type'], ['type', 7, 'tag'], ['tag', 3, 'assignee']]) {
   // Секция «Без …» видима всегда, даже пустая: при скрытии пустых колонок
-  // остаётся «Без …» плюс секции с задачами (у type секции «Без …» нет).
-  const hidden = cut === 'type' ? 1 : 2;
+  // остаётся «Без …» плюс секции с видимыми задачами (у type — «Без типа»
+  // и секция типа задачи 'open').
+  const hidden = 2;
   for (const baseline of [true, false]) {
     test(`Cmd-click in ${cut}, baseline=${baseline}: invert, repeat, restore and reload`, async (t) => {
       const page = await setup(t, { dk_show_empty_cut_sections: baseline });
@@ -74,35 +75,35 @@ test('new switch applies immediately, persists, and global setting changes reset
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.main-header').waitFor();
   await select(page, 'type', true);
-  await count(page, 6);
+  await count(page, 7);
   await settings(page);
   assert.equal(await toggle.isChecked(), false);
   await toggle.check();
   await page.keyboard.press('Escape');
   await select(page, 'type', true);
-  await count(page, 1);
+  await count(page, 2);
   await settings(page);
   await page.locator('#js-checkbox-show-empty-cuts').uncheck();
   await page.keyboard.press('Escape');
-  await count(page, 1);
+  await count(page, 2);
   await settings(page);
   await page.locator('#js-checkbox-show-empty-cuts').check();
   await page.keyboard.press('Escape');
-  await count(page, 6);
+  await count(page, 7);
   assert.equal(await page.evaluate(() => localStorage.getItem('dk_cmd_toggle_empty_cuts_enabled')), 'true');
 });
 
 test('Cmd is independent of feature hotkeys and keyboard navigation restores the baseline', async (t) => {
   const page = await setup(t, { dk_hotkeys_enabled: false });
   await select(page, 'type', true);
-  await count(page, 1);
+  await count(page, 2);
   await select(page, 'assignee');
   await count(page, 5);
   await select(page, 'assignee', true);
   await count(page, 2);
   await chip(page, 'assignee').locator('input').focus();
   await page.keyboard.press('ArrowLeft');
-  await count(page, 6);
+  await count(page, 7);
 });
 
 test('temporary visibility preserves redo and repeated activation toggles once per click', async (t) => {
@@ -158,7 +159,7 @@ for (const baseline of [true, false]) {
 test('Shift+C restores the configured mode after a temporary Cmd override', async (t) => {
   const page = await setup(t);
   await select(page, 'type', true);
-  await count(page, 1);
+  await count(page, 2);
   await page.keyboard.press('Shift+KeyC');
   await count(page, 5);
   assert.equal(await chip(page, 'assignee').locator('input').isChecked(), true);

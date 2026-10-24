@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Assignee, DEFAULT_TASK_TYPE, ITask, TaskStatus } from '../../types/task';
+import { Assignee, ITask, TaskStatus } from '../../types/task';
 import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
@@ -21,8 +21,8 @@ export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
   const { t } = useTranslation();
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || t('task.untitled');
-  const typeLabel = t(`type.${task.type ?? DEFAULT_TASK_TYPE}`);
-  const TypeIcon = taskTypeIcons[task.type ?? DEFAULT_TASK_TYPE];
+  const typeLabel = task.type ? t(`type.${task.type}`) : t('cut.withoutType');
+  const TypeIcon = task.type ? taskTypeIcons[task.type] : null;
   const TrackIcon = track ? trackIconComponents[track.icon ?? 'folder'] : null;
 
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -111,7 +111,7 @@ export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
         </h3>
 
         <div className="task__type">
-          <TypeIcon className="task__type-icon icon-12" />
+          {TypeIcon && <TypeIcon className="task__type-icon icon-12" />}
           <span className="task__type-label">{typeLabel}</span>
           {track && TrackIcon && (
             <>

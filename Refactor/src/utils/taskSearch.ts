@@ -1,10 +1,8 @@
 import type { TranslationKey } from '../i18n/LangContext';
 import {
   DEFAULT_TASK_PRIORITY,
-  DEFAULT_TASK_TYPE,
   type ITask,
   type TaskPriority,
-  type TaskType,
 } from '../types/task';
 
 type Translate = (key: TranslationKey) => string;
@@ -26,7 +24,6 @@ export function matchesSearchQuery(
 
   if (groups.length === 0) return true;
 
-  const taskType: TaskType = task.type ?? DEFAULT_TASK_TYPE;
   const taskPriority: TaskPriority = task.priority ?? DEFAULT_TASK_PRIORITY;
 
   const haystack = [
@@ -34,11 +31,12 @@ export function matchesSearchQuery(
     task.description,
     ...(task.assignees ?? []),
     ...(task.tags ?? []),
-    taskType,
-    t(`type.${taskType}`),
+    task.type,
+    task.type ? t(`type.${task.type}`) : t('cut.withoutType'),
     taskPriority,
     t(`priority.${taskPriority}`),
   ]
+    .filter(Boolean)
     .join('\n')
     .toLowerCase();
 

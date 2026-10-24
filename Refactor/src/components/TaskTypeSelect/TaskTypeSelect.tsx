@@ -3,12 +3,12 @@ import type { KeyboardEvent } from 'react';
 import { TASK_TYPES, TaskType } from '../../types/task';
 import { useTranslation } from '../../i18n/LangContext';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
-import { IconChevronDown } from '../Icons';
+import { IconChevronDown, IconTrackPlaceholder } from '../Icons';
 import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
 
 interface TaskTypeSelectProps {
-  value: TaskType;
-  onChange: (value: TaskType) => void;
+  value: TaskType | undefined;
+  onChange: (value: TaskType | undefined) => void;
 }
 
 export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
@@ -31,7 +31,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [isOpen]);
 
-  const handleSelect = (type: TaskType) => {
+  const handleSelect = (type: TaskType | undefined) => {
     onChange(type);
     setIsOpen(false);
   };
@@ -43,7 +43,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
     }
   };
 
-  const SelectedIcon = taskTypeIcons[value];
+  const SelectedIcon = value ? taskTypeIcons[value] : null;
 
   return (
     <div className="task-type" ref={rootRef} onKeyDown={handleKeyDown}>
@@ -54,8 +54,12 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
       >
-        <SelectedIcon className="task-type__trigger-icon" />
-        <span className="task-type__trigger-label">{t(`type.${value}`)}</span>
+        {SelectedIcon
+          ? <SelectedIcon className="task-type__trigger-icon" />
+          : <IconTrackPlaceholder className="task-type__trigger-icon task-type__trigger-icon--placeholder" />}
+        <span className="task-type__trigger-label">
+          {value ? t(`type.${value}`) : t('cut.withoutType')}
+        </span>
         <IconChevronDown className="task-type__chevron" />
       </button>
 
@@ -68,6 +72,25 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
           role="listbox"
           style={maxHeight !== null ? { maxHeight } : undefined}
         >
+          <li
+            key="cut.withoutType"
+            className="task-type__item"
+            role="option"
+            aria-selected={value === undefined}
+          >
+            <button
+              type="button"
+              className={`task-type__option${
+                value === undefined ? ' task-type__option--selected' : ''
+              }`}
+              onClick={() => handleSelect(undefined)}
+            >
+              <span className="task-type__option-icon" />
+              <span className="task-type__option-label">
+                {t('cut.withoutType')}
+              </span>
+            </button>
+          </li>
           {TASK_TYPES.map((type) => {
             const Icon = taskTypeIcons[type];
             return (

@@ -2,7 +2,7 @@ import type { HTMLAttributes, MouseEvent as ReactMouseEvent, PointerEvent, React
 import { Assignee, ITask, TaskCut, TaskType } from '../../types/task';
 import { ITrack, TrackSort } from '../../types/track';
 import type { ITag } from '../../types/tag';
-import type { CutSection } from '../../utils/taskCuts';
+import { CUT_NONE_KEY, type CutSection } from '../../utils/taskCuts';
 import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate, assigneeSectionColor } from '../../utils/assigneeAvatars';
@@ -102,7 +102,9 @@ export function TaskSection({
   // Иконка и портрет шапки выводятся по ключу секции; у секций «Без …»
   // их нет. Реестры те же, что у карточек и треков; у тегов — иконка
   // сущности.
-  const TypeIcon = cut === 'type' ? taskTypeIcons[section.key as TaskType] : null;
+  const TypeIcon = cut === 'type' && section.key !== CUT_NONE_KEY
+    ? taskTypeIcons[section.key as TaskType]
+    : null;
   const TagIcon = tag?.icon ? trackIconComponents[tag.icon] : null;
   const portrait =
     cut === 'assignee' ? assigneeAvatars[section.key as Assignee] : undefined;

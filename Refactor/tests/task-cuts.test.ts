@@ -36,6 +36,7 @@ const t = ((key: string) => {
   const dict: Record<string, string> = {
     'cut.withoutAssignee': 'Без исполнителя',
     'cut.withoutTags': 'Без тегов',
+    'cut.withoutType': 'Без типа',
     'type.new-component': 'Новый компонент',
     'type.docs': 'Документация',
     'type.epic': 'Эпик',
@@ -68,8 +69,8 @@ test('набор секций: «Без …» первая, справочник
   const type = buildCutSections('type', tracks, [], t).map((s) => s.key);
   assert.deepEqual(
     type,
-    ['new-component', 'improvement', 'tokens', 'docs', 'epic', 'other'],
-    'тип обязателен — секции «Без типа» в разрезе по типам нет',
+    [CUT_NONE_KEY, 'new-component', 'improvement', 'tokens', 'docs', 'epic', 'other'],
+    'тип опционален — «Без типа» первая, далее справочник',
   );
 
   const tag = buildCutSections('tag', tracks, [], t).map((s) => s.key);
@@ -113,6 +114,21 @@ test('дубли: задача с несколькими исполнителя�
   assert.equal(totals.get(CUT_NONE_KEY), 1);
 });
 
+test('задача без типа видима только в секции «Без типа»', () => {
+  const cut = 'type';
+  const sections = buildCutSections(cut, tracks, [], t);
+  const tasks = [task('typeless', {}), task('typed', { type: 'docs' })];
+  const instances = buildCutInstances(cut, sections, tasks);
+  assert.deepEqual(instances.get(CUT_NONE_KEY)?.map((x) => x.id), ['typeless']);
+  assert.deepEqual(instances.get('docs')?.map((x) => x.id), ['typed']);
+  assert.deepEqual(instances.get('new-component'), [], 'дефолтного типа у бестиповой задачи нет');
+
+  const totals = buildCutTotals(cut, sections, tasks);
+  assert.equal(totals.get(CUT_NONE_KEY), 1);
+  assert.equal(totals.get('docs'), 1);
+  assert.equal(totals.get('new-component'), 0);
+});
+
 test('перенос в другую секцию: значение источника удаляется, цель добавляется', () => {
   const cut = 'assignee';
   const from = section(cut, 'Ася');
@@ -146,6 +162,19 @@ test('перенос на «Без …»: единственное значен�
   const after = applyCutMove(before, 'moving', cut, from, to, 0);
   assert.equal(after.find((x) => x.id === 'moving')?.tags, undefined);
   assert.ok(matchesCut(after[0], cut, CUT_NONE_KEY));
+});
+
+test('перенос на «Без типа» стирает поле, обратно в тип — назначает', () => {
+  const cut = 'type';
+  const typed = task('moving', { type: 'docs' });
+  const from = section(cut, 'docs', [typed]);
+  const to = section(cut, CUT_NONE_KEY);
+  const after = applyCutMove([typed], 'moving', cut, from, to, 0);
+  assert.equal(after.find((x) => x.id === 'moving')?.type, undefined);
+  assert.ok(matchesCut(after[0], cut, CUT_NONE_KEY));
+
+  const back = applyCutMove(after, 'moving', cut, null, section(cut, 'epic'), 0);
+  assert.equal(back.find((x) => x.id === 'moving')?.type, 'epic');
 });
 
 test('перенос на «Без …» при нескольких значениях удаляет только инстанс', () => {
@@ -186,7 +215,7 @@ test('дроп на свою секцию и no-op возвращают исхо
   assert.equal(applyCutMove(empty, 'moving', cut, null, to, 0), empty);
 });
 
-test('смена типа — замена идентификатора, отсутствующий тип означает дефолт', () => {
+test('смена типа — замена идентификатора, «Без типа» стирает поле', () => {
   const cut = 'type';
   const docs = section(cut, 'docs');
   const epic = section(cut, 'epic');
@@ -195,20 +224,27 @@ test('смена типа — замена идентификатора, отс�
   const replaced = changeCutValue(moving, cut, docs, epic);
   assert.equal(replaced.type, 'epic');
 
-  // Задача без type в хранилище матчится с секцией дефолтного типа
-  // («Новый компонент») — так же, как её показывает TaskCard и находит поиск.
-  assert.ok(matchesCut(task('empty', {}), cut, 'new-component'));
+  // Задача без type в хранилище — «Без типа»: матчится только с
+  // постоянной секцией отсутствующего значения.
+  assert.ok(matchesCut(task('empty', {}), cut, CUT_NONE_KEY));
+  assert.ok(!matchesCut(task('empty', {}), cut, 'new-component'));
   assert.ok(!matchesCut(task('empty', {}), cut, 'docs'));
 
   // Фокус-дроп без источника на «Документацию» задачи без type — замена.
   const fromDefault = applyCutMove([task('empty', {})], 'empty', cut, null, docs, 0);
   assert.equal(fromDefault.find((x) => x.id === 'empty')?.type, 'docs');
 
-  // Фокус-дроп на секцию, где задача уже есть (дефолт) — no-op.
+  // changeCutValue с целью «Без типа» стирает поле, no-op при пустом.
+  const noneSection = section(cut, CUT_NONE_KEY);
+  assert.equal(changeCutValue(task('typed', { type: 'docs' }), cut, docs, noneSection).type, undefined);
+  const typeless = task('empty', {});
+  assert.equal(changeCutValue(typeless, cut, null, noneSection), typeless);
+
+  // Фокус-дроп на секцию, где задача уже есть («Без типа») — no-op.
   const unchanged = [task('empty', {})];
-  const noneSection: CutSection | null = null;
+  const noneTarget: CutSection | null = null;
   assert.equal(
-    applyCutMove(unchanged, 'empty', cut, noneSection, section(cut, 'new-component'), 0),
+    applyCutMove(unchanged, 'empty', cut, noneTarget, section(cut, CUT_NONE_KEY), 0),
     unchanged,
     'no-op возвращает исходный массив',
   );

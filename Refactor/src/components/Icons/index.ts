@@ -38,6 +38,7 @@ export { IconEpic } from './IconEpic';
 export { IconOther } from './IconOther';
 export { IconChevronRight } from './IconChevronRight';
 export { IconChevronDown } from './IconChevronDown';
+export { IconTrackPlaceholder } from './IconTrackPlaceholder';
 export { IconLink } from './IconLink';
 export { IconLinkOpen } from './IconLinkOpen';
 export { IconLinkOff } from './IconLinkOff';

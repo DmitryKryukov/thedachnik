@@ -42,6 +42,32 @@ test('автозавершение тега: перенос в колонку з
   assert.deepEqual(undone.tags, ['Дом']);
 });
 
+test('буфер в фокус-меню задачи: вырезать/копировать/вставить как в разрезе треков', async (t) => {
+  const page = await setup(t);
+  await switchToTags(page);
+  await column(page, 'Сад').locator('[data-task-id="t1"]').click({ button: 'right' });
+  await page.locator('.task-context-menu').waitFor();
+  assert.equal(await page.locator('.task-context-menu__item:has-text("Вырезать задачу")').count(), 1);
+  assert.equal(await page.locator('.task-context-menu__item:has-text("Вставить")').isDisabled(), true, 'без скопированной задачи «Вставить» задизейблена');
+  await page.keyboard.press('Escape');
+  await page.locator('.task-context-menu').waitFor({ state: 'detached' });
+
+  await column(page, 'Сад').locator('[data-task-id="t1"]').click({ button: 'right' });
+  await page.locator('.task-context-menu').waitFor();
+  await page.locator('.task-context-menu__item:has-text("Копировать")').click();
+  await page.locator('.task-context-menu').waitFor({ state: 'detached' });
+  await column(page, 'Сад').locator('[data-task-id="t2"]').click({ button: 'right' });
+  await page.locator('.task-context-menu').waitFor();
+  assert.equal(await page.locator('.task-context-menu__item:has-text("Вставить")').isDisabled(), false);
+  await page.locator('.task-context-menu__item:has-text("Вставить")').click();
+  await page.locator('.task-context-menu').waitFor({ state: 'detached' });
+  const stored = await readStoredBoard(page);
+  const copy = stored.tasks.find((task) => task.id !== 't1' && task.title === 'Полить');
+  assert.equal(copy.trackId, 'A', 'копия встаёт в трек задачи-цели');
+  assert.deepEqual(copy.tags, ['Сад'], 'копия хранит тэги скопированной задачи');
+  assert.equal(stored.tasks.findIndex((task) => task.id === 't2') + 1, stored.tasks.findIndex((task) => task.id === copy.id), 'копия стоит сразу после цели');
+});
+
 test('создание тега: кнопка колонки, числитель, тост и справочник', async (t) => {
   const page = await setup(t);
   await switchToTags(page);

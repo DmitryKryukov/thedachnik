@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
 
 function task(id, trackId) {
   return { id, title: id, trackId, description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', tags: ['длинный тэг '.repeat(30).trim()] };
@@ -108,4 +108,16 @@ test('выключенные Alt-дублирование и Shift-слияни�
   await drag(page, 'moving', 'A', { modifiers: ['Shift'] });
   assert.deepEqual(await order(page, 'A'), ['a1', 'a2', 'moving']);
   assert.equal(await page.locator('[data-task-id]').count(), initialTasks.length);
+});
+
+test('перенос в трек с автозавершением при «Скрывать завершённые» — в начало', async (t) => {
+  const page = await setup(t, {
+    settings: { dk_hide_completed: true },
+    tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B', completeOnMove: true }],
+    tasks: [task('moving', 'A'), task('b1', 'B'), task('b2', 'B')],
+  });
+  await drag(page, 'moving', 'B');
+  const stored = await readStoredBoard(page);
+  assert.equal(stored.tasks.find((x) => x.id === 'moving').status, 'Closed', 'автозавершение сработало в той же undo-точке');
+  assert.equal(stored.tasks.findIndex((x) => x.id === 'moving') < stored.tasks.findIndex((x) => x.id === 'b1'), true, 'задача стоит в начале трека-цели');
 });

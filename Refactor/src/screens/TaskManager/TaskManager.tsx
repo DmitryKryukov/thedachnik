@@ -115,7 +115,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onAvatarEmotionChange: setAvatarEmotion, onSave: onUpdateUser }} />
     <BoardDragLayer state={board.state} view={view} dragApi={drag} />
     <TaskFocusLayer state={board.state} focus={focus.state} cut={view.cut} drag={drag} onToggleStatus={toggleStatus}
-      menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut === 'track', onClose: focus.close,
+      menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut === 'track' || view.cut === 'tag', onClose: focus.close,
         onEdit: withFocus((task) => dialogs.editTask(task, true)), onCopy: withFocus(clipboard.copyTask),
         onCut: withFocus(clipboard.cutTask), onPaste: withFocus(clipboard.pasteTask), onDuplicate: withFocus(drag.duplicateTask),
         onArchive: withFocus((task) => {

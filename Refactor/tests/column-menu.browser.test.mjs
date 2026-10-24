@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
 
 const { setup } = createBrowserFixture({
   username: 'Menu QA', readySelector: '[data-task-id]',
@@ -9,6 +9,23 @@ const { setup } = createBrowserFixture({
     id, title: id, trackId: 'A', status: 'Open', description: '', assignees: ['Ася'],
     createdAt: '2026-10-22T00:00:00Z',
   })),
+});
+
+async function order(page, trackId) {
+  return page.locator(`[data-track-id="${trackId}"] [data-task-id]`).evaluateAll((els) => els.map((el) => el.dataset.taskId));
+}
+
+test('вставка задач из меню шапки кладёт их в начало целевой колонки', async (t) => {
+  const page = await setup(t);
+  await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
+  await page.locator('.track-menu__item:has-text("Копировать задачи")').click();
+  await page.locator('[data-track-id="B"] .track-header__menu-btn').click();
+  await page.locator('.track-menu__item:has-text("Вставить задачи")').click();
+  assert.deepEqual(await order(page, 'A'), ['first', 'second'], 'оригиналы остаются в источнике');
+  assert.equal(await page.locator('[data-track-id="B"] [data-task-id]').count(), 2);
+  const stored = await readStoredBoard(page);
+  assert.deepEqual(stored.tasks.filter((x) => x.trackId === 'B').map((x) => x.title), ['first', 'second']);
+  assert.equal(stored.tasks.findIndex((x) => x.trackId === 'B') < stored.tasks.findIndex((x) => x.trackId === 'A' && x.title === 'first'), true, 'вставленное стоит в начале общего массива');
 });
 
 for (const theme of ['light', 'dark']) {

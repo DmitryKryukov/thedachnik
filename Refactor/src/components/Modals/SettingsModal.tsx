@@ -177,27 +177,6 @@ export function SettingsModal({
             <div className="settings-row settings-row--dim">
               <label
                 className="settings-row__label settings-row__label--with-icon"
-                htmlFor="js-checkbox-shortcut-duplicate"
-              >
-                {t('settings.toggleShortcuts')}
-                <IconOption className="settings-row__option-icon" />
-                <IconShift className="settings-row__option-icon" />
-              </label>
-              <input
-                id="js-checkbox-shortcut-duplicate"
-                type="checkbox"
-                className="settings-switch"
-                name="checkbox-shortcut-duplicate"
-                checked={shortcutDuplicateEnabled}
-                onChange={(event) => onShortcutDuplicateEnabledChange(event.target.checked)}
-              />
-            </div>
-
-            <div className="settings-divider" />
-
-            <div className="settings-row settings-row--dim">
-              <label
-                className="settings-row__label settings-row__label--with-icon"
                 htmlFor="js-checkbox-shift-merge"
               >
                 {t('settings.toggleShiftMerge')}
@@ -232,6 +211,27 @@ export function SettingsModal({
                 name="checkbox-cmd-add"
                 checked={cmdAddEnabled}
                 onChange={(event) => onCmdAddEnabledChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row settings-row--dim">
+              <label
+                className="settings-row__label settings-row__label--with-icon"
+                htmlFor="js-checkbox-shortcut-duplicate"
+              >
+                {t('settings.toggleShortcuts')}
+                <IconOption className="settings-row__option-icon" />
+                <IconShift className="settings-row__option-icon" />
+              </label>
+              <input
+                id="js-checkbox-shortcut-duplicate"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-shortcut-duplicate"
+                checked={shortcutDuplicateEnabled}
+                onChange={(event) => onShortcutDuplicateEnabledChange(event.target.checked)}
               />
             </div>
 

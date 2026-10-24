@@ -12,11 +12,13 @@ import {
   ITask,
   TaskDraft,
 } from '../../types/task';
+import type { ITrack } from '../../types/track';
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
 import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { TaskTypeSelect } from '../TaskTypeSelect/TaskTypeSelect';
+import { TaskTrackSelect } from '../TaskTrackSelect/TaskTrackSelect';
 import { TaskPrioritySelect } from '../TaskPrioritySelect/TaskPrioritySelect';
 import { TaskAssigneeSelect } from '../TaskAssigneeSelect/TaskAssigneeSelect';
 import { TagInput } from '../TagInput/TagInput';
@@ -51,6 +53,8 @@ interface TaskModalProps {
   saveTaskDraftOnClose: boolean;
   onArchive: (id: string) => void;
   instantOverlay?: boolean;
+  tracks: ITrack[];
+  targetTrackId?: string;
 }
 
 export function TaskModal({
@@ -63,15 +67,25 @@ export function TaskModal({
   saveTaskDraftOnClose,
   onArchive,
   instantOverlay,
+  tracks,
+  targetTrackId,
 }: TaskModalProps) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const { hotkeysEnabled } = useHotkeys();
-  const [session, dispatch] = useReducer(taskEditorReducer, null, () => startTaskEditorSession(
-    task, !task && open && saveTaskDraftOnClose ? loadNewTaskDraft() : null, prefill,
-  ));
+  const startSession = () => {
+    const persistedDraft = !task && open && saveTaskDraftOnClose ? loadNewTaskDraft() : null;
+    const persistedTrackId = persistedDraft?.trackId;
+    const initialTrackId = task ? undefined
+      : (targetTrackId && tracks.some((track) => !track.archived && track.id === targetTrackId) ? targetTrackId : undefined)
+        ?? (persistedTrackId && tracks.some((track) => !track.archived && track.id === persistedTrackId) ? persistedTrackId : undefined)
+        ?? tracks.find((track) => !track.archived)?.id;
+    return startTaskEditorSession(task, persistedDraft, prefill, initialTrackId);
+  };
+
+  const [session, dispatch] = useReducer(taskEditorReducer, null, startSession);
   const isEditing = session.mode === 'editing';
-  const { title, description, type, priority, assignees, tags: tagsDraft } = session.draft;
+  const { title, description, type, priority, assignees, tags: tagsDraft, trackId } = session.draft;
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
 
   const handleClose = (reason: ModalCloseReason) => {
@@ -98,8 +112,7 @@ export function TaskModal({
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      const persistedDraft = !task && saveTaskDraftOnClose ? loadNewTaskDraft() : null;
-      dispatch({ type: 'start', session: startTaskEditorSession(task, persistedDraft, prefill) });
+      dispatch({ type: 'start', session: startSession() });
     }
   }
 
@@ -166,7 +179,7 @@ export function TaskModal({
     if (open) {
       if (session.mode !== 'creating') return;
       saveNewTaskDraft({
-        title, description, type, priority, assignees, tags: tagsDraft,
+        title, description, type, priority, assignees, tags: tagsDraft, trackId,
       });
     }
   }, [
@@ -179,6 +192,7 @@ export function TaskModal({
     priority,
     assignees,
     tagsDraft,
+    trackId,
   ]);
 
   const handleFormSubmit = (event: FormEvent) => {
@@ -276,16 +290,25 @@ export function TaskModal({
           </FormField>
         </div>
 
-        <div className="task-modal__row task-modal__row--type-priority">
+        <div className="task-modal__row task-modal__row--track-type">
+          {tracks.some((track) => !track.archived) && (
+            <FormField as="div" label={t('taskModal.track')}>
+              <TaskTrackSelect
+                value={trackId}
+                tracks={tracks.filter((track) => !track.archived || track.id === trackId)}
+                onChange={(trackId) => dispatch({ type: 'change', patch: { trackId } })}
+              />
+            </FormField>
+          )}
           <FormField as="div" label={t('taskModal.type')}>
             <TaskTypeSelect value={type} onChange={(type) => dispatch({ type: 'change', patch: { type } })} />
           </FormField>
+        </div>
+
+        <div className="task-modal__row task-modal__row--priority-assignee">
           <FormField as="div" label={t('taskModal.priority')}>
             <TaskPrioritySelect value={priority} onChange={(priority) => dispatch({ type: 'change', patch: { priority } })} />
           </FormField>
-        </div>
-
-        <div className="task-modal__row task-modal__row--assignee">
           <FormField as="div" label={t('taskModal.assignee')}>
             <TaskAssigneeSelect value={assignees} onChange={(assignees) => dispatch({ type: 'change', patch: { assignees } })} />
           </FormField>

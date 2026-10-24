@@ -14,8 +14,6 @@ export const TASK_TYPES = [
 
 export type TaskType = (typeof TASK_TYPES)[number];
 
-export const DEFAULT_TASK_TYPE: TaskType = 'new-component';
-
 export const TASK_PRIORITIES = ['minor', 'normal', 'major'] as const;
 
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
@@ -55,6 +53,7 @@ export interface TaskDraft {
   priority?: TaskPriority;
   assignees?: string[];
   tags?: string[];
+  trackId?: string;
 }
 
 export function getTaskStatuses(): TaskStatus[] {

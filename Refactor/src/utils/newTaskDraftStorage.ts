@@ -47,6 +47,7 @@ export function loadNewTaskDraft(): TaskDraft | null {
       priority: isTaskPriority(draft.priority) ? draft.priority : undefined,
       assignees: names.length ? names : legacyAssignee ? [legacyAssignee] : [],
       ...(tags.length ? { tags } : {}),
+      ...(typeof draft.trackId === 'string' && draft.trackId ? { trackId: draft.trackId } : {}),
     };
   } catch (error) {
     console.error('Ошибка чтения черновика новой задачи из localStorage:', error);

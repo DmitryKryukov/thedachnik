@@ -7,5 +7,5 @@ export interface CutSection {
   title: string;
 }
 
-export type CutLabelKey = 'cut.withoutAssignee' | 'cut.withoutTags' | `type.${TaskType}`;
+export type CutLabelKey = 'cut.withoutAssignee' | 'cut.withoutTags' | 'cut.withoutType' | `type.${TaskType}`;
 export type CutTranslate = (key: CutLabelKey) => string;

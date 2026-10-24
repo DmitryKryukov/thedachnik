@@ -59,8 +59,8 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
   // оригинала получает дополнительный тег-копию и остаётся одной
   // сущностью. Автоматика копии не срабатывает; операция — одна
   // undo-точка. Жест универсальный: в будущем появится у всех разрезов,
-  // поэтому отключается общим свитчем «Ставить ярлыки с зажатым
-  // Alt + Shift»; когда он выключен, Alt+Shift ведёт себя как Alt.
+  // поэтому отключается общим свитчем «Создать копию
+  // разреза с ярлыками задач»; когда он выключен, Alt+Shift ведёт себя как Alt.
   const shortcutDuplicateTag = (source: ITag, targetIndex?: number) => {
     const current = board.read();
     const original = current.tags.find((tag) => tag.name === source.name && !tag.archived);
@@ -79,7 +79,11 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     if (board.execute(taskCommands.insertAfter(original.id, copy), 'duplicateTask')) showToast(t('toast.taskDuplicated'));
   };
   const taskDrag = useTaskDrag({
-    onMoveTask: (id, trackId, position) => { board.execute(taskCommands.move(id, trackId, position), 'moveTask'); },
+    onMoveTask: (id, trackId, position) => {
+      const target = board.read().tracks.find((track) => track.id === trackId && !track.archived);
+      const forced = target?.completeOnMove && preferences.hideCompleted ? 0 : position;
+      board.execute(taskCommands.move(id, trackId, forced), 'moveTask');
+    },
     onDuplicateTask: (task, trackId, position) => {
       const copy = cloneTask(liveTask(task), crypto.randomUUID(), suffix());
       if (board.execute(taskCommands.insert(copy, trackId, position), 'duplicateTask')) showToast(t('toast.taskDuplicated'));

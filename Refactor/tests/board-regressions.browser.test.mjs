@@ -115,14 +115,14 @@ test('focus drag preserves its source instance and one undo restores both assign
   assert.deepEqual((await storedTask(page, 'multi')).assignees, ['Ася', 'Влад']);
 });
 
-test('filtered drop uses the visible anchor; entering completion track is atomic', async (t) => {
+test('entering completion track is atomic and goes to top under hidden completed', async (t) => {
   const page = await setup(t, { tracks: [{ id: 'A', name: 'A', completeOnMove: true }, { id: 'B', name: 'B' }],
     tasks: [task('hidden', 'A', { status: 'Closed' }), task('visible'), task('moving', 'B')],
     settings: { dk_hide_completed: true } });
   await drag(page, page.locator('[data-task-id="moving"]'), page.locator('[data-track-id="A"]'), { after: page.locator('[data-task-id="visible"]') });
   const data = await readStoredBoard(page);
   assert.equal(data.tasks.find((item) => item.id === 'moving').status, 'Closed');
-  assert.ok(data.tasks.findIndex((item) => item.id === 'moving') > data.tasks.findIndex((item) => item.id === 'visible'));
+  assert.ok(data.tasks.findIndex((item) => item.id === 'moving') < data.tasks.findIndex((item) => item.id === 'hidden'), 'при скрытии завершённых перенос в трек с автозавершением ставит задачу в начало');
   await page.keyboard.press('Control+KeyZ');
   assert.equal((await storedTask(page, 'moving')).trackId, 'B');
   assert.equal((await storedTask(page, 'moving')).status, 'Open');

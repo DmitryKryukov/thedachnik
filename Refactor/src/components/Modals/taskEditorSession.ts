@@ -1,8 +1,8 @@
-import { DEFAULT_TASK_PRIORITY, DEFAULT_TASK_TYPE, type ITask, type TaskDraft } from '../../types/task';
+import { DEFAULT_TASK_PRIORITY, type ITask, type TaskDraft, type TaskType } from '../../types/task';
 import { normalizeTagList } from '../../utils/tags';
 import type { ModalCloseReason } from '../ModalShell/modalLayers';
 
-type DraftFields = Required<TaskDraft>;
+type DraftFields = Omit<Required<TaskDraft>, 'type'> & { type?: TaskType };
 interface SessionFields {
   draft: DraftFields;
   committedTags: string[];
@@ -21,16 +21,17 @@ export type TaskEditorAction =
   | { type: 'created' }
   | { type: 'receiveCreated'; task: ITask };
 
-export function startTaskEditorSession(task: ITask | null, persisted: TaskDraft | null = null, prefill?: Partial<TaskDraft>): TaskEditorSession {
+export function startTaskEditorSession(task: ITask | null, persisted: TaskDraft | null = null, prefill?: Partial<TaskDraft>, initialTrackId?: string): TaskEditorSession {
   const base = task ?? persisted;
   const tags = normalizeTagList(prefill?.tags ?? base?.tags ?? []);
   return {
     ...(task ? { mode: 'editing' as const, taskId: task.id } : { mode: 'creating' as const }),
     draft: {
       title: base?.title ?? '', description: base?.description ?? '',
-      type: prefill?.type ?? base?.type ?? DEFAULT_TASK_TYPE,
+      type: prefill?.type ?? base?.type,
       priority: base?.priority ?? DEFAULT_TASK_PRIORITY,
       assignees: prefill?.assignees ?? base?.assignees ?? [], tags,
+      trackId: task ? task.trackId : prefill?.trackId ?? initialTrackId ?? '',
     },
     committedTags: tags, titleInvalid: false,
   };

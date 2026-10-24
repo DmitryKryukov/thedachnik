@@ -142,8 +142,8 @@ test('чипы применяют разрез сразу, персистятс�
   assert.equal(await page.evaluate(() => localStorage.getItem('dk_cut')), 'tag');
   await page.locator('[data-section-id]').first().waitFor();
   await page.keyboard.press('Shift+KeyC');
-  // Разрез по типам: секции «Без …» нет (тип обязателен) — ждём дефолтный тип.
-  await page.locator('[data-section-id="new-component"]').waitFor();
+  // Разрез по типам: «Без типа» — постоянная первая секция (тип опционален).
+  await page.locator('[data-section-id="empty:"]').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('dk_cut')), 'type');
 });
 

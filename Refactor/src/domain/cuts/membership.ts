@@ -1,4 +1,4 @@
-import { DEFAULT_TASK_TYPE, type ITask, type TaskCut } from '../../types/task';
+import { type ITask, type TaskCut } from '../../types/task';
 import { CUT_NONE_KEY, cutSectionValue, tagSectionValue, assigneeSectionKey, tagSectionKey } from './keys';
 
 // Совпадает ли задача с секцией разреза. Теги матчятся без учёта регистра
@@ -12,13 +12,11 @@ export function matchesCut(task: ITask, cut: TaskCut, sectionKey: string): boole
       if (sectionKey === CUT_NONE_KEY) return assignees.length === 0;
       return assignees.includes(cutSectionValue(cut, sectionKey) ?? '');
     }
-    case 'type': {
-      // Задача не может быть без типа: в хранилище отсутствующее значение
-      // означает дефолтный тип (как в TaskCard и поиске), поэтому секции
-      // «Без …» в разрезе по типам нет.
-      if (sectionKey === CUT_NONE_KEY) return false;
-      return (task.type ?? DEFAULT_TASK_TYPE) === sectionKey;
-    }
+    case 'type':
+      // Тип опционален: отсутствующее значение — постоянная секция
+      // «Без типа», заданное — своя секция справочника.
+      if (sectionKey === CUT_NONE_KEY) return task.type === undefined;
+      return task.type === sectionKey;
     case 'tag': {
       const tags = task.tags ?? [];
       if (sectionKey === CUT_NONE_KEY) return tags.length === 0;
@@ -32,7 +30,7 @@ export function matchesCut(task: ITask, cut: TaskCut, sectionKey: string): boole
 export function taskSectionKeys(task: ITask, cut: TaskCut): string[] {
   switch (cut) {
     case 'track': return [task.trackId];
-    case 'type': return [task.type ?? DEFAULT_TASK_TYPE];
+    case 'type': return [task.type ?? CUT_NONE_KEY];
     case 'assignee': return task.assignees?.length
       ? [...new Set(task.assignees.map(assigneeSectionKey))]
       : [CUT_NONE_KEY];
@@ -41,4 +39,3 @@ export function taskSectionKeys(task: ITask, cut: TaskCut): string[] {
       : [CUT_NONE_KEY];
   }
 }
-

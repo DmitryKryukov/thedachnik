@@ -15,6 +15,8 @@
   --foreground-body: #000;
   --foreground-muted: #808080;
   --foreground-dim: #808080;
+  --track-placeholder: #d7d8d7;
+  --track-placeholder-hover: #c9cac9;
   --foreground-inverted: #fff;
   // Чернила на акцентных поверхностях (кнопки в цвет интерфейса, кейкап-баджи
   // на них): константный тёмный в обеих темах — как --foreground-inverted
@@ -205,6 +207,8 @@
   --foreground-body: #fff;
   --foreground-inverted: #000;
   --foreground-dim: #404040;
+  --track-placeholder: #333333;
+  --track-placeholder-hover: #515151;
   --accent-primary: #c9ff00;
   --accent-primary: color(display-p3 0.8333 1 0);
   --accent-danger: #cc3d00;

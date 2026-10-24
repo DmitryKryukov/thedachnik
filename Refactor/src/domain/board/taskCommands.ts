@@ -65,14 +65,26 @@ export const taskCommands = {
   create: (task: ITask): BoardUpdate => (board) =>
     ensureTagEntities(board.tracks.some((track) => track.id === task.trackId && !track.archived)
       ? { ...board, tasks: [task, ...board.tasks] } : board, task.tags ?? []),
-  update: (id: string, draft: TaskDraft): BoardUpdate => (board) =>
-    ensureTagEntities(mapTask(board, id, (task) => ({
-      ...task, ...structuredClone(draft), id: task.id, trackId: task.trackId, status: task.status,
+  update: (id: string, draft: TaskDraft): BoardUpdate => (board) => {
+    const current = board.tasks.find((task) => task.id === id);
+    if (!current) return board;
+    const targetTrack = draft.trackId && draft.trackId !== current.trackId
+      ? board.tracks.find((track) => track.id === draft.trackId && !track.archived)
+      : undefined;
+    const updated = mapTask(board, id, (task) => ({
+      ...task, ...structuredClone(draft), id: task.id,
+      trackId: targetTrack ? targetTrack.id : task.trackId, status: task.status,
       createdAt: task.createdAt, archived: task.archived,
       title: draft.title.trim(), description: draft.description.trim(), type: draft.type,
       priority: draft.priority, assignees: draft.assignees ? [...draft.assignees] : undefined,
       tags: normalizeTagList(draft.tags ?? []),
-    })), draft.tags ?? []),
+    }));
+    const moved = targetTrack ? applyMove(updated.tasks, id, targetTrack.id, 0) : updated.tasks;
+    const completed = targetTrack?.completeOnMove
+      ? moved.map((task) => task.id === id && task.status !== TaskStatus.Closed ? { ...task, status: TaskStatus.Closed } : task)
+      : moved;
+    return ensureTagEntities({ ...updated, tasks: completed }, draft.tags ?? []);
+  },
   archive: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task, archived: true })),
   toggle: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task,
     status: task.status === TaskStatus.Closed ? TaskStatus.Open : TaskStatus.Closed })),
@@ -102,7 +114,7 @@ export const taskCommands = {
     return ensureTagEntities({ ...board, tasks }, task.tags ?? []);
   },
   add: (tasks: ITask[]): BoardUpdate => (board) =>
-    ensureTagEntities({ ...board, tasks: [...board.tasks, ...tasks] },
+    ensureTagEntities({ ...board, tasks: [...tasks, ...board.tasks] },
       tasks.flatMap((task) => task.tags ?? [])),
   archiveTrack: (trackId: string): BoardUpdate => (board) => ({ ...board,
     tasks: board.tasks.map((task) => task.trackId === trackId ? { ...task, archived: true } : task) }),

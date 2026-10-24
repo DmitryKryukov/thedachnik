@@ -37,10 +37,15 @@ export function changeCutValue(
       };
     }
     case 'type': {
-      // Тип обязателен, секции «Без типа» нет: смена значения — замена
+      // Тип опционален: секции «Без типа» соответствует отсутствующее
+      // значение — дроп на неё стирает поле, дроп на типовую — замена
       // идентификатора. targetSection = null приходит только в случае
-      // «задача уже есть в секции» — для обязательного типа это no-op.
+      // «задача уже есть в секции цели» — значение совпадает, no-op.
       if (!targetSection) return task;
+      if (targetSection.key === CUT_NONE_KEY) {
+        if (task.type === undefined) return task;
+        return { ...task, type: undefined };
+      }
       const nextType = targetSection.key as TaskType;
       if (nextType === task.type) return task;
       return { ...task, type: nextType };
