@@ -1,0 +1,256 @@
+@use '../fonts' as *;
+
+.md-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background-card);
+  border-radius: 12px;
+  // Высота тулбара (кнопки 24px + вертикальный паддинг 6px×2). Нужна, чтобы
+  // область прокрутки контента резервировала место под накладной тулбар.
+  --md-editor-toolbar-h: 36px;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus-within {
+    // Асимметрия как у тулбара и полей приложения: в фокус — мгновенно
+    // (transition: none), из фокуса — плавно (базовый transition ниже).
+    transition: none;
+    background-color: var(--background-ghost);
+  }
+}
+
+// Пока открыт поп-ап ссылки, фокус уходит в его поля (портал — в body, вне
+// .md-editor), и :focus-within больше не держит фон поля. Держим тот же
+// «сфокусированный» фон, что был до вызова поп-апа, чтобы фон не менялся.
+.md-editor--link-open {
+  transition: none;
+  background-color: var(--background-ghost);
+}
+
+// Корень MDXEditor: ремапим библиотечные CSS-переменные на токены проекта.
+// Так всплывающий диалог ссылки, чекбоксы чек-листа и код-блок выглядят
+// «по-нашему» в обеих темах без правки внутренних стилей библиотеки.
+.md-editor .md-editor__root {
+  --font-body: inherit;
+  --font-mono: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --basePageBg: var(--background-base);
+  --baseBase: var(--background-card);
+  --baseBgSubtle: var(--background-card);
+  --baseBg: var(--background-ghost);
+  --baseBgHover: var(--chip-hover);
+  --baseBgActive: var(--chip-active);
+  --baseLine: var(--background-raised);
+  --baseBorder: var(--background-raised);
+  --baseSolid: var(--foreground-muted);
+  --baseText: var(--foreground-body);
+  --baseTextContrast: var(--foreground-body);
+
+  --accentBgSubtle: var(--background-card);
+  --accentBg: var(--chip-active);
+  --accentBgHover: var(--chip-hover);
+  --accentBgActive: var(--chip-active);
+  --accentLine: var(--background-raised);
+  --accentBorder: var(--background-raised);
+  --accentSolid: var(--accent-primary);
+  --accentSolidHover: var(--accent-primary);
+  --accentText: var(--accent-primary);
+  --accentTextContrast: var(--accent-foreground);
+
+  --error-color: var(--accent-danger);
+
+  --radius-base: 6px;
+  --radius-medium: 12px;
+
+  background-color: transparent;
+  color: var(--foreground-body);
+  font-family: inherit;
+}
+
+.md-editor .md-editor__toolbar {
+  // Тулбар — накладная панель поверх низа области прокрутки (не занимает места в
+  // потоке). Контент резервирует под него место снизу (см. --md-editor-toolbar-h
+  // и padding-bottom у .md-editor__styled / .mdxeditor-source-editor), поэтому
+  // последняя строка выскролливается над тулбаром, а не прячется под ним.
+  position: absolute;
+  // MDXEditor по умолчанию ставит тулбару `position: sticky; top: 0`. При
+  // position: absolute этот `top: 0` растянул бы панель на всю высоту — сбрасываем
+  // его, оставляя якорем только `bottom: 0`.
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  // Панель покрывает скроллящийся под ней текст фоном поля в фокусе
+  // (--background-ghost), а не просвечивает его. Раскладка и mix-blend-mode
+  // живут на внутреннем враппере (.md-editor__toolbar-inner).
+  // По макету: слева 8px (перед первой кнопкой), справа 6px.
+  padding: 6px 6px 6px 8px;
+  background-color: var(--background-ghost);
+  border-radius: 0;
+  overflow: visible;
+  z-index: auto;
+  // Тулбар живёт на фокусе поля: скрыт без фокуса и исчезает плавно
+  // (asymmetric pattern — см. AGENTS.md), появляется мгновенно.
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out-quint);
+}
+
+// Внутренний враппер тулбара: раскладка (кнопки слева, переключатель справа) и
+// смешивание с поверхностью панели (--background-ghost). mix-blend-mode перенесён
+// сюда с самой панели: панель непрозрачна и покрывает текст, а враппер смешивает
+// кнопки уже с фоном панели, а не с контентом, скроллящимся под ней.
+.md-editor .md-editor__toolbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  mix-blend-mode: multiply;
+}
+
+.md-editor:focus-within .md-editor__toolbar,
+.md-editor--link-open .md-editor__toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+// В состоянии ошибки разбора редактор не фокусируется (rich скрыт, source не
+// отрисован), а переключатель режимов — единственный выход из ошибки, поэтому
+// тулбар в этом состоянии не скрываем.
+.md-editor--error .md-editor__toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+:root[data-theme='dark'] .md-editor__toolbar-inner {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .md-editor__toolbar-inner {
+    mix-blend-mode: screen;
+  }
+}
+
+// Штатный MDXEditor-тулбар (css-module `_toolbarRoot_*`) вешает на все svg
+// внутри корня тулбара `color: var(--baseTextContrast)` со специфичностью
+// (0,1,1) — он перебивает собственные цвета иконок (в т.ч. палочки: #595959
+// не пробивался). Снимаем это принудительно, чтобы svg наследовали цвет от
+// родителя-кнопки, а не от библиотечного правила.
+.md-editor .md-editor__toolbar svg {
+  color: inherit;
+}
+
+.md-editor__tools {
+  display: flex;
+  align-items: center;
+}
+
+.md-editor__divider {
+  width: 10px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.md-editor__tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  background-color: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-out-quint),
+    color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--chip-hover);
+    color: var(--foreground-body);
+  }
+}
+
+// Активное форматирование текущего выделения/блока.
+.md-editor__tool--active,
+.md-editor__tool--active:hover {
+  background-color: var(--chip-active);
+  color: var(--foreground-body);
+}
+
+.md-editor__tool-icon {
+  width: 16px;
+  height: 16px;
+}
+
+// Переключатель режима markdown («волшебная палочка» + тумблер) справа в тулбаре.
+// margin-left: auto держит его справа и когда кнопки форматирования скрыты
+// (в режиме исходника).
+.md-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  // Цвет палочки в выключенном состоянии: иконка-палочка (svg) наследует его
+  // от кнопки-переключателя (см. .md-editor__toolbar svg { color: inherit }).
+  color: #595959;
+}
+
+.md-switch__wand {
+  width: 16px;
+  height: 16px;
+}
+
+.md-switch__track {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  background-color: var(--foreground-muted);
+  border-radius: 20px;
+  transition: background-color 0.15s var(--ease-out-quint);
+}
+
+.md-switch[aria-checked='true'] .md-switch__track {
+  background-color: var(--accent-primary);
+}
+
+.md-switch:focus-visible .md-switch__track {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.md-switch__knob {
+  width: 16px;
+  height: 16px;
+  // Бегунок — «вырез» цветом подложки поля (в макете #212121 на тёмном).
+  background-color: var(--background-card);
+  border-radius: 50%;
+  transition: translate 0.15s var(--ease-out-quint);
+}
+
+.md-switch[aria-checked='true'] .md-switch__knob {
+  translate: 14px 0;
+}
+
+// Во включённом состоянии палочка красится акцентом: цвет задаём на кнопке,
+// чтобы иконка (svg) наследовала его через color: inherit.
+.md-switch[aria-checked='true'] {
+  color: var(--accent-primary);
+}
+

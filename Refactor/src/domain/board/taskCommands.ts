@@ -1,0 +1,131 @@
+import { DEFAULT_TASK_PRIORITY, TASK_PRIORITIES, TaskStatus, type ITask, type TaskDraft, type TaskCut } from '../../types/task';
+import type { TrackSort } from '../../types/track';
+import { normalizeTagList, mergeTagLists } from '../../utils/tags';
+import { applyCutMove, applyCutDuplicate, applyCutAddValue, matchesCut, trackSortComparators, type CutSection } from '../../utils/taskCuts';
+import { insertionIndex, type BoardState, type BoardUpdate, type TaskPosition } from './types';
+import { isSameTaskOrder } from './equality';
+
+export function applyMove(prev: ITask[], id: string, trackId: string, position?: TaskPosition): ITask[] {
+  const moving = prev.find((task) => task.id === id);
+  if (!moving) return prev;
+  const rest = prev.filter((task) => task.id !== id);
+  const targetTasks = rest.filter((task) => task.trackId === trackId && !task.archived);
+  const index = insertionIndex(targetTasks, position);
+  if (moving.trackId === trackId) {
+    const current = prev.filter((task) => task.trackId === trackId && !task.archived).findIndex((task) => task.id === id);
+    if (current === index) return prev;
+  }
+  const anchor = targetTasks[index]?.id;
+  const moved = moving.trackId === trackId ? moving : { ...moving, trackId };
+  return insertBefore(rest, moved, anchor);
+}
+
+function insertBefore(tasks: ITask[], task: ITask, anchor?: string): ITask[] {
+  const index = tasks.findIndex((item) => item.id === anchor);
+  const result = [...tasks];
+  result.splice(index < 0 ? result.length : index, 0, task);
+  return result;
+}
+
+export function cloneTask(task: ITask, id: string, suffix = ''): ITask {
+  // Clone the complete data object so future fields and nested data survive
+  // every duplicate/clipboard path without sharing mutable references.
+  return { ...structuredClone(task), id, title: task.title + suffix };
+}
+
+export function taskFromDraft(draft: TaskDraft, trackId: string, id: string, createdAt: Date, fallbackTitle: string): ITask {
+  return { ...structuredClone(draft), id, trackId, createdAt, title: draft.title.trim() || fallbackTitle,
+    description: draft.description.trim(), status: TaskStatus.Open, type: draft.type,
+    priority: draft.priority, assignees: draft.assignees ? [...draft.assignees] : undefined,
+    tags: normalizeTagList(draft.tags ?? []) };
+}
+
+const mapTask = (board: BoardState, id: string, update: (task: ITask) => ITask): BoardState =>
+  ({ ...board, tasks: board.tasks.map((task) => task.id === id ? update(task) : task) });
+
+function sortMatching(board: BoardState, matches: (task: ITask) => boolean, sort: TrackSort): BoardState {
+  const indices: number[] = [];
+  const selected = board.tasks.filter((task, index) => {
+    if (!matches(task)) return false;
+    indices.push(index);
+    return true;
+  }).sort(trackSortComparators[sort]);
+  if (indices.length < 2) return board;
+  const tasks = [...board.tasks];
+  indices.forEach((index, i) => { tasks[index] = selected[i]; });
+  return { ...board, tasks };
+}
+
+function cutIndex(board: BoardState, cut: TaskCut, target: CutSection, position: TaskPosition, exclude?: string): number {
+  return insertionIndex(board.tasks.filter((task) => task.id !== exclude && !task.archived && matchesCut(task, cut, target.key)), position);
+}
+
+export const taskCommands = {
+  create: (task: ITask): BoardUpdate => (board) =>
+    board.tracks.some((track) => track.id === task.trackId && !track.archived)
+      ? { ...board, tasks: [task, ...board.tasks] } : board,
+  update: (id: string, draft: TaskDraft): BoardUpdate => (board) => mapTask(board, id, (task) => ({
+    ...task, ...structuredClone(draft), id: task.id, trackId: task.trackId, status: task.status,
+    createdAt: task.createdAt, archived: task.archived,
+    title: draft.title.trim(), description: draft.description.trim(), type: draft.type,
+    priority: draft.priority, assignees: draft.assignees ? [...draft.assignees] : undefined,
+    tags: normalizeTagList(draft.tags ?? []),
+  })),
+  archive: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task, archived: true })),
+  toggle: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task,
+    status: task.status === TaskStatus.Closed ? TaskStatus.Open : TaskStatus.Closed })),
+  move: (id: string, trackId: string, position?: TaskPosition): BoardUpdate => (board) => {
+    const target = board.tracks.find((track) => track.id === trackId && !track.archived);
+    const moving = board.tasks.find((task) => task.id === id && !task.archived);
+    if (!target || !moving) return board;
+    let tasks = applyMove(board.tasks, id, trackId, position);
+    if (isSameTaskOrder(board.tasks, tasks)) return board;
+    // Reordering within a track is not entering it. Duplication/merge use
+    // different commands and never trigger completion.
+    if (moving.trackId !== trackId && target.completeOnMove && moving.status !== TaskStatus.Closed) {
+      tasks = tasks.map((task) => task.id === id ? { ...task, status: TaskStatus.Closed } : task);
+    }
+    return { ...board, tasks };
+  },
+  insert: (task: ITask, trackId: string, position?: TaskPosition): BoardUpdate => (board) => {
+    if (!board.tracks.some((track) => track.id === trackId && !track.archived)) return board;
+    const targets = board.tasks.filter((item) => item.trackId === trackId && !item.archived);
+    return { ...board, tasks: insertBefore(board.tasks, { ...task, trackId }, targets[insertionIndex(targets, position)]?.id) };
+  },
+  insertAfter: (anchorId: string, task: ITask): BoardUpdate => (board) => {
+    const index = board.tasks.findIndex((item) => item.id === anchorId);
+    const tasks = [...board.tasks];
+    tasks.splice(index < 0 ? tasks.length : index + 1, 0, task);
+    return { ...board, tasks };
+  },
+  add: (tasks: ITask[]): BoardUpdate => (board) => ({ ...board, tasks: [...board.tasks, ...tasks] }),
+  archiveTrack: (trackId: string): BoardUpdate => (board) => ({ ...board,
+    tasks: board.tasks.map((task) => task.trackId === trackId ? { ...task, archived: true } : task) }),
+  sortTrack: (trackId: string, sort: TrackSort): BoardUpdate => (board) =>
+    sortMatching(board, (task) => !task.archived && task.trackId === trackId, sort),
+  sortSection: (cut: TaskCut, key: string, sort: TrackSort): BoardUpdate => (board) => {
+    const activeTracks = new Set(board.tracks.filter((track) => !track.archived && !track.excludedFromCuts).map((track) => track.id));
+    return sortMatching(board, (task) => !task.archived && activeTracks.has(task.trackId) && matchesCut(task, cut, key), sort);
+  },
+  cutMove: (id: string, cut: TaskCut, source: CutSection | null, target: CutSection, position?: TaskPosition): BoardUpdate => (board) =>
+    ({ ...board, tasks: applyCutMove(board.tasks, id, cut, source, target, cutIndex(board, cut, target, position, id)) }),
+  cutDuplicate: (task: ITask, cut: TaskCut, source: CutSection | null, target: CutSection, position?: TaskPosition): BoardUpdate => (board) =>
+    ({ ...board, tasks: applyCutDuplicate(board.tasks, task, cut, source, target, cutIndex(board, cut, target, position)) }),
+  cutAdd: (id: string, cut: TaskCut, target: CutSection): BoardUpdate => (board) =>
+    ({ ...board, tasks: applyCutAddValue(board.tasks, id, cut, target) }),
+  merge: (sourceId: string, targetId: string): BoardUpdate => (board) => {
+    const source = board.tasks.find((task) => task.id === sourceId && !task.archived);
+    const target = board.tasks.find((task) => task.id === targetId && !task.archived);
+    if (!source || !target || sourceId === targetId) return board;
+    const assignees = [...new Set([...(target.assignees ?? []), ...(source.assignees ?? [])])];
+    const priority = TASK_PRIORITIES[Math.max(
+      TASK_PRIORITIES.indexOf(target.priority ?? DEFAULT_TASK_PRIORITY),
+      TASK_PRIORITIES.indexOf(source.priority ?? DEFAULT_TASK_PRIORITY),
+    )];
+    const merged = { ...target, title: `${target.title.trim()} / ${source.title.trim()}`,
+      description: [target.description.trim(), source.description.trim()].filter(Boolean).join('\n\n———\n\n'),
+      assignees: assignees.length ? assignees : undefined, priority,
+      tags: mergeTagLists(target.tags ?? [], source.tags ?? []) };
+    return { ...board, tasks: board.tasks.filter((task) => task.id !== sourceId).map((task) => task.id === targetId ? merged : task) };
+  },
+};

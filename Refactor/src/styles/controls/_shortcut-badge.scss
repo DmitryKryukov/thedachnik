@@ -1,0 +1,57 @@
+@use '../fonts' as *;
+
+// Хоткей-бадж: клавиши кейкапами, разделённые «+». Используется в кнопках,
+// но может выводиться где угодно. Цвет наследует чернила акцента
+// (--accent-foreground): на акцентных кнопках бадж тёмный в обеих темах;
+// в справочнике горячих клавиш перекрывается темными токенами --hotkey-key-*.
+.shortcut-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--accent-foreground);
+}
+
+.shortcut-badge__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 4px;
+  background-color: color-mix(in srgb, var(--accent-foreground) 15%, transparent);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1;
+  @include md-weight(500);
+}
+
+.shortcut-badge__key--icon {
+  padding: 4px;
+
+  svg {
+    display: block;
+    color: var(--accent-foreground);
+  }
+}
+
+// По макету клавиши «shift» и «enter» не квадратные: у них появляются боковые
+// отступы — 20px справа у «shift» и 20px слева у «enter» (воздух с одной стороны).
+// Остальные клавиши остаются квадратными кейкапами.
+.shortcut-badge__key--shift {
+  padding-right: 20px;
+}
+
+.shortcut-badge__key--enter {
+  padding-left: 20px;
+}
+
+.shortcut-badge__sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  @include md-weight(500);
+}
+

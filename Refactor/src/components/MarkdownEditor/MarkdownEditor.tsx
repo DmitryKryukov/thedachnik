@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ComponentType, SVGProps } from 'react';
 import {
   IS_BOLD, IS_ITALIC, IS_STRIKETHROUGH, MDXEditor,
@@ -19,7 +19,7 @@ import { EditorUIContext } from './EditorUIContext';
 import { editorAction$, editorBehaviorPlugin, editorTools$, exitLiteralCode, syncSourceTools } from './editorBehavior';
 import { formattedCodePlugin } from './FormattedCodeNode';
 import { markdownCompatibilityPlugin } from './markdownCompatibility';
-import type { BlockKind, EditorAction } from './editorCommands';
+import { EDITOR_COMMANDS, type EditorAction } from './editorCommands';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { useTranslation } from '../../i18n/LangContext';
 import {
@@ -28,7 +28,6 @@ import {
   IconTaskCheckbox, IconTextMarkdown,
 } from '../Icons';
 
-type ListKind = 'bullet' | 'number' | 'check';
 type ToolIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 /**
@@ -76,19 +75,6 @@ function EditorTool({ action, label, icon: Icon }: { action: EditorAction; label
     </button>
   );
 }
-function BlockTool({ kind, ...props }: { kind: BlockKind; label: string; icon: ToolIcon }) {
-  return <EditorTool action={kind} {...props} />;
-}
-function ListTool({ kind, ...props }: { kind: ListKind; label: string; icon: ToolIcon }) {
-  return <EditorTool action={kind} {...props} />;
-}
-function FormatTool({ format, ...props }: { format: 'bold' | 'italic' | 'strikethrough'; label: string; icon: ToolIcon }) {
-  return <EditorTool action={format} {...props} />;
-}
-function CodeTool(props: { label: string; icon: ToolIcon }) { return <EditorTool action="code" {...props} />; }
-function QuoteTool(props: { label: string; icon: ToolIcon }) { return <EditorTool action="quote" {...props} />; }
-function LinkTool(props: { label: string; icon: ToolIcon }) { return <EditorTool action="link" {...props} />; }
-
 /**
  * Переключатель режимов «визуальный / Markdown» — прежний тумблер с палочкой.
  * Кнопка, а не label + скрытый чекбокс: Chromium не активирует чекбокс через
@@ -208,6 +194,13 @@ function ModeSwitch() {
   );
 }
 
+const toolIcons: Record<EditorAction, ToolIcon> = {
+  h1: IconH1, h2: IconH2, h3: IconH3, paragraph: IconTextMarkdown,
+  quote: IconQuote, code: IconCodeMarkdown, link: IconLinkMarkdown,
+  bullet: IconListMarker, number: IconListNumbered, check: IconTaskCheckbox,
+  bold: IconBold, italic: IconItalic, strikethrough: IconStrikethrough,
+};
+
 function EditorToolbar() {
   const { t } = useTranslation();
   // Both views share the same controls and command dispatch.
@@ -218,52 +211,14 @@ function EditorToolbar() {
   return (
     <div className="md-editor__toolbar-inner">
       <div className="md-editor__tools">
-        <Tooltip label={t('md.h1')} keys={['command', 'option', '1']}>
-          <BlockTool kind="h1" label={t('md.h1')} icon={IconH1} />
-        </Tooltip>
-        <Tooltip label={t('md.h2')} keys={['command', 'option', '2']}>
-          <BlockTool kind="h2" label={t('md.h2')} icon={IconH2} />
-        </Tooltip>
-        <Tooltip label={t('md.h3')} keys={['command', 'option', '3']}>
-          <BlockTool kind="h3" label={t('md.h3')} icon={IconH3} />
-        </Tooltip>
-        <Tooltip label={t('md.text')} keys={['command', 'option', '4']}>
-          <BlockTool kind="paragraph" label={t('md.text')} icon={IconTextMarkdown} />
-        </Tooltip>
-        <span className="md-editor__divider" aria-hidden="true" />
-        <Tooltip label={t('md.quote')} keys={['command', 'option', '8']}>
-          <QuoteTool label={t('md.quote')} icon={IconQuote} />
-        </Tooltip>
-        <Tooltip label={t('md.code')} keys={['command', 'e']}>
-          <CodeTool label={t('md.code')} icon={IconCodeMarkdown} />
-        </Tooltip>
-        <Tooltip label={t('md.link')} keys={['command', 'k']}>
-          <LinkTool label={t('md.link')} icon={IconLinkMarkdown} />
-        </Tooltip>
-        <span className="md-editor__divider" aria-hidden="true" />
-        <Tooltip label={t('md.bullet')} keys={['command', 'shift', '7']}>
-          <ListTool kind="bullet" label={t('md.bullet')} icon={IconListMarker} />
-        </Tooltip>
-        <Tooltip label={t('md.number')} keys={['command', 'shift', '8']}>
-          <ListTool kind="number" label={t('md.number')} icon={IconListNumbered} />
-        </Tooltip>
-        <Tooltip label={t('md.todo')} keys={['command', 'shift', '9']}>
-          <ListTool kind="check" label={t('md.todo')} icon={IconTaskCheckbox} />
-        </Tooltip>
-        <span className="md-editor__divider" aria-hidden="true" />
-        <Tooltip label={t('md.bold')} keys={['command', 'b']}>
-          <FormatTool format="bold" label={t('md.bold')} icon={IconBold} />
-        </Tooltip>
-        <Tooltip label={t('md.italic')} keys={['command', 'i']}>
-          <FormatTool format="italic" label={t('md.italic')} icon={IconItalic} />
-        </Tooltip>
-        <Tooltip label={t('md.strikethrough')} keys={['shift', 'command', 'x']}>
-          <FormatTool
-            format="strikethrough"
-            label={t('md.strikethrough')}
-            icon={IconStrikethrough}
-          />
-        </Tooltip>
+        {EDITOR_COMMANDS.map((command, index) => (
+          <Fragment key={command.action}>
+            {index > 0 && EDITOR_COMMANDS[index - 1].group !== command.group && <span className="md-editor__divider" aria-hidden="true" />}
+            <Tooltip label={t(command.label)} keys={[...command.keys]}>
+              <EditorTool action={command.action} label={t(command.label)} icon={toolIcons[command.action]} />
+            </Tooltip>
+          </Fragment>
+        ))}
       </div>
       <Tooltip label={t('md.sourceMode')}>
         <ModeSwitch />

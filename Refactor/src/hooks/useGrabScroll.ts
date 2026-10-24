@@ -144,6 +144,10 @@ export function useGrabScroll<T extends HTMLElement>(): UseGrabScrollReturn<T> {
 
     const observer = new ResizeObserver(updateHasOverflow);
     observer.observe(element);
+    // Adding/removing columns changes scrollWidth without resizing the
+    // viewport-sized scroller itself.
+    const inner = getInner();
+    if (inner) observer.observe(inner);
     return () => observer.disconnect();
   }, []);
 
@@ -292,7 +296,13 @@ export function useGrabScroll<T extends HTMLElement>(): UseGrabScrollReturn<T> {
 
   return {
     ref,
-    isGrabMode,
+    // Pointer handlers may run before ResizeObserver/React have committed the
+    // latest overflow state. Read the live dimensions so pan and task drag
+    // cannot both start for the same Shift+pointerdown.
+    get isGrabMode() {
+      const element = ref.current;
+      return shiftRef.current && !!element && element.scrollWidth > element.clientWidth;
+    },
     isGrabbing: isDragging,
     onPointerDown,
     onPointerCancel,

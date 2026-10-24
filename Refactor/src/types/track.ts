@@ -25,6 +25,13 @@ export const TRACK_ICONS = [
   'cross',
   'pause',
   'play',
+  // Иконки типов задач: доступны и для треков.
+  'new-component',
+  'improvement',
+  'tokens',
+  'docs',
+  'epic',
+  'other',
 ] as const;
 
 export type TrackIcon = (typeof TRACK_ICONS)[number];
@@ -39,4 +46,15 @@ export interface ITrack {
   color?: TrackColor;
   icon?: TrackIcon;
   archived?: boolean;
+  /**
+   * Трек исключён из альтернативных разрезов: его задачи не выводятся
+   * ни в одном разрезе, кроме «по трекам» (содержимое и счётчики секций;
+   * набор секций не сужается).
+   */
+  excludedFromCuts?: boolean;
+  /**
+   * Автозавершение: задача, перенесённая драгом в этот трек, отмечается
+   * галочкой (статус Closed) в той же undo-точке, что и перенос.
+   */
+  completeOnMove?: boolean;
 }

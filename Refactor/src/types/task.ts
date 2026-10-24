@@ -26,6 +26,14 @@ export const ASSIGNEES = ['Ася', 'Влад', 'Дима', 'Оля'] as const;
 
 export type Assignee = (typeof ASSIGNEES)[number];
 
+// Разрезы списка задач: переключаемые виды группировки ленты. Дефолт —
+// «по трекам» (текущая лента), альтернативные раскладывают задачи теми же
+// колонками по секциям поля разреза. Порядок — порядок чипов в шапке
+// (по макету: Треки, Теги, Типы, Исполнители) и порядок цикла Shift+C.
+export const TASK_CUTS = ['track', 'tag', 'type', 'assignee'] as const;
+
+export type TaskCut = (typeof TASK_CUTS)[number];
+
 export interface ITask {
   id: string;
   title: string;

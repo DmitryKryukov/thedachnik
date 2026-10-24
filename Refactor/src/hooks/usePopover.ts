@@ -1,64 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { activatePopupOwner, registerPopupOwner } from './popupRegistry';
 
 interface UsePopoverOptions {
   hoverDelayMs?: number;
   leaveDelayMs?: number;
+  /** Runs for every dismissal, including opening another popup. */
+  onClose?: () => void;
 }
 
 const OPEN_ANIMATION_MS = 250;
 
-const popovers = new Set<() => void>();
-
 export function usePopover({
   hoverDelayMs = 500,
+  onClose,
 }: UsePopoverOptions = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const openTimerRef = useRef<number | undefined>(undefined);
   const openedAtRef = useRef(0);
-  const prevOpenRef = useRef(false);
+  const isOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const clearTimers = useCallback(() => {
     window.clearTimeout(openTimerRef.current);
   }, []);
 
-  const open = useCallback(() => {
-    clearTimers();
-    setIsOpen(true);
-  }, [clearTimers]);
-
   const close = useCallback(() => {
     clearTimers();
+    isOpenRef.current = false;
     setIsOpen(false);
+    onCloseRef.current?.();
   }, [clearTimers]);
 
-  const closeSelf = useCallback(() => setIsOpen(false), []);
+  const open = useCallback(() => {
+    clearTimers();
+    activatePopupOwner(close);
+    if (!isOpenRef.current) openedAtRef.current = Date.now();
+    isOpenRef.current = true;
+    setIsOpen(true);
+  }, [clearTimers, close]);
 
   const toggle = useCallback(() => {
-    clearTimers();
-    setIsOpen((prev) => !prev);
-  }, [clearTimers]);
+    if (isOpenRef.current) close();
+    else open();
+  }, [close, open]);
 
-  useEffect(() => {
-    if (isOpen && !prevOpenRef.current) {
-      openedAtRef.current = Date.now();
-    }
-    prevOpenRef.current = isOpen;
-  }, [isOpen]);
-
-  useEffect(() => {
-    popovers.add(closeSelf);
-    return () => {
-      popovers.delete(closeSelf);
-    };
-  }, [closeSelf]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    popovers.forEach((closeOther) => {
-      if (closeOther !== closeSelf) closeOther();
-    });
-  }, [isOpen, closeSelf]);
+  useEffect(() => registerPopupOwner(close), [close]);
 
   const handleMouseEnter = useCallback(() => {
     window.clearTimeout(openTimerRef.current);
@@ -78,13 +66,18 @@ export function usePopover({
     if (!isOpen) return;
     const handleOutside = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
+        close();
       }
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key === 'Escape') close();
     };
-    const handleScroll = () => setIsOpen(false);
+    const handleScroll = (event: Event) => {
+      // A popup may be taller than the viewport. Its own scroll, including a
+      // nested menu's scroll, must leave the whole menu family open.
+      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
+      close();
+    };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('scroll', handleScroll, true);
@@ -93,7 +86,7 @@ export function usePopover({
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('scroll', handleScroll, true);
     };
-  }, [isOpen]);
+  }, [isOpen, close]);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 

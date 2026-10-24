@@ -7,6 +7,8 @@ export interface ToastItemData {
 }
 
 export interface ToastApi {
+  notificationsEnabled: boolean;
+  setNotificationsEnabled: (enabled: boolean) => void;
   showToast: (message: string) => void;
   dismissToast: (id: number) => void;
 }

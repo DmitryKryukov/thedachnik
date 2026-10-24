@@ -1,0 +1,16 @@
+@use '../fonts' as *;
+
+// Секция альтернативного разреза: та же колонка ленты (.track), но шапка
+// не драгается (курсор по умолчанию) и не открывает редактирование трека.
+.task-section {
+  .track__header {
+    cursor: default;
+  }
+}
+
+.task-section__sort {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+

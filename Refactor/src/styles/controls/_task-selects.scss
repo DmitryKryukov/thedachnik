@@ -1,0 +1,448 @@
+@use '../fonts' as *;
+
+.task-type {
+  position: relative;
+}
+
+.task-type__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 12px;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+
+  // Фокус — мгновенно, как у полей приложения (asymmetric: в фокус без анимации,
+  // из фокуса плавно). Ховер выше остаётся с базовым transition.
+  &:focus {
+    transition: none;
+    background-color: var(--background-ghost);
+  }
+}
+
+.task-type__trigger-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--foreground-body);
+}
+
+.task-type__trigger-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-type__chevron {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--foreground-muted);
+  transition: transform var(--ease-out-quint) 0.2s;
+}
+
+.task-type__trigger--open .task-type__chevron {
+  transform: rotate(180deg);
+}
+
+.task-type__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  background-color: var(--background-ghost);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  z-index: 6;
+  overscroll-behavior: contain;
+}
+
+.task-type__list--up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+// Дивидеры между пунктами дропдаунов селектов: линия с отступом слева.
+// Дивайдеры до и после выделенной/наведённой опции заливаются её цветом
+// на всю ширину — выделение выглядит цельным блоком. Высота сохраняется.
+// Линия рисуется через ::after предыдущего пункта, чтобы по наведению/фокусу
+// можно было «растворить» и разделитель НИЖЕ опции (его владельца нет смысла
+// искать у следующего пункта — CSS не умеет выбирать «следующего соседа»).
+.task-type__item:not(:last-child)::after {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-left: 16px;
+  background-color: var(--dropdown-accent);
+}
+
+.assignee-select__item {
+  display: flex;
+  align-items: center;
+  // Врап нужен, чтобы ::after-дивайдер уходил на собственную строку
+  // под рядом «портрет + имя + чекбокс», как при блочном пункте.
+  flex-wrap: wrap;
+}
+
+.assignee-select__item:not(:last-child)::after {
+  content: '';
+  display: block;
+  flex: 0 0 100%;
+  height: 1px;
+  margin-left: 0;
+  background-color: var(--dropdown-accent);
+}
+
+// Селект типа — одиночный: текущий выбор подсвечен постоянно.
+// Селект исполнителей — мультивыбор с чекбоксами: выбранный пункт
+// отличается только галкой, фон ведёт себя как у невыбранного —
+// появляется по ховеру/фокусу.
+.task-type__item:is(:hover, :focus-within),
+.task-type__item:has(.task-type__option--selected) {
+  background-color: var(--dropdown-accent);
+}
+
+.assignee-select__item:is(:hover, :focus-within) {
+  background-color: var(--dropdown-accent);
+}
+
+.task-type__item:is(:hover, :focus-within)::after,
+.task-type__item:has(+ :is(:hover, :focus-within))::after,
+.task-type__item:has(.task-type__option--selected)::after,
+.task-type__item:has(+ .task-type__item:has(.task-type__option--selected))::after,
+.assignee-select__item:is(:hover, :focus-within)::after,
+.assignee-select__item:has(+ :is(:hover, :focus-within))::after {
+  margin-left: 0;
+}
+
+.task-type__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  background-color: transparent;
+  border: none;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 18px;
+  @include md-weight(500);
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus {
+    background-color: var(--dropdown-accent);
+  }
+}
+
+.task-type__option--selected {
+  color: var(--foreground-body);
+  background-color: var(--dropdown-accent);
+}
+
+.task-type__option-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.task-type__option-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.priority-select {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.priority-select__chip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  min-width: 0;
+  padding: 12px 8px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 12px;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  @include md-weight(500);
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--chip-hover);
+  }
+}
+
+.priority-select__chip--active,
+.priority-select__chip--active:hover {
+  background-color: var(--chip-active);
+}
+
+.priority-select__chip:has(.priority-select__fire) .priority-select__label {
+  color: var(--accent-danger);
+}
+
+.priority-select__label {
+  flex-shrink: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.priority-select__fire {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -2px;
+  margin-bottom: 3px;
+  color: var(--accent-danger);
+}
+
+.assignee-select {
+  position: relative;
+}
+
+.assignee-select__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 16px 6px 6px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 12px;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+
+  // Фокус — мгновенно, как у полей приложения (asymmetric: в фокус без анимации,
+  // из фокуса плавно). Ховер выше остаётся с базовым transition.
+  &:focus {
+    transition: none;
+    background-color: var(--background-ghost);
+  }
+}
+
+.assignee-select__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 36px;
+  background-color: var(--assignee-color, var(--background-raised));
+  border-radius: 8px;
+  rotate: var(--assignee-rotate, -5deg);
+  font-size: 16px;
+  @include md-weight(600);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.assignee-select__trigger:hover .assignee-select__avatar,
+.assignee-select__trigger--open .assignee-select__avatar {
+  filter: brightness(1.2) saturate(1.2);
+}
+
+// Стопка портретов выбранных исполнителей в триггере. Портреты лежат
+// пирамидой: новый исполнитель добавляется вниз, не меняя ширину стопки
+// (она всегда равна одному портрету), нижние — поверх верхних
+// (DOM-порядок). Относительные сдвиги вниз (4px × уровень) и уменьшение
+// перекрытых приходят инлайном из TaskAssigneeSelect, а контейнер целиком
+// смещается вверх на половину добавленной пирамидой высоты с довеском
+// 0.5px за уровень — инлайном же, с плавным переходом ниже: общая
+// стопка остаётся по центру селекта.
+.assignee-select__stack {
+  position: relative;
+  width: 30px;
+  height: 36px;
+  flex-shrink: 0;
+  transition: transform 0.3s var(--ease-out-quint);
+}
+
+.assignee-select__stack .assignee-select__avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  // Перекрытый портрет плавно уменьшается, когда его уровень меняется.
+  transition:
+    scale 0.3s var(--ease-out-quint),
+    transform 0.3s var(--ease-out-quint);
+}
+
+// Вход нового портрета: приезжает снизу из небольшого блюра (4px).
+// Класс ставит TaskAssigneeSelect на только что добавленного исполнителя
+// и снимает его по окончании анимации.
+@keyframes assignee-avatar-enter {
+  from {
+    translate: 0 8px;
+    filter: blur(4px);
+  }
+
+  to {
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+
+.assignee-select__stack .assignee-select__avatar--enter {
+  animation: assignee-avatar-enter 0.3s var(--ease-out-quint);
+}
+
+.assignee-select__label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.assignee-select__label--empty {
+  color: var(--foreground-muted);
+}
+
+.assignee-select__chevron {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--foreground-muted);
+  transition: transform var(--ease-out-quint) 0.2s;
+}
+
+.assignee-select__trigger--open .assignee-select__chevron {
+  transform: rotate(180deg);
+}
+
+.assignee-select__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  background-color: var(--background-ghost);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  z-index: 6;
+  overscroll-behavior: contain;
+}
+
+.assignee-select__list--up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.assignee-select__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px 6px 6px;
+  background-color: transparent;
+  border: none;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 18px;
+  @include md-weight(500);
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus {
+    background-color: var(--dropdown-accent);
+  }
+}
+
+.assignee-select__option-avatar {
+  flex-shrink: 0;
+  width: 30px;
+  height: 36px;
+  background-color: var(--assignee-color, transparent);
+  border-radius: 8px;
+  rotate: var(--assignee-rotate, -4deg);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.assignee-select__option-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Чекбокс в пункте дропдауна: всегда видим (в отличие от чекбокса на
+// карточке задачи) и clickable — вся строка переключает исполнителя.
+// Справа резервируем 16px до края пункта, как в макете.
+.assignee-select__checkbox {
+  flex-shrink: 0;
+  margin-right: 16px;
+  opacity: 1;
+}
+
+.assignee-select__option:hover .assignee-select__option-avatar {
+  filter: brightness(1.2) saturate(1.2);
+}
+
+.assignee--vlad { --assignee-color: var(--track-red); }
+.assignee--asya { --assignee-color: var(--track-pink); }
+.assignee--olya { --assignee-color: var(--track-cyan); }
+.assignee--dima { --assignee-color: var(--track-green); }
+

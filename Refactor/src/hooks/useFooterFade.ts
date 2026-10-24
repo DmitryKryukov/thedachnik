@@ -39,12 +39,24 @@ export function useFooterFade(wrapperRef: RefObject<HTMLElement>, open: boolean)
     const update = () => {
       const remaining = content.scrollHeight - content.scrollTop - content.clientHeight;
       setNeedsFade(content.scrollHeight > content.clientHeight);
-      setIsTall(remaining > RED_FADE_THRESHOLD - RED_FADE_HYSTERESIS);
+      setIsTall((wasTall) => remaining > RED_FADE_THRESHOLD - (wasTall ? RED_FADE_HYSTERESIS : 0));
     };
     update();
+    const resizeObserver = new ResizeObserver(update);
+    const observeContent = () => {
+      resizeObserver.disconnect();
+      resizeObserver.observe(content);
+      for (const child of content.children) resizeObserver.observe(child);
+      update();
+    };
+    observeContent();
+    const mutationObserver = new MutationObserver(observeContent);
+    mutationObserver.observe(content, { childList: true, characterData: true, subtree: true });
     content.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
     return () => {
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
       content.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
     };

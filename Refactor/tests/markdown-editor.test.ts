@@ -319,3 +319,73 @@ test('URL normalization preserves explicit protocols, subdomains and local links
 test('bare-domain support still rejects invalid addresses, credentials and unsafe schemes', () => {
   for (const address of ['not a website', 'javascript:alert(1)', 'javascript://example.com', 'data:text/html,test', 'ftp://example.com', 'https://', 'https://google.com\n', 'google.com@evil.com', 'https://example.com\\@evil.com']) assert.equal(normalizeHref(address), null);
 });
+
+import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
+import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
+import type { Nodes } from 'mdast';
+
+function inlineCharacters(source: string) {
+  const chars: { character: string; styles: string[] }[] = [];
+  const visit = (node: Nodes, styles: string[] = []) => {
+    if (['strong', 'emphasis', 'delete'].includes(node.type)) styles = [...styles, node.type];
+    if (node.type === 'text') for (const character of node.value) chars.push({ character, styles });
+    else if ('children' in node) node.children.forEach((child) => visit(child, styles));
+  };
+  visit(fromMarkdown(source, { extensions: [gfmStrikethrough()], mdastExtensions: [gfmStrikethroughFromMarkdown()] }));
+  return chars;
+}
+
+for (const [action, marker, style] of [['bold', '**', 'strong'], ['italic', '*', 'emphasis'], ['strikethrough', '~~', 'delete']] as const) {
+  test(`source ${action} removes only an explicitly selected substring`, () => {
+    const source = `${marker}abcdef${marker}`;
+    const edit = sourceEdit(source, marker.length + 1, marker.length + 3, action);
+    const output = source.slice(0, edit.from) + edit.insert + source.slice(edit.to);
+    const chars = inlineCharacters(output);
+    assert.equal(chars.map(({ character }) => character).join(''), 'abcdef');
+    assert.deepEqual(chars.map(({ styles }) => styles.includes(style)), [true, false, false, true, true, true]);
+    assert.equal(output.slice(edit.anchor, edit.head), 'bc');
+  });
+}
+
+test('partial source unformatting preserves nested italic and escaped characters', () => {
+  const source = '**a*bcde*f\\*g&amp;h**';
+  const from = source.indexOf('c'), to = source.indexOf('e');
+  const edit = sourceEdit(source, from, to, 'bold');
+  const output = source.slice(0, edit.from) + edit.insert + source.slice(edit.to);
+  const chars = inlineCharacters(output);
+  assert.equal(chars.map(({ character }) => character).join(''), 'abcdef*g&h');
+  assert.deepEqual(chars.map(({ styles }) => styles.includes('strong')), [true, true, false, false, true, true, true, true, true, true]);
+  assert.deepEqual(chars.map(({ styles }) => styles.includes('emphasis')), [false, true, true, true, true, false, false, false, false, false]);
+});
+
+test('partial unformatting maps selection after entities and escapes to decoded text', () => {
+  const source = '**a&amp;b\\*cdef**';
+  const edit = sourceEdit(source, source.indexOf('c'), source.indexOf('e'), 'bold');
+  const output = source.slice(0, edit.from) + edit.insert + source.slice(edit.to);
+  const chars = inlineCharacters(output);
+  assert.equal(chars.map(({ character }) => character).join(''), 'a&b*cdef');
+  assert.deepEqual(chars.map(({ styles }) => styles.includes('strong')), [true, true, true, true, false, false, true, true]);
+});
+
+for (const action of ['bold', 'italic'] as const) {
+  test(`partial ${action} removal preserves the other mark in a nested source span`, () => {
+    const source = '***abcdef***';
+    const edit = sourceEdit(source, source.indexOf('c'), source.indexOf('d'), action);
+    const output = source.slice(0, edit.from) + edit.insert + source.slice(edit.to);
+    const chars = inlineCharacters(output);
+    assert.equal(chars.map(({ character }) => character).join(''), 'abcdef');
+    const removed = action === 'bold' ? 'strong' : 'emphasis';
+    const kept = action === 'bold' ? 'emphasis' : 'strong';
+    assert.deepEqual(chars.map(({ styles }) => styles.includes(removed)), [true, true, false, true, true, true]);
+    assert.ok(chars.every(({ styles }) => styles.includes(kept)));
+  });
+}
+
+test('source selection inside an escape/entity does not duplicate its decoded character', () => {
+  const source = '**a&amp;b**';
+  const edit = sourceEdit(source, source.indexOf('m'), source.indexOf('p'), 'bold');
+  const output = source.slice(0, edit.from) + edit.insert + source.slice(edit.to);
+  const chars = inlineCharacters(output);
+  assert.equal(chars.map(({ character }) => character).join(''), 'a&b');
+  assert.deepEqual(chars.map(({ styles }) => styles.includes('strong')), [true, false, true]);
+});

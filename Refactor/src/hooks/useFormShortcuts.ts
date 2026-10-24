@@ -35,6 +35,10 @@ export function useFormShortcuts(onSave: () => void, onSaveKeepOpen?: () => void
     const target = event.target as HTMLElement;
     if (target.tagName === 'TEXTAREA') return;
     if (target.isContentEditable) return;
-    event.preventDefault();
+    // Preserve native Enter activation of buttons, links and custom controls.
+    // Only a single-line input should be prevented from implicitly submitting.
+    if (target.tagName === 'INPUT' && !['button', 'submit', 'reset', 'checkbox', 'radio'].includes((target as HTMLInputElement).type)) {
+      event.preventDefault();
+    }
   };
 }

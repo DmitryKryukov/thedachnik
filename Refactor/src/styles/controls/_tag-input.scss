@@ -1,0 +1,191 @@
+@use '../fonts' as *;
+
+// Поле тэгов в модалке задачи: чипы с разделителями-запятыми и ввод
+// следующего тэга в конце ряда; ряд переносится на следующую строку, когда
+// чипы не влезают. Фейд края поля (общий .field-fade::after) тут отключаем:
+// при переносе он резал бы край поля всегда — растворение длинного текста
+// живёт внутри чипа (см. .tag ниже). Паддинг различается по наполнению,
+// высота — минимум 48px: пустое и однорядное ровно 48, перенос растит.
+// Правило .field-fade > input { display: block; width: 100% } тут отключаем —
+// инпуты лежат в ряду с чипами.
+.tag-input.field-fade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 2px;
+  // Высота поля — минимум 48px и не зависит от состояния (пустое, с тэгами,
+  // в правке): пустое и однорядное всегда ровно 48. Многорядное растёт.
+  min-height: 48px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--background-card);
+
+  // Фейд края поля отключён: при переносе рядов он перекрывал бы чипы
+  // правого края даже без переполнения; растворение — внутри чипа.
+  &::after {
+    display: none;
+  }
+
+  // Поле считает себя «с чипами», когда есть закоммиченные (кнопки),
+  // правка на месте или непустая оболочка ввода; пустая оболочка ввода
+  // вида чипа не имеет и сохраняет раскладку пустого поля.
+  &:has(button.tag, .tag-input__chip:not(.tag-input__chip--empty)) {
+    padding: 10px;
+  }
+
+  &:focus-within {
+    background-color: var(--background-ghost);
+  }
+
+  > input {
+    display: inline;
+    width: auto;
+  }
+
+  // Чип тэга в модалке: кликабелен — открывает правку тэга на месте.
+  // Контейнер тэга не шире 490px (кап юзера, на узком поле — кап полю);
+  // В режиме просмотра длинный текст затухает только справа. При вводе
+  // и правке фейдов нет: содержимое прокручивается вслед за кареткой.
+  .tag {
+    --tag-input-pad-y: 4px;
+    --tag-input-pad-x: 6px;
+    position: relative;
+    flex-shrink: 0;
+    max-width: min(490px, 100%);
+    overflow: hidden;
+    padding: var(--tag-input-pad-y) var(--tag-input-pad-x);
+    font-size: 16px;
+    line-height: 20px;
+
+    &::before {
+      content: none;
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 24px;
+      background-color: var(--tag-bg);
+      pointer-events: none;
+      z-index: 2;
+      display: none;
+      right: 0;
+      mask-image: linear-gradient(90deg, transparent, #000);
+    }
+  }
+
+  // Только кнопка просмотра может показывать фейд. Оболочка инпута — нет.
+  button.tag--overflow::after {
+    display: block;
+  }
+
+  button.tag {
+    cursor: pointer;
+    text-align: left;
+    white-space: pre;
+  }
+
+  // Оболочка чипа над инпутом (ввод нового тэга и правка на месте): ширину
+  // держит невидимый текст с теми же отступами, что у кнопки просмотра.
+  // Сама оболочка не имеет padding: инпут занимает весь чип, поэтому при
+  // горизонтальном скролле текст доходит до его краёв. Высота остаётся 28px.
+  .tag-input__chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    min-height: calc(20px + 2 * var(--tag-input-pad-y, 4px));
+  }
+
+  // Пустая оболочка ввода: вида чипа нет, инпут растянут на остаток ряда
+  // (раскладка пустого поля из макета) — без капа 490px: растянута ровно
+  // на поле. В поле лежит только плейсхолдер: паддинги чипа обнулены —
+  // текст плейсхолдера идёт от паддинга поля (16px), а растянутый инпут
+  // доходит до правого края без запаса. Высота текста 20px и паддинги поля
+  // по 14px дают те же 48px, что 28px заполненного чипа и паддинги по 10px.
+  .tag-input__chip--empty {
+    // Базис 0 с min-width 0: оболочка не требует места и не переносится на
+    // следующую строку, растягивается на свободное место текущего ряда.
+    flex: 1 1 0;
+    min-width: 0;
+    // У пустого чипа нет внутренних паддингов: 20 + 14 * 2 = 48px.
+    min-height: 20px;
+    max-width: none;
+    background: transparent;
+    padding: 0;
+
+    // Пустой ввод не требует отдельного flex-gap: иначе после тэга на всю
+    // ширину даже нулевой flex-basis переносит его на пустую вторую строку.
+    &:not(:first-child) {
+      margin-left: -2px;
+    }
+  }
+
+  .tag-input__chip--empty .tag-input__ghost {
+    display: none;
+  }
+
+  .tag-input__chip--empty .tag-input__edit {
+    position: static;
+    width: auto;
+    height: auto;
+    flex: 1;
+    min-width: 2ch;
+    padding: 0;
+    text-indent: 0;
+    color: var(--foreground-body);
+  }
+
+  .tag-input__ghost {
+    visibility: hidden;
+    padding: var(--tag-input-pad-y, 4px) var(--tag-input-pad-x, 6px);
+    // Однострочное измерение, как у input: сохраняем все пробелы, но не
+    // переносим текст и не увеличиваем высоту при достижении max-width.
+    white-space: pre;
+  }
+
+  .tag-input__edit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    padding: var(--tag-input-pad-y, 4px) 0;
+    // Отступ начала принадлежит строке и прокручивается вместе с текстом;
+    // фиксированного padding, который обрезал бы текст у краёв, нет.
+    text-indent: var(--tag-input-pad-x, 6px);
+    background: none;
+    font: inherit;
+    // Явно слева: текст и каретка не смещаются относительно призрака.
+    text-align: left;
+    color: var(--tag-text);
+    cursor: text;
+
+    &:focus {
+      outline: none;
+    }
+
+    &::placeholder {
+      color: var(--foreground-muted);
+      opacity: 1;
+    }
+  }
+
+  .tag-input__separator {
+    flex-shrink: 0;
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--foreground-muted);
+  }
+
+  // Хвостовая запятая тоже не должна создавать строку без тэгов. Только
+  // последний чип при пустом вводе резервирует под неё место (символ + gap).
+  &:has(> .tag-input__separator + .tag-input__chip--empty) > button.tag:nth-last-child(3) {
+    max-width: min(490px, calc(100% - 1em - 2px));
+  }
+}
+

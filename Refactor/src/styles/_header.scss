@@ -22,7 +22,7 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   left: calc(50% - 250px);
   width: min(500px, 100%);
   align-self: start;
@@ -186,6 +186,96 @@
   padding: 8px 0;
   margin: 0;
   border: none;
+}
+
+// Переключатель разрезов списка задач: группа чипов-радио (контейнер на
+// --background-card, как в макете) под поиском, справа — свитч «Скрыть
+// выполненные». На узких экранах чипы переносятся внутри группы.
+.main-header__cut-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  transition: opacity var(--ease-out-quint) 0.3s;
+}
+
+// Пустая доска (нет треков и задач): панелька разрезов (чипы и свитч)
+// прозрачна и некликабельна, место в шапке сохраняется; после появления
+// доски плавно выводится из прозрачности. Класс вешается на обёртку
+// (чипы + свитч), селектор оставлен прежним для совместимости тестов.
+.main-header__cut-set--empty {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.main-header__cut-set .segmented-control__icon {
+  rotate: -5deg;
+}
+
+// Свитч «Скрыть выполненные» (Switch · Medium из макета: 34×20, бегунок 16,
+// паддинг 2). Кликабельна вся группа «галочка + свитч». Выключенный трек —
+// --background-raised, включённый — инверсия темы (--foreground-body с
+// бегунком --foreground-inverted), как в макете в обеих темах.
+.cut-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cut-toggle__icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--foreground-dim);
+  transition: color var(--ease-out-quint) 0.2s;
+}
+
+.cut-toggle__track {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  background-color: var(--background-raised);
+  border-radius: 20px;
+  transition: background-color var(--ease-out-quint) 0.2s;
+}
+
+.cut-toggle__thumb {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--foreground-inverted);
+  border-radius: 50%;
+  transition: translate var(--ease-out-quint) 0.2s;
+}
+
+.cut-toggle:hover:not(.cut-toggle--on) .cut-toggle__track {
+  background-color: var(--chip-hover);
+}
+
+.cut-toggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.cut-toggle--on .cut-toggle__track {
+  background-color: var(--foreground-body);
+}
+
+.cut-toggle--on .cut-toggle__thumb {
+  translate: 14px 0;
+}
+
+.cut-toggle--on .cut-toggle__icon {
+  color: var(--foreground-body);
 }
 
 .user-menu {

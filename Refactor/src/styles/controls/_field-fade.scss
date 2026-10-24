@@ -1,0 +1,40 @@
+@use '../fonts' as *;
+
+// Плавное «растворение» длинного текста у правого края поля.
+// Нужна обёртка вокруг одиночного input/textarea. Позиция и фон
+// настраиваются через --field-fade-right / --field-fade-bg / --field-fade-bg-focus.
+.field-fade {
+  position: relative;
+  --field-fade-width: 48px;
+  --field-fade-right: 0;
+  --field-fade-radius: 12px;
+  --field-fade-bg: var(--background-card);
+  --field-fade-bg-focus: var(--background-ghost);
+
+  > :is(input, textarea) {
+    display: block;
+    width: 100%;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: var(--field-fade-right);
+    width: var(--field-fade-width);
+    height: 100%;
+    background-color: var(--field-fade-bg);
+    mask-image: linear-gradient(90deg, transparent, #000);
+    pointer-events: none;
+    transition: background-color var(--ease-out-quint) 0.3s;
+    border-radius: 0 var(--field-fade-radius) var(--field-fade-radius) 0;
+  }
+
+  &:focus-within::after {
+    // В фокус — мгновенно, как само поле: оверлей меняет фон без анимации,
+    // а расфокусируется плавно (базовый transition выше).
+    transition: none;
+    background-color: var(--field-fade-bg-focus);
+  }
+}
+

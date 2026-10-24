@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Assignee } from '../types/task';
+import { TrackColor } from '../types/track';
 import asya from '../assets/asya.png';
 import vlad from '../assets/vlad.png';
 import olya from '../assets/olya.png';
@@ -17,6 +18,16 @@ export const assigneeColorClass: Record<Assignee, string> = {
   Влад: 'assignee--vlad',
   Оля: 'assignee--olya',
   Дима: 'assignee--dima',
+};
+
+// Оттенок секции исполнителя в разрезе «по исполнителям» — значения
+// палитры треков (те же токены --track-<color>): Ася розовый,
+// Влад красный, Оля голубой, Дима зелёный.
+export const assigneeSectionColor: Record<Assignee, TrackColor> = {
+  Ася: 'pink',
+  Влад: 'red',
+  Оля: 'cyan',
+  Дима: 'green',
 };
 
 function randomRotate(): number {

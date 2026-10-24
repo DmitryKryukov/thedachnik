@@ -1,0 +1,58 @@
+@use '../fonts' as *;
+
+// ═══ Модалки создания/редактирования трека ═══
+// Та же раскладка «этажей-карточек», что у настроек/аккаунта, но по макету
+// трек-модалки этажи имеют боковой отступ 16px (не 12px), зазор между
+// этажами 4px показывает фон --background-body (чёрная линия-разделитель
+// между карточками в тёмной теме), а скроллбар-гаттер убран: карточки идут
+// от края до края, о продолжении контента сообщает фейд над футером.
+.modal--track {
+  .modal__divider {
+    margin-bottom: 0;
+  }
+
+  .modal-content {
+    gap: 4px;
+    background-color: var(--background-body);
+    padding-bottom: 0;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 0;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  // Боковой отступ 16px со всех сторон (settings-floor по умолчанию — 12px,
+  // это раскладка «Горячих клавиш»).
+  .settings-floor {
+    --modal-tail-padding: 16px;
+    padding: 16px;
+  }
+
+  // Дивайдер между рядами этажа: заходит на 16px в правый паддинг этажа
+  // (паддинг этажа здесь 16px, а не 12px).
+  .settings-divider {
+    margin-right: -16px;
+  }
+
+  // Вертикальный ритм секций «Иконка/Цвет» по макету трек-модалки: подпись →
+  // контент 10px, между секциями и от поля имени 28px.
+  .track-appearance {
+    gap: 28px;
+    margin-top: 28px;
+  }
+
+  // Футер трек-модалки: в макете паддинг 12px со всех сторон.
+  .modal-footer {
+    padding: 12px;
+
+    .modal-footer__delete,
+    .button {
+      border-radius: 12px;
+    }
+  }
+}
+

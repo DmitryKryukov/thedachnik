@@ -7,12 +7,12 @@ import { IconCommand, IconEnter, IconOption } from '../Icons';
 /**
  * Универсальный тултип по макету Tooltips: балун с подписью и кейкапами
  * клавиш (`keys` — тот же формат `ShortcutKey`, что у `ShortcutBadge`) +
- * хвостик-капля. Выводится по центру триггера сверху; расстояние 4px
- * отсчитывается от кончика хвостика до верхнего края триггера. Появляется
- * мгновенно, исчезает плавно (см. AGENTS.md). Рендерится порталом в <body>
- * (position: fixed): триггеры могут жить внутри контейнеров с
- * overflow: hidden и mix-blend-mode (тулбар markdown-редактора), где
- * абсолютное позиционирование обрезалось бы.
+ * хвостик-капля. По умолчанию выводится по центру триггера сверху;
+ * `placement="bottom"` — снизу, хвостиком вверх. Расстояние 4px отсчитывается
+ * от кончика хвостика до края триггера. Появляется мгновенно, исчезает плавно
+ * (см. AGENTS.md). Рендерится порталом в <body> (position: fixed): триггеры
+ * могут жить внутри контейнеров с overflow: hidden и mix-blend-mode
+ * (тулбар markdown-редактора), где абсолютное позиционирование обрезалось бы.
  *
  * <Tooltip label="Жирный" keys={['command', 'b']}>
  *   <button ... />
@@ -27,6 +27,10 @@ const HIDE_ANIMATION_MS = 250;
 interface TooltipProps {
   label: string;
   keys?: ShortcutKey[];
+  /** Сторона триггера: 'top' (по умолчанию) или 'bottom' (хвост смотрит вверх). */
+  placement?: 'top' | 'bottom';
+  /** Смещение по горизонтали от центра триггера в px (вправо при плюсе). */
+  offsetX?: number;
   /** Задержка показа в ms; по умолчанию тултип появляется мгновенно. */
   delayMs?: number;
   children: ReactElement;
@@ -50,7 +54,14 @@ function BalloonTail(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function Tooltip({ label, keys, delayMs = 0, children }: TooltipProps) {
+export function Tooltip({
+  label,
+  keys,
+  placement = 'top',
+  offsetX = 0,
+  delayMs = 0,
+  children,
+}: TooltipProps) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const showTimerRef = useRef<number | undefined>(undefined);
@@ -97,7 +108,8 @@ export function Tooltip({ label, keys, delayMs = 0, children }: TooltipProps) {
   }, []);
 
   // Позиция и запуск анимации появления: считаем после монтирования,
-  // когда известны размеры балуна.
+  // когда известны размеры балуна. Снизу (placement="bottom") хвост смотрит
+  // вверх, балун под триггером; зазор тот же — 4px от кончика хвостика.
   useLayoutEffect(() => {
     if (!mounted) return;
     const trigger = anchorRef.current?.firstElementChild;
@@ -107,15 +119,21 @@ export function Tooltip({ label, keys, delayMs = 0, children }: TooltipProps) {
     const width = tooltip.offsetWidth;
     const height = tooltip.offsetHeight;
     const left = Math.min(
-      Math.max(rect.left + rect.width / 2 - width / 2, VIEWPORT_MARGIN),
+      Math.max(rect.left + rect.width / 2 - width / 2 + offsetX, VIEWPORT_MARGIN),
       window.innerWidth - width - VIEWPORT_MARGIN,
     );
-    const top = Math.max(rect.top - TRIGGER_GAP - TAIL_HEIGHT - height, VIEWPORT_MARGIN);
+    const top =
+      placement === 'bottom'
+        ? Math.min(
+            rect.bottom + TRIGGER_GAP + TAIL_HEIGHT,
+            window.innerHeight - height - VIEWPORT_MARGIN,
+          )
+        : Math.max(rect.top - TRIGGER_GAP - TAIL_HEIGHT - height, VIEWPORT_MARGIN);
     setPos({ left, top });
     // Появление мгновенное (transition: none в видимом состоянии),
     // исчезновение плавное — transition задаётся только в скрытом состоянии.
     setVisible(true);
-  }, [mounted]);
+  }, [mounted, placement, offsetX]);
 
   // Связь триггера с тултипом для скринридеров.
   useEffect(() => {
@@ -164,7 +182,9 @@ export function Tooltip({ label, keys, delayMs = 0, children }: TooltipProps) {
             ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
-            className={`tooltip${visible ? ' tooltip--visible' : ''}`}
+            className={`tooltip${placement === 'bottom' ? ' tooltip--bottom' : ''}${
+              visible ? ' tooltip--visible' : ''
+            }`}
             style={pos ? { left: pos.left, top: pos.top } : undefined}
           >
             <div className={`tooltip__balloon${hasKeys ? ' tooltip__balloon--keys' : ''}`}>

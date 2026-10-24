@@ -15,6 +15,8 @@ interface TaskAssigneeSelectProps {
 export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  // Imported names remain selectable and participate in the same modifier rules.
+  const items = [...new Set<string>([...ASSIGNEES, ...value])];
   const rootRef = useRef<HTMLDivElement>(null);
   const { targetRef: listRef, side, maxHeight } = useDropdownAnchor({
     open: isOpen,
@@ -38,14 +40,14 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
     onChange(
       value.includes(assignee)
         ? value.filter((name) => name !== assignee)
-        : ASSIGNEES.filter((name) => value.includes(name) || name === assignee),
+        : items.filter((name) => value.includes(name) || name === assignee),
     );
   };
 
   // Alt+клик — эксклюзив, Alt+Shift+клик — инверсия остальных,
   // Shift+клик — диапазон; обычный клик тогглит галочку.
   const { handleOptionClick, handleCheckboxChange } = useCheckboxGroupModifiers({
-    items: ASSIGNEES,
+    items,
     value,
     onChange,
   });
@@ -149,7 +151,7 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
           aria-multiselectable="true"
           style={maxHeight !== null ? { maxHeight } : undefined}
         >
-          {ASSIGNEES.map((name) => {
+          {items.map((name) => {
             const isSelected = value.includes(name);
             return (
               <li
@@ -166,11 +168,15 @@ export function TaskAssigneeSelect({ value, onChange }: TaskAssigneeSelectProps)
                   }}
                 >
                   <span
-                    className={`assignee-select__option-avatar ${assigneeColorClass[name as Assignee]}`}
+                    className={`assignee-select__option-avatar${assigneeColorClass[name as Assignee] ? ` ${assigneeColorClass[name as Assignee]}` : ''}`}
                     style={assigneeRotate(name)}
                     aria-hidden="true"
                   >
-                    <img src={assigneeAvatars[name as Assignee]} alt="" />
+                    {assigneeAvatars[name as Assignee] ? (
+                      <img src={assigneeAvatars[name as Assignee]} alt="" />
+                    ) : (
+                      name.charAt(0)
+                    )}
                   </span>
                   <span className="assignee-select__option-name">{name}</span>
                 </button>

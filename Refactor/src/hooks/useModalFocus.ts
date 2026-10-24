@@ -1,51 +1,52 @@
 import type { RefObject } from 'react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useIsDesktop } from './useIsDesktop';
+import { addModalLayer, addModalPortal, isTopModal, type ModalLayer } from '../components/ModalShell/modalLayers';
 
 interface UseModalFocusOptions {
   open: boolean;
-  onClose: () => void;
-  // Закрытие по Escape, если отличается от обычного закрытия (например, для
-  // задачи — отбросить правки вместо «сохранить при закрытии»).
-  onEscape?: () => void;
-  firstFieldRef: RefObject<HTMLElement>;
+  wrapperRef: RefObject<HTMLElement>;
+  onEscape: () => void;
+  firstFieldRef?: RefObject<HTMLElement>;
 }
 
-export function useModalFocus({
-  open,
-  onClose,
-  onEscape,
-  firstFieldRef,
-}: UseModalFocusOptions) {
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+/** One focus scope per visible dialog, including any explicitly registered portals. */
+export function useModalFocus({ open, wrapperRef, onEscape, firstFieldRef }: UseModalFocusOptions) {
   const isDesktop = useIsDesktop();
+  const escapeRef = useRef(onEscape);
+  escapeRef.current = onEscape;
+  const layerRef = useRef<ModalLayer | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement;
-    } else if (previousFocusRef.current) {
-      previousFocusRef.current.focus?.();
-      previousFocusRef.current = null;
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || !isDesktop) return;
-    const focusTimer = requestAnimationFrame(() => {
-      firstFieldRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(focusTimer);
-  }, [open, isDesktop, firstFieldRef]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = wrapperRef.current;
+    if (!root) return;
+    root.inert = !open;
     if (!open) return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Escape') {
-        (onEscape ?? onClose)();
-      }
+    const layer: ModalLayer = {
+      root, portals: new Set(), onEscape: () => escapeRef.current(),
+      previousFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
     };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, onEscape]);
+    layerRef.current = layer;
+    const remove = addModalLayer(layer);
+    const timer = requestAnimationFrame(() => {
+      if (!isTopModal(root)) return;
+      const first = firstFieldRef?.current ?? root.querySelector<HTMLElement>(
+        'input:not(:disabled), textarea:not(:disabled), [contenteditable="true"], button:not(:disabled), a[href]',
+      );
+      // Mobile focuses the dialog itself without opening the virtual keyboard.
+      (isDesktop ? first ?? root : root).focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(timer);
+      layerRef.current = null;
+      remove();
+      root.inert = true;
+    };
+  }, [open, wrapperRef, firstFieldRef]);
+
+  const registerPortal = useCallback((element: HTMLElement) => {
+    const layer = layerRef.current;
+    return layer ? addModalPortal(layer, element) : () => {};
+  }, []);
+  return useMemo(() => ({ registerPortal }), [registerPortal]);
 }

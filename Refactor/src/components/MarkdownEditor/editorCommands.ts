@@ -285,18 +285,27 @@ export function $indentListSelection(outdent: boolean): boolean {
   if ($getNodeByKey(saved.anchor.key)?.isAttached() && $getNodeByKey(saved.focus.key)?.isAttached()) $setSelection(saved);
   return true;
 }
-const BLOCK_KEYS: Readonly<Record<string, EditorAction>> = {
-  Digit0: 'paragraph', Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', Digit4: 'paragraph', Digit8: 'quote',
-};
-const SHIFT_KEYS: Readonly<Record<string, EditorAction>> = {
-  KeyX: 'strikethrough', Digit7: 'bullet', Digit8: 'number', Digit9: 'check',
-};
-const FORMAT_KEYS: Readonly<Record<string, EditorAction>> = {
-  KeyB: 'bold', KeyI: 'italic', KeyE: 'code', KeyK: 'link',
-};
+/** Toolbar labels, displayed keycaps and actual matching share one command declaration. */
+export const EDITOR_COMMANDS = [
+  { action: 'h1', label: 'md.h1', code: 'Digit1', modifier: 'alt', group: 'blocks', keys: ['command', 'option', '1'] },
+  { action: 'h2', label: 'md.h2', code: 'Digit2', modifier: 'alt', group: 'blocks', keys: ['command', 'option', '2'] },
+  { action: 'h3', label: 'md.h3', code: 'Digit3', modifier: 'alt', group: 'blocks', keys: ['command', 'option', '3'] },
+  { action: 'paragraph', label: 'md.text', code: 'Digit4', modifier: 'alt', group: 'blocks', keys: ['command', 'option', '4'] },
+  { action: 'quote', label: 'md.quote', code: 'Digit8', modifier: 'alt', group: 'containers', keys: ['command', 'option', '8'] },
+  { action: 'code', label: 'md.code', code: 'KeyE', modifier: '', group: 'containers', keys: ['command', 'e'] },
+  { action: 'link', label: 'md.link', code: 'KeyK', modifier: '', group: 'containers', keys: ['command', 'k'] },
+  { action: 'bullet', label: 'md.bullet', code: 'Digit7', modifier: 'shift', group: 'lists', keys: ['command', 'shift', '7'] },
+  { action: 'number', label: 'md.number', code: 'Digit8', modifier: 'shift', group: 'lists', keys: ['command', 'shift', '8'] },
+  { action: 'check', label: 'md.todo', code: 'Digit9', modifier: 'shift', group: 'lists', keys: ['command', 'shift', '9'] },
+  { action: 'bold', label: 'md.bold', code: 'KeyB', modifier: '', group: 'formats', keys: ['command', 'b'] },
+  { action: 'italic', label: 'md.italic', code: 'KeyI', modifier: '', group: 'formats', keys: ['command', 'i'] },
+  { action: 'strikethrough', label: 'md.strikethrough', code: 'KeyX', modifier: 'shift', group: 'formats', keys: ['shift', 'command', 'x'] },
+] as const;
+
 export function actionForKey(event: Pick<KeyboardEvent, 'code' | 'altKey' | 'shiftKey' | 'ctrlKey' | 'metaKey'>): EditorAction | null {
-  if (!(event.metaKey || event.ctrlKey)) return null;
-  if (event.altKey && !event.shiftKey) return BLOCK_KEYS[event.code] ?? null;
-  if (event.altKey) return null;
-  return (event.shiftKey ? SHIFT_KEYS : FORMAT_KEYS)[event.code] ?? null;
+  if (!(event.metaKey || event.ctrlKey) || (event.altKey && event.shiftKey)) return null;
+  // Preserve the existing paragraph alias in addition to the displayed shortcut.
+  if (event.altKey && event.code === 'Digit0') return 'paragraph';
+  const modifier = event.altKey ? 'alt' : event.shiftKey ? 'shift' : '';
+  return EDITOR_COMMANDS.find((command) => command.code === event.code && command.modifier === modifier)?.action ?? null;
 }

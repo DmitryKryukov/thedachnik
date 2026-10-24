@@ -1,0 +1,57 @@
+@use '../fonts' as *;
+
+.help-modal__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+// Этажи справочника по макету Help: нижний паддинг 16px со всех этажей
+// (settings-floor по умолчанию прижат к краю на 7px снизу — из-за него
+// зазор под последним айтемом был 9px вместо 18px). Последний этаж несёт
+// свои 8px воздуха перед футером и не трогается.
+.modal--help .settings-floor:not(.hotkeys-floor--last) {
+  padding-bottom: 16px;
+}
+
+// Айтем по макету Help: py-12, под текстом блока 24px (итого 33px до
+// дивайдера), текстовый блок с отступами pl-4/pr-48.
+.help-modal__item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 48px 33px 4px;
+  overflow-wrap: anywhere;
+}
+
+// Последний айтем этажа: без нижних 24px — этаж закрывает своим паддингом.
+.help-modal__list > li:last-child .help-modal__item {
+  padding-bottom: 2px;
+}
+
+.help-modal__title {
+  display: block;
+  margin: 0;
+  flex: none;
+  // Заголовок блока по макету Help: 24px/24px.
+  font-size: 24px;
+  line-height: 24px;
+}
+
+.help-modal__text {
+  margin: 0;
+  color: var(--foreground-muted);
+  // Описания — Roboto Flex:Medium (весь текстовый блок айтема в макете
+  // несёт ось wght 500).
+  @include md-weight(500);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+// Абзацы айтема «Множественный поиск.»: зазор 8px между абзацами.
+.help-modal__paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+

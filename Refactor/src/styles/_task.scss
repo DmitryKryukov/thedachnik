@@ -131,18 +131,39 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 4px 8px 2px 0;
   color: #808080;
 }
 
-.task__type-icon {
+.task__type-icon,
+.task__track-icon {
+  flex-shrink: 0;
   color: #808080;
 }
 
-.task__type-label {
+.task__type-label,
+.task__meta-separator,
+.task__track-name {
   font-size: 14px;
   line-height: 14px;
   white-space: nowrap;
+}
+
+.task__type-label,
+.task__meta-separator {
+  flex-shrink: 0;
+}
+
+// The checkbox column also reserves space for the bottom-right priority icon.
+// Only the track name shrinks and fades, before that reserved area.
+.task__track-name {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.task__track-name--overflow {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
 // Тэги задачи — первым блоком над заголовком (макет Task After): переносятся
@@ -266,6 +287,51 @@
   bottom: 9px;
 }
 
+// Бейджи исполнителей в фокус-моде: вне колонки трека они смешиваются
+// с тинтованным фоном фокус-карточки тем же режимом, что и карточка на
+// доске (multiply в светлой теме, screen в тёмной), и получают обводку
+// через box-shadow — полностью чёрную в тёмной теме и полностью белую
+// в светлой (identity в операции смешивания: в перекрытии рядов обводка
+// показывает под-бейдж чистым, а не умноженным с её цветом). Настройки
+// живут только в скоупе фокус-карточки.
+.task-focus-card .task__assignee-avatar {
+  mix-blend-mode: multiply;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+:root[data-theme='dark'] .task-focus-card .task__assignee-avatar {
+  mix-blend-mode: screen;
+  box-shadow: 0 0 0 2px #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .task-focus-card .task__assignee-avatar {
+    mix-blend-mode: screen;
+    box-shadow: 0 0 0 2px #000000;
+  }
+}
+
+// Тэги-чипы в фокус-моде — тот же рецепт: на доске чип тинтуется группой
+// карточки, в фокус-моде он смешивается с фоном фокус-карточки сам, а его
+// обводка (на доске — цвет фона карточки) становится identity-цветом, чтобы
+// в перекрытии повёрнутых соседей показывать под-чип чистым.
+.task-focus-card .task__tag {
+  mix-blend-mode: multiply;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+:root[data-theme='dark'] .task-focus-card .task__tag {
+  mix-blend-mode: screen;
+  box-shadow: 0 0 0 2px #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .task-focus-card .task__tag {
+    mix-blend-mode: screen;
+    box-shadow: 0 0 0 2px #000000;
+  }
+}
+
 .task--zero {
   display: flex;
   flex-direction: column;
@@ -333,6 +399,7 @@
 
 .task-context-menu__item {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   width: 100%;

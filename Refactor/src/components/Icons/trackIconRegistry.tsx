@@ -5,15 +5,21 @@ import {
   IconCase,
   IconCodeBlock,
   IconCrossCircle,
+  IconDocs,
+  IconEpic,
   IconFire,
   IconFlag,
   IconFlask,
   IconFolder,
+  IconImprovement,
+  IconOther,
   IconPause,
   IconPencil,
   IconPlay,
   IconRocket,
+  IconShapeRhombusFill,
   IconSignal,
+  IconTokens,
 } from './index';
 
 export const trackIconComponents: Record<
@@ -33,4 +39,11 @@ export const trackIconComponents: Record<
   cross: IconCrossCircle,
   pause: IconPause,
   play: IconPlay,
+  // Иконки типов задач — те же компоненты, что в типе задачи.
+  'new-component': IconShapeRhombusFill,
+  improvement: IconImprovement,
+  tokens: IconTokens,
+  docs: IconDocs,
+  epic: IconEpic,
+  other: IconOther,
 };

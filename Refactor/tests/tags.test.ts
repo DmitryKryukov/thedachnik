@@ -101,3 +101,51 @@ test('нестроковые значения старого черновика 
   clearNewTaskDraft();
   assert.equal(loadNewTaskDraft(), null);
 });
+
+import { startTaskEditorSession, taskEditorReducer, taskEditorCloseAction, taskEditorDraft } from '../src/components/Modals/taskEditorSession';
+
+
+test('Escape from editing preserves a separately stored creation draft', () => {
+  const draft = { title: 'Unfinished new task', description: 'keep me', tags: ['pending'] };
+  saveNewTaskDraft(draft);
+  const session = startTaskEditorSession(parseTask(task));
+  assert.equal(taskEditorCloseAction(session, 'escape', true), 'close');
+  assert.deepEqual(loadNewTaskDraft()?.tags, ['pending']);
+  assert.equal(loadNewTaskDraft()?.title, draft.title);
+  assert.equal(taskEditorCloseAction(startTaskEditorSession(null, draft), 'escape', true), 'discardCreation');
+  clearNewTaskDraft();
+});
+
+test('task session preserves pending tags and description when its first save becomes editing', () => {
+  let session = startTaskEditorSession(null, { title: '', description: 'Markdown **kept**', tags: ['committed'] });
+  session = taskEditorReducer(session, { type: 'change', patch: { tags: ['committed', 'unfinished'] } });
+  session = taskEditorReducer(session, { type: 'created' });
+  assert.equal(session.mode, 'awaitingCreatedTask');
+  assert.equal(taskEditorCloseAction(session, 'closeButton', true), 'close');
+  session = taskEditorReducer(session, { type: 'receiveCreated', task: { ...parseTask(task), title: 'Generated name' } });
+  assert.equal(session.mode, 'editing');
+  assert.deepEqual(session.committedTags, ['committed']);
+  assert.deepEqual(taskEditorDraft(session)?.tags, ['committed', 'unfinished']);
+  assert.equal(taskEditorDraft(session)?.description, 'Markdown **kept**');
+  assert.equal(taskEditorDraft(session)?.title, 'Generated name');
+});
+
+test('task session close reasons discard only creation and save only valid edits', () => {
+  const creation = startTaskEditorSession(null);
+  for (const reason of ['closeButton', 'overlay', 'headerDrag'] as const) {
+    assert.equal(taskEditorCloseAction(creation, reason, true), 'persistCreation');
+    assert.equal(taskEditorCloseAction(creation, reason, false), 'close');
+    assert.equal(taskEditorCloseAction(startTaskEditorSession(parseTask(task)), reason, true), 'saveTask');
+  }
+  const invalidEdit = taskEditorReducer(startTaskEditorSession(parseTask(task)), { type: 'change', patch: { title: ' ' } });
+  assert.equal(taskEditorDraft(invalidEdit), null);
+  assert.equal(taskEditorCloseAction(invalidEdit, 'overlay', true), 'close');
+});
+
+test('section prefill overrides its own fields while preserving the rest of a saved draft', () => {
+  const session = startTaskEditorSession(null, { title: 'Draft', description: 'Description', tags: ['old'], assignees: ['old user'] }, { tags: ['Section'], assignees: ['Section user'] });
+  assert.deepEqual(taskEditorDraft(session)?.tags, ['Section']);
+  assert.deepEqual(taskEditorDraft(session)?.assignees, ['Section user']);
+  assert.equal(taskEditorDraft(session)?.title, 'Draft');
+  assert.equal(taskEditorDraft(session)?.description, 'Description');
+});

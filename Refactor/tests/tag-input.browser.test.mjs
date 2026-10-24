@@ -1,59 +1,15 @@
-import test, { before, after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
-
-let server;
-let baseURL;
-
-before(async () => {
-  server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false } });
-  await server.listen();
-  baseURL = server.resolvedUrls.local[0];
-});
-
-after(async () => {
-  await server?.close();
-});
+import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
 
 function task(tags, id = 'existing') {
   return { id, title: id, description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', trackId: 'qa', tags };
 }
 
-async function setup(t, { tasks = [], settings = {}, width = 1440, theme = 'light' } = {}) {
-  // Отдельный процесс и непостоянный профиль для каждого теста: накопленные
-  // соединения Chromium не влияют на следующие открытия локальной страницы.
-  // Пользовательский браузер и его хранилище не используются.
-  const browser = await chromium.launch({ headless: true });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width, height: 1100 }, colorScheme: theme });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, [], 'нет исключений React/браузера'));
-  await page.addInitScript(({ tasks, settings, theme }) => {
-    if (localStorage.getItem('dk_user')) return;
-    localStorage.setItem('dk_user', JSON.stringify({ name: 'Tag QA', password: '123' }));
-    localStorage.setItem('dk_is_authenticated', 'true');
-    localStorage.setItem('dk_tracks', JSON.stringify([{ id: 'qa', name: 'QA' }]));
-    localStorage.setItem('tasks', JSON.stringify(tasks));
-    localStorage.setItem('dk_motion_enabled', 'false');
-    localStorage.setItem('dk_theme', theme);
-    for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, String(value));
-  }, { tasks, settings, theme });
-  try {
-    await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 10000 });
-  } catch (error) {
-    if (error.name !== 'TimeoutError') throw error;
-    // На macOS Chromium изредка задерживает первую локальную навигацию.
-    // Повторяем только открытие страницы до каких-либо действий сценария.
-    t.diagnostic('Однократный повтор начальной навигации после таймаута Chromium');
-    await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
-  }
-  await page.getByRole('button', { name: 'Добавить задачу', exact: true }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  return page;
-}
+const { setup } = createBrowserFixture({
+  tracks: [{ id: 'qa', name: 'QA' }], tasks: [], username: 'Tag QA',
+  height: 1100, readySelector: '.track__add-task', storage: 'legacy',
+});
 
 function modal(page) { return page.locator('.modal-wrapper--open').filter({ has: page.locator('.task-modal') }); }
 function field(page) { return modal(page).locator('.tag-input'); }
@@ -61,7 +17,7 @@ function input(page) { return field(page).locator('input'); }
 async function chips(page) { return field(page).locator('button.tag').allTextContents(); }
 async function openNew(page) { await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click(); }
 async function openTask(page, id = 'existing') { await page.locator(`[data-task-id="${id}"]`).click(); }
-async function readTasks(page) { return page.evaluate(() => JSON.parse(localStorage.getItem('tasks') ?? '[]')); }
+async function readTasks(page) { return (await readStoredBoard(page)).tasks; }
 async function saveButton(page) { await modal(page).locator('button[type="submit"]').click(); }
 async function atCaret(page, position, end = position) {
   await input(page).evaluate((el, [start, end]) => { el.focus(); el.setSelectionRange(start, end); }, [position, end]);
@@ -338,6 +294,10 @@ for (const close of ['cross', 'overlay', 'drag']) {
     if (close === 'cross') await modal(page).locator('.modal__close').click();
     if (close === 'overlay') await modal(page).locator('.modal-wrapper__overlay').click({ position: { x: 5, y: 5 } });
     if (close === 'drag') {
+      // Raw mouse coordinates need a stationary header after the opening transition.
+      await modal(page).locator('.modal').evaluate((element) => Promise.all(
+        element.getAnimations().map((animation) => animation.finished.catch(() => {})),
+      ).then(() => undefined));
       const header = await modal(page).locator('.modal-header').boundingBox();
       await page.mouse.move(header.x + 60, header.y + 20);
       await page.mouse.down();
@@ -617,4 +577,105 @@ for (const theme of ['light', 'dark']) {
       assert.deepEqual((await readTasks(page))[0].tags, labels);
     });
   }
+}
+
+test('Escape from an existing task preserves an independent creation draft', async (t) => {
+  const page = await setup(t, { tasks: [task(['existing'])], settings: { dk_save_task_draft_on_close: true } });
+  await openNew(page);
+  await modal(page).locator('textarea').fill('Independent draft');
+  await input(page).fill('unfinished tag');
+  await modal(page).locator('.modal__close').click();
+  await openTask(page);
+  await input(page).fill('discard this edit');
+  await page.keyboard.press('Escape');
+  await openNew(page);
+  assert.equal(await modal(page).locator('textarea').inputValue(), 'Independent draft');
+  assert.deepEqual(await chips(page), ['unfinished tag']);
+  assert.deepEqual((await readTasks(page))[0].tags, ['existing']);
+});
+
+test('Enter activates native buttons and dropdown options even with hotkeys disabled', async (t) => {
+  const page = await setup(t, { settings: { dk_hotkeys_enabled: false } });
+  await openNew(page);
+  const trigger = modal(page).locator('.task-type__trigger');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+  const option = modal(page).locator('.task-type__option').nth(1);
+  await option.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+  await modal(page).locator('textarea').fill('Saved with Enter');
+  await modal(page).locator('button[type="submit"]').focus();
+  await page.keyboard.press('Enter');
+  await modal(page).waitFor({ state: 'hidden' });
+  assert.equal((await readTasks(page))[0].title, 'Saved with Enter');
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`modal Tab scope, lazy editor focus and link portal — ${theme}`, async (t) => {
+    const page = await setup(t, { theme });
+    await openNew(page);
+    await modal(page).locator('.md-editor__styled[contenteditable="true"]').waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.task-modal textarea'));
+    assert.equal(await modal(page).locator('textarea').evaluate((element) => document.activeElement === element), true, 'loading the editor preserves the first-field focus');
+    const submit = modal(page).locator('button[type="submit"]');
+    const close = modal(page).locator('.modal__close');
+    await submit.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await close.evaluate((element) => document.activeElement === element), true);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await submit.evaluate((element) => document.activeElement === element), true);
+    assert.equal(await page.locator('main').evaluate((element) => !!element.closest('[inert]')), true, 'the background is inert');
+    const editor = modal(page).locator('.md-editor__styled[contenteditable="true"]');
+    await editor.fill('Linked text');
+    await editor.press('Control+KeyK');
+    const url = page.locator('.md-link-balloon__form input[name="url"]');
+    await url.waitFor();
+    await url.fill('https://example.com');
+    assert.equal(await url.evaluate((element) => document.activeElement === element), true, 'the portal belongs to the active modal');
+    await url.press('Escape');
+    assert.equal(await modal(page).count(), 1, 'Escape dismisses the link editor only');
+    await page.keyboard.press('Escape');
+    await modal(page).waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('main').evaluate((element) => !!element.closest('[inert]')), false);
+  });
+}
+
+test('only the upper confirmation handles Escape and restores focus to settings', async (t) => {
+  const page = await setup(t);
+  await page.getByRole('button', { name: 'Меню пользователя', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const settings = page.locator('.modal-wrapper--open').filter({ has: page.locator('.settings-modal') });
+  const archive = settings.getByRole('button', { name: 'Заархивировать всё', exact: true });
+  await archive.focus();
+  await page.keyboard.press('Enter');
+  const confirm = page.locator('.confirm-modal--open');
+  await confirm.waitFor();
+  assert.equal(await confirm.getByRole('button').count(), 2, 'one close control and one confirmation');
+  assert.equal(await settings.evaluate((element) => element.inert), true);
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'hidden' });
+  assert.equal(await settings.count(), 1);
+  await page.waitForFunction(() => document.activeElement?.textContent?.includes('Заархивировать всё'));
+  assert.equal(await settings.evaluate((element) => element.inert), false);
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`footer responds to added and removed content without scrolling — ${theme}`, async (t) => {
+    const page = await setup(t, { theme });
+    await openNew(page);
+    await modal(page).locator('.md-editor__styled[contenteditable="true"]').waitFor();
+    await page.waitForFunction(() => !document.querySelector('.modal-wrapper--open .modal')?.classList.contains('modal--footer-fade'));
+    await modal(page).locator('.modal-content').evaluate((content) => {
+      const extra = document.createElement('div');
+      extra.dataset.layoutProbe = '';
+      extra.style.height = '2000px';
+      extra.style.flexShrink = '0';
+      content.prepend(extra);
+    });
+    await page.waitForFunction(() => document.querySelector('.modal-wrapper--open .modal')?.classList.contains('modal--footer-fade'));
+    await modal(page).locator('[data-layout-probe]').evaluate((extra) => extra.remove());
+    await page.waitForFunction(() => !document.querySelector('.modal-wrapper--open .modal')?.classList.contains('modal--footer-fade'));
+  });
 }

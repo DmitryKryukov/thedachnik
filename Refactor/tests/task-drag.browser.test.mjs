@@ -1,16 +1,6 @@
-import test, { before, after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
-
-let server;
-let baseURL;
-before(async () => {
-  server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false } });
-  await server.listen();
-  baseURL = server.resolvedUrls.local[0];
-});
-after(async () => { await server?.close(); });
+import { createBrowserFixture } from './helpers/browser.mjs';
 
 function task(id, trackId) {
   return { id, title: id, trackId, description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', tags: ['длинный тэг '.repeat(30).trim()] };
@@ -18,35 +8,10 @@ function task(id, trackId) {
 
 const initialTasks = [task('moving', 'A'), task('a1', 'A'), task('a2', 'A'), task('b1', 'B'), task('b2', 'B')];
 
-async function setup(t, { tasks = initialTasks, theme = 'light', motion = false, settings = {} } = {}) {
-  const browser = await chromium.launch({ headless: true });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: theme });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
-  await page.addInitScript(({ tasks, theme, motion, settings }) => {
-    if (localStorage.getItem('dk_user')) return;
-    localStorage.setItem('dk_user', JSON.stringify({ name: 'Drag QA', password: '123' }));
-    localStorage.setItem('dk_is_authenticated', 'true');
-    localStorage.setItem('dk_tracks', JSON.stringify([{ id: 'A', name: 'A', color: 'blue' }, { id: 'B', name: 'B', color: 'violet' }, { id: 'empty', name: 'empty' }]));
-    localStorage.setItem('tasks', JSON.stringify(tasks));
-    localStorage.setItem('dk_theme', theme);
-    localStorage.setItem('dk_motion_enabled', String(motion));
-    for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, String(value));
-  }, { tasks, theme, motion, settings });
-  try {
-    await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 10000 });
-  } catch (error) {
-    if (error.name !== 'TimeoutError') throw error;
-    t.diagnostic('Повтор начальной навигации после таймаута Chromium');
-    await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
-  }
-  await page.locator('[data-task-id]').first().waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  return page;
-}
+const { setup } = createBrowserFixture({
+  tasks: initialTasks, username: 'Drag QA', storage: 'legacy', readySelector: '[data-task-id]',
+  tracks: [{ id: 'A', name: 'A', color: 'blue' }, { id: 'B', name: 'B', color: 'violet' }, { id: 'empty', name: 'empty' }],
+});
 
 async function order(page, trackId) {
   return page.locator(`[data-track-id="${trackId}"] [data-task-id]`).evaluateAll((els) => els.map((el) => el.dataset.taskId));

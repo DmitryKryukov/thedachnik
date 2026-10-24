@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITrack } from '../types/track';
+import { startDragAutoScroll } from './dragAutoScroll';
 
 interface TrackDragInfo {
   track: ITrack;
@@ -87,12 +88,16 @@ export function useTrackDrag({
       const startX = event.clientX;
       const startY = event.clientY;
       let moved = false;
+      let pointer = { clientX: startX, clientY: startY, altKey: event.altKey };
+      let stopAutoScroll: (() => void) | undefined;
 
       const finish = () => {
+        stopAutoScroll?.();
         document.removeEventListener('pointermove', handleMove);
         document.removeEventListener('pointerup', handleUp);
         document.removeEventListener('pointercancel', handleCancel);
         document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener('keyup', handleModifiers);
         document.body.classList.remove('is-dragging');
         document.body.classList.remove('is-alt-copy');
         cleanupRef.current = null;
@@ -106,6 +111,7 @@ export function useTrackDrag({
       };
 
       const handleMove = (e: PointerEvent) => {
+        pointer = { clientX: e.clientX, clientY: e.clientY, altKey: e.altKey };
         if (!moved) {
           if (
             Math.hypot(e.clientX - startX, e.clientY - startY) <
@@ -130,7 +136,10 @@ export function useTrackDrag({
             offsetX: startX - rect.left,
             offsetY: startY - rect.top,
           });
-          return;
+          stopAutoScroll = startDragAutoScroll({
+            getPointer: () => pointer,
+            onScroll: () => updateTarget(),
+          });
         }
         if (ghostRef.current) {
           ghostRef.current.style.left = `${e.clientX - (startX - rect.left)}px`;
@@ -139,11 +148,15 @@ export function useTrackDrag({
             e.clientX - startX,
           )}deg)`;
         }
-        const altActive = allowAltDuplicate && e.altKey;
+        updateTarget();
+      };
+
+      const updateTarget = () => {
+        const altActive = allowAltDuplicate && pointer.altKey;
         document.body.classList.toggle('is-alt-copy', altActive);
-        setTargetIndex(computeTargetIndex(e.clientX, trackEl));
+        setTargetIndex(computeTargetIndex(pointer.clientX, trackEl));
         setDuplicateIndex(
-          altActive ? computeDuplicateIndex(e.clientX, trackEl) : null,
+          altActive ? computeDuplicateIndex(pointer.clientX, trackEl) : null,
         );
         setIsCopy(altActive);
       };
@@ -166,11 +179,16 @@ export function useTrackDrag({
         reset();
       };
 
+      const handleModifiers = (e: KeyboardEvent) => {
+        pointer.altKey = e.altKey;
+        if (moved && e.key === 'Alt') updateTarget();
+      };
+
       // Esc во время перетаскивания отменяет перенос трека: трек остаётся
       // там, где был, точка undo/redo не создаётся. Метка lastDragEndRef
       // гасит последующий клик по заголовку, чтобы он не открыл модалку трека.
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape') { handleModifiers(e); return; }
         e.preventDefault();
         e.stopPropagation();
         lastDragEndRef.current = Date.now();
@@ -181,6 +199,7 @@ export function useTrackDrag({
       document.addEventListener('pointerup', handleUp);
       document.addEventListener('pointercancel', handleCancel);
       document.addEventListener('keydown', handleKeyDown);
+      document.addEventListener('keyup', handleModifiers);
       cleanupRef.current = finish;
     },
     [onMoveTrack, onDuplicateTrack, computeTargetIndex, computeDuplicateIndex, allowAltDuplicate],

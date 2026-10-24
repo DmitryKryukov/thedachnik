@@ -1,0 +1,148 @@
+@use '../fonts' as *;
+
+%drag-card-surface {
+  --track-color: var(--background-base);
+  background-color: color-mix(
+    in srgb,
+    var(--track-color) 10%,
+    var(--background-base)
+  );
+  border-radius: 16px;
+  overflow: clip;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+
+  .drag-task-backdrop {
+    @extend %drag-card-surface;
+    filter: var(--drag-ghost-filter);
+  }
+}
+
+// Стопка шифт-слияния рендерится порталами в body — вне transform-предка:
+// гост при драге получает rotate, а Chrome не включает backdrop-сэмпл
+// страницы внутри transform-предка — блюр панельки «Объединить с»
+// «выключается». Обёртка стопки копирует бокс госта (лево/верх/ширина —
+// React-стиль, высота и rotate — инлайном из syncMergeGhost в
+// useTaskDrag) — сборка (гост + цель) вращается как одна вокруг того же
+// центра.
+.drag-ghost__merge-float {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+
+  // Задача-цель шифт-слияния: стопкой под драгаемой — сборка «бокс госта
+  // — панелька — цель» без наложений: гэп 4px, панелька (22px), гэп 4px.
+  // Карточка не влияет на высоту бокса госта, иначе центр вращения
+  // (transform-origin по умолчанию — центр) зависит от высоты подменяемой
+  // цели и гост дёргается при перелёте между задачами разной высоты.
+  // key={id} цели в TaskManager переигрывает анимацию карточки.
+  .drag-task-backdrop {
+    position: absolute;
+    top: calc(100% + 30px);
+    left: 0;
+    right: 0;
+    @extend %drag-card-surface;
+    // Гост-фильтра (brightness/saturate) на карточке цели нет — только
+    // track-тинт. Блюр живёт только во входной анимации stack-card-in.
+    filter: none;
+  }
+}
+
+// Панелька «Объединить с» появляется мгновенно — анимируется только
+// карточка цели. Живёт в неповёрнутом родителе: позиция вычисляется
+// геометрией повёрнутой сборки, rotate висит на самой панели —
+// transform на самом элементе блюр не ломает, ломает transform на предке.
+// Цвет — токен --foreground-body: тёмный в светлой теме, белый в тёмной.
+.drag-ghost__merge-label {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 16px;
+  line-height: 18px;
+  @include md-weight(600);
+  color: var(--foreground-body);
+  background-color: color-mix(in srgb, var(--foreground-dim) 15%, transparent);
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+// Карточка цели: плавный приезд — из прозрачности снизу (24px пути) и
+// из блюра 16px → 0px — только при первом наведении внутри трека.
+// Блюр в обоих концах ключкадров держит списки фильтра одинаковой
+// структуры, иначе интерполяция станет дискретной и блюр рванёт на
+// середине.
+.drag-task-backdrop--stack-in {
+  animation: stack-card-in 0.25s var(--ease-out-quint);
+}
+
+// Подмена цели внутри того же трека — мгновенная, после неё карточка
+// быстро и резко качается из стороны в сторону (сегменты на
+// --ease-out-quint) и на мгновение чуть уменьшается, возвращаясь
+// к натуральному масштабу.
+.drag-task-backdrop--stack-sway {
+  animation: stack-card-sway 0.3s var(--ease-out-quint);
+}
+
+@keyframes stack-card-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+    filter: blur(16px);
+  }
+  to {
+    filter: blur(0px);
+  }
+}
+
+@keyframes stack-card-sway {
+  0% {
+    rotate: 0deg;
+    scale: 1;
+  }
+  30% {
+    rotate: 4deg;
+    scale: 0.96;
+  }
+  70% {
+    rotate: -4deg;
+    scale: 1;
+  }
+  100% {
+    rotate: 0deg;
+    scale: 1;
+  }
+}
+
+.task--drag-source {
+  opacity: 0.4;
+}
+
+.task--drop-gap {
+  margin-top: 16px;
+}
+
+.task--drop-gap-end {
+  margin-bottom: 16px;
+}
+
+.track--drag-source {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.track--drop-gap {
+  margin-left: 16px;
+}
+
+.track--drop-gap-end {
+  margin-right: 16px;
+}
+

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMove, isSameTaskOrder } from '../src/hooks/useTasks';
+import { applyMove } from '../src/domain/board/taskCommands';
+import { isSameTaskOrder } from '../src/domain/board/equality';
 import { TaskStatus, type ITask } from '../src/types/task';
 
 function task(id: string, trackId: string, archived = false): ITask {

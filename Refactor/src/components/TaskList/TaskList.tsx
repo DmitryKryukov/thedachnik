@@ -2,9 +2,12 @@ import type { MouseEvent, PointerEvent } from 'react';
 import { ITask } from '../../types/task';
 import { EmptyState } from './EmptyState';
 import { TaskItem } from './TaskItem';
+import type { ITrack } from '../../types/track';
 
 interface TaskListProps {
   tasks: ITask[];
+  /** Track metadata is supplied only for alternative cuts. */
+  tracks?: ITrack[];
   emptyMessage?: string;
   draggingTaskId?: string | null;
   taskDropTarget?: { taskId: string; isEnd: boolean } | null;
@@ -16,6 +19,7 @@ interface TaskListProps {
 
 export function TaskList({
   tasks,
+  tracks,
   emptyMessage,
   draggingTaskId,
   taskDropTarget = null,
@@ -40,6 +44,7 @@ export function TaskList({
           <TaskItem
             key={task.id}
             task={task}
+            track={tracks?.find((track) => track.id === task.trackId)}
             draggingTaskId={draggingTaskId}
             dropGapClass={getDropGapClass(task.id)}
             onEdit={onEdit}

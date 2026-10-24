@@ -1,9 +1,11 @@
 import type { MouseEvent, PointerEvent } from 'react';
 import { ITask } from '../../types/task';
 import { TaskCard } from './TaskCard';
+import type { ITrack } from '../../types/track';
 
 interface TaskItemProps {
   task: ITask;
+  track?: ITrack;
   draggingTaskId?: string | null;
   dropGapClass?: string;
   onEdit: (task: ITask) => void;
@@ -14,6 +16,7 @@ interface TaskItemProps {
 
 export function TaskItem({
   task,
+  track,
   draggingTaskId,
   dropGapClass = '',
   onEdit,
@@ -45,7 +48,7 @@ export function TaskItem({
       onPointerDown={(event) => onCardPointerDown?.(event, task)}
       onContextMenu={(event) => onContextMenu?.(event, task)}
     >
-      <TaskCard task={task} onToggleStatus={onToggleStatus} />
+      <TaskCard task={task} track={track} onToggleStatus={onToggleStatus} />
     </li>
   );
 }

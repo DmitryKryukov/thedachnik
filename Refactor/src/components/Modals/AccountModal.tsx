@@ -10,7 +10,6 @@ import { Button } from '../Button/Button';
 import { ModalShell } from '../ModalShell/ModalShell';
 import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { Avatar } from '../Graphics';
-import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { useTranslation, type TranslationKey } from '../../i18n/LangContext';
 import {
@@ -82,7 +81,6 @@ export function AccountModal({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  useModalFocus({ open, onClose, firstFieldRef: nameInputRef });
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
@@ -269,6 +267,7 @@ export function AccountModal({
 
   return (
     <ModalShell
+      firstFieldRef={nameInputRef}
       open={open}
       title={t('account.title')}
       divider

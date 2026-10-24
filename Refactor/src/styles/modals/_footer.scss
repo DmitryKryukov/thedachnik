@@ -1,0 +1,120 @@
+@use '../fonts' as *;
+
+.modal-footer {
+  // translate on .modal establishes the containing block for this footer.
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  container-name: modal-footer;
+  container-type: inline-size;
+  z-index: 1;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  gap: 10px;
+  background-color: var(--background-base);
+  padding: 4px 16px 16px;
+
+  .button {
+    flex: 1;
+    height: 48px;
+    padding: 0 16px;
+    align-items: center;
+  }
+}
+
+// Reserve space inside the last content item, so floor backgrounds extend
+// behind the fixed footer without a flex gap between content and buttons.
+.modal-content > :has(+ .modal-footer) {
+  padding-bottom: calc(var(--modal-tail-padding, 0px) + 70px);
+  flex-shrink: 0;
+}
+
+// On narrow footers the badge takes part in layout, so a long translated
+// label can wrap in its own space instead of running under the keycaps.
+// Wide buttons keep the centered label and right-aligned badge.
+@container modal-footer (max-width: 440px) {
+  .button:has(.button__shortcut) {
+    justify-content: space-between;
+    gap: 12px;
+    height: auto;
+    min-height: 48px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .button__shortcut {
+    position: static;
+    flex-shrink: 0;
+    translate: none;
+  }
+}
+
+// Градиентный фейд над футером: плавно растворяет контент, заходящий под
+// футер. Показывается только когда контент действительно переполняет модалку
+// (класс .modal--footer-fade ставит ModalShell по скролл-контейнеру).
+// pointer-events: none, чтобы фейд не перехватывал клики по контенту.
+// Фейд ограничен шириной содержимого: скроллбар расположен за его краем.
+.modal-footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 32px;
+  // Растворение контента — плавное, с eased-переходом: верх держится прозрачным
+  // и лишь к футеру доходит до полного фона (нелинейный градиент вместо
+  // линейной рампы, чтобы фейд «входил» мягко, а не срезал контент).
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--background-base) 55%, transparent) 68%,
+    var(--background-base)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out-quint), height 0.3s var(--ease-out-quint);
+}
+
+.modal--footer-fade .modal-footer::before {
+  opacity: 1;
+}
+
+// Высота фейда зависит от того, сколько контента осталось под футером.
+// Пока внизу скрыто много контента (> 40px) — фейд высокий (32px, как сейчас).
+// У нижней границы фейд плавно сжимается до 8px.
+.modal--footer-fade-tall .modal-footer::before {
+  height: 32px;
+}
+
+.modal--footer-fade:not(.modal--footer-fade-tall) .modal-footer::before {
+  height: 8px;
+}
+
+.modal-footer__delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 16px;
+  color: var(--icon-muted);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+}
+
+.modal-footer--edit {
+  .modal-footer__delete,
+  .button {
+    border-radius: 16px;
+  }
+}
+

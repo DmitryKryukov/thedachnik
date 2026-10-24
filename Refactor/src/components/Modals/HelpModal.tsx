@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { ModalShell } from '../ModalShell/ModalShell';
 import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { Button } from '../Button/Button';
-import { useModalFocus } from '../../hooks/useModalFocus';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useTranslation, type TranslationKey } from '../../i18n/LangContext';
 
@@ -53,6 +52,20 @@ const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    titleKey: 'help.cuts',
+    items: [
+      { titleKey: 'help.cutsIntro.title', textKey: 'help.cutsIntro.text' },
+      { titleKey: 'help.cmdDrag.title', textKey: 'help.cmdDrag.text' },
+      { titleKey: 'help.cmdEmptyCuts.title', textKey: 'help.cmdEmptyCuts.text' },
+    ],
+  },
+  {
+    titleKey: 'help.automation',
+    items: [
+      { titleKey: 'help.autoComplete.title', textKey: 'help.autoComplete.text' },
+    ],
+  },
+  {
     titleKey: 'help.editing',
     items: [
       { titleKey: 'help.tags.title', textKey: 'help.tags.text' },
@@ -71,7 +84,6 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
   const { hotkeysEnabled } = useHotkeys();
   const closeRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  useModalFocus({ open, onClose, firstFieldRef: closeRef });
 
   useEffect(() => {
     if (open) contentRef.current?.scrollTo(0, 0);
@@ -81,16 +93,6 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Tab') {
-        const modal = closeRef.current?.closest('.modal');
-        const buttons = modal?.querySelectorAll<HTMLButtonElement>('button');
-        const first = buttons?.[0];
-        const last = buttons?.[buttons.length - 1];
-        if (first && last && (!modal?.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last))) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus({ preventScroll: true });
-        }
-      }
       if (hotkeysEnabled && event.shiftKey && event.code === 'KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         onClose();
@@ -101,7 +103,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
   }, [open, hotkeysEnabled, onClose]);
 
   return (
-    <ModalShell open={open} title={t('userMenu.help')} divider className="modal--hotkeys modal--help" onClose={onClose}>
+    <ModalShell firstFieldRef={closeRef} open={open} title={t('userMenu.help')} divider className="modal--hotkeys modal--help" onClose={onClose}>
       <div ref={contentRef} className="modal-content hotkeys-modal help-modal">
         {HELP_SECTIONS.map((section, sectionIndex) => (
           <section

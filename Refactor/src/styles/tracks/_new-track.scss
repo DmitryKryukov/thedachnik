@@ -1,0 +1,55 @@
+@use '../fonts' as *;
+
+.track--drop {
+  filter: brightness(1.2) saturate(1.2);
+}
+
+.track--new {
+  align-self: flex-start;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 280px;
+  height: 48px;
+  padding: 0 16px 0 13px;
+  background-color: transparent;
+  border: 3px dashed var(--background-base);
+  border-radius: 24px;
+  color: var(--foreground-muted);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color var(--ease-out-quint) 0.2s,
+    color var(--ease-out-quint) 0.2s;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    transition: none;
+  }
+}
+
+.track__new-label {
+  font-size: 24px;
+  line-height: 24px;
+  @include md-weight(500);
+  white-space: nowrap;
+}
+
+.track__new-icon {
+  flex-shrink: 0;
+  color: var(--foreground-dim);
+}
+
+.track--new:hover .track__new-icon,
+.track--new:focus-visible .track__new-icon {
+  color: var(--accent-primary);
+}
+
+.track--new:hover .track__new-label,
+.track--new:focus-visible .track__new-label {
+  mix-blend-difference: difference;
+}
+

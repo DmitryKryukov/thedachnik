@@ -8,11 +8,17 @@ const VERTICAL_OFFSET = 3;
 interface TaskContextMenuProps {
   rect: DOMRect;
   canPaste?: boolean;
+  /**
+   * Показывать ли буферные пункты (вырезать/копировать/вставить).
+   * Буфер — функция треков в разрезе «по трекам»: в секциях
+   * альтернативных разрезов меню открывается без них.
+   */
+  withClipboard?: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onCut: () => void;
-  onCopy: () => void;
-  onPaste: () => void;
+  onCut?: () => void;
+  onCopy?: () => void;
+  onPaste?: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
 }
@@ -20,6 +26,7 @@ interface TaskContextMenuProps {
 export function TaskContextMenu({
   rect,
   canPaste = true,
+  withClipboard = true,
   onClose,
   onEdit,
   onCut,
@@ -68,24 +75,28 @@ export function TaskContextMenu({
 
       <div className="task-context-menu__divider" aria-hidden="true" />
 
-      <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCut)}>
-        <span className="task-context-menu__item-label">{t('taskMenu.cut')}</span>
-      </button>
-      <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
-      <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCopy)}>
-        <span className="task-context-menu__item-label">{t('taskMenu.copy')}</span>
-      </button>
-      <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
-      <button
-        type="button"
-        className="task-context-menu__item"
-        onPointerDown={stop}
-        onClick={run(onPaste)}
-        disabled={!canPaste}
-      >
-        <span className="task-context-menu__item-label">{t('taskMenu.paste')}</span>
-      </button>
-      <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
+      {withClipboard && (
+        <>
+          <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCut ?? (() => {}))}>
+            <span className="task-context-menu__item-label">{t('taskMenu.cut')}</span>
+          </button>
+          <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
+          <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onCopy ?? (() => {}))}>
+            <span className="task-context-menu__item-label">{t('taskMenu.copy')}</span>
+          </button>
+          <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
+          <button
+            type="button"
+            className="task-context-menu__item"
+            onPointerDown={stop}
+            onClick={run(onPaste ?? (() => {}))}
+            disabled={!canPaste}
+          >
+            <span className="task-context-menu__item-label">{t('taskMenu.paste')}</span>
+          </button>
+          <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
+        </>
+      )}
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onDuplicate)}>
         <span className="task-context-menu__item-label">{t('taskMenu.duplicate')}</span>
       </button>

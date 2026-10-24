@@ -1,0 +1,87 @@
+@use '../fonts' as *;
+
+.track__footer-divider {
+  height: 1px;
+  min-width: 1px;
+  flex-shrink: 0;
+  background-color: var(--background-card);
+  mix-blend-mode: multiply;
+  opacity: 0.62;
+}
+
+:root[data-theme='dark'] .track__footer-divider {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .track__footer-divider {
+    mix-blend-mode: screen;
+  }
+}
+
+.track__add-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 8px 8px 16px;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  text-align: left;
+  mix-blend-mode: multiply;
+  transition: background-color var(--ease-out-quint) 0.2s;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--background-ghost);
+
+    .track__add-task-icon-btn {
+      color: var(--foreground-body);
+    }
+  }
+}
+
+:root[data-theme='dark'] .track__add-task {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .track__add-task {
+    mix-blend-mode: screen;
+  }
+}
+
+.track__add-task-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground-body);
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(500);
+}
+
+.track__add-task-aside {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.track__add-task-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 20px;
+  color: var(--icon-muted);
+  transition: color var(--ease-out-quint) 0.2s;
+}
+
+.track:has(.track__add-task:hover) .track__footer-divider,
+.track:has(.track__add-task:focus-visible) .track__footer-divider {
+  opacity: 0;
+}
+

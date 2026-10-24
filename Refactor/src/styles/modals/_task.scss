@@ -1,0 +1,30 @@
+@use '../fonts' as *;
+
+// Раскладка модалки задачи: ряды «Тип задачи | Приоритет» и «Исполнитель».
+.task-modal {
+  gap: 12px;
+}
+
+.task-modal__row {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+
+  .form-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.task-modal__row--type-priority {
+  margin-top: 8px;
+}
+
+.task-modal__row--assignee {
+  margin-top: 8px;
+
+  .form-field {
+    flex: 0 1 262px;
+  }
+}
+

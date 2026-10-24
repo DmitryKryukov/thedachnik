@@ -1,0 +1,32 @@
+// useSmartAnchor marks the actual popup surface before measuring it. A
+// cascading menu wrapper keeps overflow visible for its aiming bridge; its
+// inner box has the same limits in tracks/_menus.scss.
+[data-smart-popup='surface'] {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+
+  // Preserve the height of commands and notification content. Shrinking
+  // flex children would hide overflow instead of making it scrollable.
+  > * {
+    flex-shrink: 0;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 8px;
+  }
+}

@@ -5,22 +5,45 @@ import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
 import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
 import { tagRotate } from '../../utils/tagRotate';
+import type { ITrack } from '../../types/track';
+import { trackIconComponents } from '../Icons/trackIconRegistry';
 
 interface TaskCardProps {
   task: ITask;
+  track?: ITrack;
   onToggleStatus?: (id: string) => void;
 }
 
-export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
+export function TaskCard({ task, track, onToggleStatus }: TaskCardProps) {
   const { t } = useTranslation();
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || t('task.untitled');
   const typeLabel = t(`type.${task.type ?? DEFAULT_TASK_TYPE}`);
   const TypeIcon = taskTypeIcons[task.type ?? DEFAULT_TASK_TYPE];
+  const TrackIcon = track ? trackIconComponents[track.icon ?? 'folder'] : null;
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const tagsRef = useRef<HTMLDivElement>(null);
+  const trackNameRef = useRef<HTMLSpanElement>(null);
   const [isTitleOverflow, setIsTitleOverflow] = useState(false);
+  const [isTrackNameOverflow, setIsTrackNameOverflow] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = trackNameRef.current;
+    if (!element) return;
+    let active = true;
+    const check = () => {
+      if (active) setIsTrackNameOverflow(element.scrollWidth > element.clientWidth + 1);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    document.fonts?.ready.then(check);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [track?.name]);
 
   useEffect(() => {
     const element = titleRef.current;
@@ -80,6 +103,16 @@ export function TaskCard({ task, onToggleStatus }: TaskCardProps) {
         <div className="task__type">
           <TypeIcon className="task__type-icon icon-12" />
           <span className="task__type-label">{typeLabel}</span>
+          {track && TrackIcon && (
+            <>
+              <span className="task__meta-separator" aria-hidden="true">·</span>
+              <TrackIcon className="task__track-icon icon-12" aria-hidden="true" />
+              <span
+                ref={trackNameRef}
+                className={`task__track-name${isTrackNameOverflow ? ' task__track-name--overflow' : ''}`}
+              >{track.name}</span>
+            </>
+          )}
         </div>
 
         {task.assignees && task.assignees.length > 0 && (

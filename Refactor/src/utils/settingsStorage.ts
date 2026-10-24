@@ -128,3 +128,84 @@ export function saveShiftMergeEnabled(value: boolean): void {
     console.error('Ошибка сохранения настройки «объединять с зажатым шифтом» в localStorage:', error);
   }
 }
+
+export const CMD_ADD_ENABLED_STORAGE_KEY = 'dk_cmd_add_enabled';
+
+export function loadCmdAddEnabled(): boolean {
+  try {
+    const value = localStorage.getItem(CMD_ADD_ENABLED_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «добавлять с зажатым командом» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveCmdAddEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(CMD_ADD_ENABLED_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «добавлять с зажатым командом» в localStorage:', error);
+  }
+}
+
+export const SHOW_EMPTY_CUT_SECTIONS_STORAGE_KEY = 'dk_show_empty_cut_sections';
+
+export function loadShowEmptyCutSections(): boolean {
+  try {
+    const value = localStorage.getItem(SHOW_EMPTY_CUT_SECTIONS_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «показывать пустые треки в разрезах» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveShowEmptyCutSections(value: boolean): void {
+  try {
+    localStorage.setItem(SHOW_EMPTY_CUT_SECTIONS_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «показывать пустые треки в разрезах» в localStorage:', error);
+  }
+}
+
+export const NOTIFICATIONS_ENABLED_STORAGE_KEY = 'dk_notifications_enabled';
+
+export function loadNotificationsEnabled(): boolean {
+  try {
+    return localStorage.getItem(NOTIFICATIONS_ENABLED_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveNotificationsEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(NOTIFICATIONS_ENABLED_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «уведомления» в localStorage:', error);
+  }
+}
+
+
+export const CMD_TOGGLE_EMPTY_CUTS_ENABLED_STORAGE_KEY = 'dk_cmd_toggle_empty_cuts_enabled';
+
+export function loadCmdToggleEmptyCutsEnabled(): boolean {
+  try {
+    return localStorage.getItem(CMD_TOGGLE_EMPTY_CUTS_ENABLED_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function saveCmdToggleEmptyCutsEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(CMD_TOGGLE_EMPTY_CUTS_ENABLED_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки Cmd-переключения пустых треков:', error);
+  }
+}

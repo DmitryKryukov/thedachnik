@@ -16,6 +16,10 @@
   --foreground-muted: #808080;
   --foreground-dim: #808080;
   --foreground-inverted: #fff;
+  // Чернила на акцентных поверхностях (кнопки в цвет интерфейса, кейкап-баджи
+  // на них): константный тёмный в обеих темах — как --foreground-inverted
+  // тёмной темы. На ярких акцентах палитры интерфейса белые надписи не читаются.
+  --accent-foreground: #000;
   --accent-primary: #00a31b;
   --accent-primary: color(display-p3 0 0.64 0.1067);
   --accent-danger: #ff7033;

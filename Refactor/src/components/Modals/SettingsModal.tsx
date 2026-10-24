@@ -10,13 +10,13 @@ import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { ConfirmModal } from './ConfirmModal';
 import { ThemeSelect } from '../ThemeSelect/ThemeSelect';
 import { ThemeMode } from '../../types/theme';
-import { useModalFocus } from '../../hooks/useModalFocus';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useToast } from '../Toast/ToastContext';
 import { useMotion } from '../../hooks/useMotion';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
-import { IconOption, IconShift, IconSkull } from '../Icons';
+import { IconOption, IconShift, IconCommand, IconSkull } from '../Icons';
 
 interface SettingsModalProps {
   open: boolean;
@@ -25,11 +25,17 @@ interface SettingsModalProps {
   saveTaskDraftOnClose: boolean;
   altDuplicateEnabled: boolean;
   shiftMergeEnabled: boolean;
+  cmdAddEnabled: boolean;
+  showEmptyCutSections: boolean;
+  cmdToggleEmptyCutsEnabled: boolean;
   onThemeChange: (theme: ThemeMode) => void;
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSaveTaskDraftOnCloseChange: (value: boolean) => void;
   onAltDuplicateEnabledChange: (value: boolean) => void;
   onShiftMergeEnabledChange: (value: boolean) => void;
+  onCmdAddEnabledChange: (value: boolean) => void;
+  onShowEmptyCutSectionsChange: (value: boolean) => void;
+  onCmdToggleEmptyCutsEnabledChange: (value: boolean) => void;
   onDeleteArchive: () => void;
   onArchiveAll: () => void;
   onDeleteAllData: () => void;
@@ -43,11 +49,17 @@ export function SettingsModal({
   saveTaskDraftOnClose,
   altDuplicateEnabled,
   shiftMergeEnabled,
+  cmdAddEnabled,
+  showEmptyCutSections,
+  cmdToggleEmptyCutsEnabled,
   onThemeChange,
   onMarkCopyOnDuplicateChange,
   onSaveTaskDraftOnCloseChange,
   onAltDuplicateEnabledChange,
   onShiftMergeEnabledChange,
+  onCmdAddEnabledChange,
+  onShowEmptyCutSectionsChange,
+  onCmdToggleEmptyCutsEnabledChange,
   onDeleteArchive,
   onArchiveAll,
   onDeleteAllData,
@@ -56,92 +68,23 @@ export function SettingsModal({
   const [isConfirmArchiveOpen, setIsConfirmArchiveOpen] = useState(false);
   const [isConfirmArchiveAllOpen, setIsConfirmArchiveAllOpen] = useState(false);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
-  const [themeDraft, setThemeDraft] = useState<ThemeMode>(theme);
-  const [markCopyDraft, setMarkCopyDraft] = useState(markCopyOnDuplicate);
-  const [saveDraftDraft, setSaveDraftDraft] = useState(saveTaskDraftOnClose);
   const { hotkeysEnabled, setHotkeysEnabled } = useHotkeys();
-  const [hotkeysDraft, setHotkeysDraft] = useState(hotkeysEnabled);
   const { motionEnabled, setMotionEnabled } = useMotion();
-  const [motionDraft, setMotionDraft] = useState(motionEnabled);
-  const [notificationsDraft, setNotificationsDraft] = useState(true);
-  const [altDuplicateDraft, setAltDuplicateDraft] = useState(altDuplicateEnabled);
-  const [shiftMergeDraft, setShiftMergeDraft] = useState(shiftMergeEnabled);
+  const { notificationsEnabled, setNotificationsEnabled } = useToast();
   const { t } = useTranslation();
 
   const prevOpenRef = useRef(false);
-  // Поля ввода из настроек уехали в модалку «Управление подпиской», поэтому
-  // фокусировать на открытии нечего — реф остаётся пустым, а useModalFocus
-  // сохраняет прежний фокус и обрабатывает Escape.
-  const focusTargetRef = useRef<HTMLElement>(null);
-
-  // Значения применяются сразу при переключении, поэтому отдельное сохранение
-  // не нужно: закрытие (крестик/оверлей/Escape/Shift+S) просто закрывает модалку,
-  // не откатывая уже применённые настройки.
-  useModalFocus({ open, onClose, firstFieldRef: focusTargetRef });
-
   useEffect(() => {
     if (open && !prevOpenRef.current) {
       setIsConfirmArchiveOpen(false);
       setIsConfirmArchiveAllOpen(false);
       setIsConfirmDeleteOpen(false);
-      setThemeDraft(theme);
-      setMarkCopyDraft(markCopyOnDuplicate);
-      setSaveDraftDraft(saveTaskDraftOnClose);
-      setHotkeysDraft(hotkeysEnabled);
-      setMotionDraft(motionEnabled);
-      setAltDuplicateDraft(altDuplicateEnabled);
-      setShiftMergeDraft(shiftMergeEnabled);
     }
     prevOpenRef.current = open;
-  }, [open, theme, markCopyOnDuplicate, saveTaskDraftOnClose, hotkeysEnabled, motionEnabled, altDuplicateEnabled, shiftMergeEnabled]);
+  }, [open]);
 
-  const handleThemeChange = (next: ThemeMode) => {
-    setThemeDraft(next);
-    onThemeChange(next);
-  };
-
-  const handleMarkCopyChange = (next: boolean) => {
-    setMarkCopyDraft(next);
-    onMarkCopyOnDuplicateChange(next);
-  };
-
-  const handleSaveDraftChange = (next: boolean) => {
-    setSaveDraftDraft(next);
-    onSaveTaskDraftOnCloseChange(next);
-  };
-
-  const handleHotkeysChange = (next: boolean) => {
-    setHotkeysDraft(next);
-    setHotkeysEnabled(next);
-  };
-
-  const handleMotionChange = (next: boolean) => {
-    setMotionDraft(next);
-    setMotionEnabled(next);
-  };
-
-  const handleAltDuplicateChange = (next: boolean) => {
-    setAltDuplicateDraft(next);
-    onAltDuplicateEnabledChange(next);
-  };
-
-  const handleShiftMergeChange = (next: boolean) => {
-    setShiftMergeDraft(next);
-    onShiftMergeEnabledChange(next);
-  };
-
-  const applySave = () => {
-    onThemeChange(themeDraft);
-    return true;
-  };
-
-  const handleSubmit = () => {
-    if (applySave()) onClose();
-  };
-
-  const handleSaveKeepOpen = () => {
-    applySave();
-  };
+  const handleSubmit = onClose;
+  const handleSaveKeepOpen = () => {};
 
   const handleFormSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -168,7 +111,7 @@ export function SettingsModal({
           <div className="settings-floor settings-floor--selects">
             <div className="settings-row settings-row--selects">
               <LangSelect />
-              <ThemeSelect value={themeDraft} onChange={handleThemeChange} />
+              <ThemeSelect value={theme} onChange={onThemeChange} />
             </div>
           </div>
 
@@ -184,8 +127,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-save-draft"
-                checked={saveDraftDraft}
-                onChange={(event) => handleSaveDraftChange(event.target.checked)}
+                checked={saveTaskDraftOnClose}
+                onChange={(event) => onSaveTaskDraftOnCloseChange(event.target.checked)}
               />
             </div>
 
@@ -200,8 +143,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-mark-copy"
-                checked={markCopyDraft}
-                onChange={(event) => handleMarkCopyChange(event.target.checked)}
+                checked={markCopyOnDuplicate}
+                onChange={(event) => onMarkCopyOnDuplicateChange(event.target.checked)}
               />
             </div>
 
@@ -220,8 +163,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-alt-duplicate"
-                checked={altDuplicateDraft}
-                onChange={(event) => handleAltDuplicateChange(event.target.checked)}
+                checked={altDuplicateEnabled}
+                onChange={(event) => onAltDuplicateEnabledChange(event.target.checked)}
               />
             </div>
 
@@ -240,8 +183,64 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-shift-merge"
-                checked={shiftMergeDraft}
-                onChange={(event) => handleShiftMergeChange(event.target.checked)}
+                checked={shiftMergeEnabled}
+                onChange={(event) => onShiftMergeEnabledChange(event.target.checked)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-floor">
+            <p className="settings-caption">{t('settings.sectionCuts')}</p>
+
+            <div className="settings-row settings-row--dim">
+              <label
+                className="settings-row__label settings-row__label--with-icon"
+                htmlFor="js-checkbox-cmd-add"
+              >
+                {t('settings.toggleCmdAdd')}
+                <IconCommand className="settings-row__option-icon" />
+              </label>
+              <input
+                id="js-checkbox-cmd-add"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-cmd-add"
+                checked={cmdAddEnabled}
+                onChange={(event) => onCmdAddEnabledChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-show-empty-cuts">
+                {t('settings.toggleEmptyCuts')}
+              </label>
+              <input
+                id="js-checkbox-show-empty-cuts"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-show-empty-cuts"
+                checked={showEmptyCutSections}
+                onChange={(event) => onShowEmptyCutSectionsChange(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label settings-row__label--with-icon" htmlFor="js-checkbox-cmd-toggle-empty-cuts">
+                {t('settings.toggleCmdEmptyCuts')}
+                <IconCommand className="settings-row__option-icon" role="img" aria-label="Command" />
+              </label>
+              <input
+                id="js-checkbox-cmd-toggle-empty-cuts"
+                type="checkbox"
+                className="settings-switch"
+                autoComplete="off"
+                name="checkbox-cmd-toggle-empty-cuts"
+                checked={cmdToggleEmptyCutsEnabled}
+                onChange={(event) => onCmdToggleEmptyCutsEnabledChange(event.target.checked)}
               />
             </div>
           </div>
@@ -258,8 +257,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-notifications"
-                checked={notificationsDraft}
-                onChange={(event) => setNotificationsDraft(event.target.checked)}
+                checked={notificationsEnabled}
+                onChange={(event) => setNotificationsEnabled(event.target.checked)}
               />
             </div>
           </div>
@@ -276,8 +275,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-hotkeys"
-                checked={hotkeysDraft}
-                onChange={(event) => handleHotkeysChange(event.target.checked)}
+                checked={hotkeysEnabled}
+                onChange={(event) => setHotkeysEnabled(event.target.checked)}
               />
             </div>
 
@@ -292,8 +291,8 @@ export function SettingsModal({
                 type="checkbox"
                 className="settings-switch"
                 name="checkbox-motion"
-                checked={motionDraft}
-                onChange={(event) => handleMotionChange(event.target.checked)}
+                checked={motionEnabled}
+                onChange={(event) => setMotionEnabled(event.target.checked)}
               />
             </div>
           </div>

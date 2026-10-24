@@ -1,0 +1,322 @@
+@use '../fonts' as *;
+
+.settings-modal {
+  gap: 4px;
+  // Фон в зазорах между этажами: в тёмной теме #000 из макета, в светлой —
+  // фон экрана (этажи-карточки лежат на нём, как в макете).
+  background-color: var(--background-body);
+  // Запас под fixed-футер задаётся последнему этажу.
+  padding-bottom: 0;
+  // Убираем скроллбар-гаттер общего .modal-content (margin/padding-right),
+  // чтобы боковой отступ 16px у этажей был симметричным: линия карточек
+  // и по левому, и по правому краю отстоит на 16px, а не на 16+14px.
+  // Отрицательные боковые марджины компенсируют 16px паддинг .modal-content,
+  // чтобы этажи тянулись к краям без зазора от скроллбара.
+  margin-right: -16px;
+  margin-left: -16px;
+  padding-right: 0;
+  // Этажи доходят до края; скрытый скроллбар не отнимает место справа.
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.settings-floor {
+  --modal-tail-padding: 7px;
+  flex-shrink: 0;
+  // Боковой отступ 16px — от паддинга .modal (карточки не встык к краям).
+  margin: 0;
+  padding: 16px 12px 7px;
+  background-color: var(--background-base);
+  border-radius: 28px;
+}
+
+// Первый этаж (выборы «Язык | Тема»): сидит под дивайдером шапки, без
+// верхнего скругления, паддинг 16px со всех сторон.
+.settings-floor--selects {
+  --modal-tail-padding: 16px;
+  padding: 16px;
+  border-radius: 0 0 28px 28px;
+}
+
+// Этаж «Специальные возможности»: в макете скругление 24px (у остальных 28px).
+.settings-floor--round-24 {
+  border-radius: 24px;
+}
+
+// Этаж «Управление данными»: без нижнего скругления, 8px воздуха перед
+// футером. Нижний запас под fixed-футер задаётся общим правилом.
+// flex: 1 0 auto — карточка тянется до низа модалки, когда контент помещается
+// (зазор между ней и футером исчезает), а при переполнении скроллится.
+.settings-floor--data {
+  --modal-tail-padding: 8px;
+  flex: 1 0 auto;
+  padding-bottom: 8px;
+  border-radius: 28px 28px 0 0;
+}
+
+.settings-caption {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--foreground-dim);
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(600);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 6px 9px 4px;
+}
+
+// Ряд выборов «Язык | Тема»: поля прижаты к верху; на десктопе помещаются
+// в одну строку, на узких экранах переносятся.
+.settings-row--selects {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0;
+  flex-wrap: wrap;
+}
+
+// Ряд действий «Управление данными»: три кнопки в строку с зазором 8px.
+.settings-row--actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+// Ряд «Дублировать с зажатым ⌥»: в макете приглушён до 90%.
+.settings-row--dim {
+  opacity: 0.9;
+}
+
+// Ряд из двух этажей (лейбл + свитч) с подписью-пояснением под лейблом
+// (модалки трека): ряд идёт колонкой, пояснение — сразу под лейблом,
+// без зазора. Свитч остаётся в первой строке.
+.settings-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.settings-row__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+// Подпись-пояснение под лейблом свитча (модалки трека): слабый цвет,
+// справа отступ под свитч, чтобы текст не заходил под него.
+.settings-row__desc {
+  margin: 0;
+  padding-right: 64px;
+  color: var(--foreground-muted);
+  font-size: 16px;
+  line-height: 20px;
+  @include md-weight(400);
+}
+
+.settings-row__label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground-body);
+  font-size: 16px;
+  line-height: 20px;
+  @include md-weight(500);
+}
+
+.settings-row__label--with-icon {
+  gap: 4px;
+}
+
+.settings-row__option-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+// Дивайдер между рядами этажа: заходит на 12px в правый паддинг этажа,
+// слева остаётся 0.
+.settings-divider {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 0 -12px 0 0;
+  background-color: var(--background-card);
+}
+
+// Тумблер «Switch · Large» из макета: 40.8×24, бегунок 19.2, паддинг 2.4.
+.settings-switch {
+  position: relative;
+  appearance: none;
+  flex-shrink: 0;
+  width: 40.8px;
+  height: 24px;
+  padding: 0;
+  border-radius: 24px;
+  background-color: var(--background-ghost);
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2.4px;
+    left: 2.4px;
+    width: 19.2px;
+    height: 19.2px;
+    border-radius: 19.2px;
+    background-color: var(--foreground-muted);
+    transition: translate 0.3s var(--ease-out-quint);
+  }
+
+  &:checked {
+    background-color: var(--checkbox-checked);
+
+    &::after {
+      translate: 16.8px 0;
+      background-color: var(--background-base);
+    }
+  }
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 0 0;
+  min-width: 0;
+}
+
+.settings-field__label {
+  color: var(--foreground-dim);
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(600);
+}
+
+.settings-chip-group {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.settings-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  min-width: 0;
+  padding: 12px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 12px;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(600);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--chip-hover);
+  }
+}
+
+.settings-chip--lang {
+  flex: 0 0 84px;
+}
+
+.settings-chip--theme {
+  flex: 1 0 0;
+}
+
+.settings-chip--active,
+.settings-chip--active:hover {
+  background-color: var(--chip-active);
+  cursor: initial;
+}
+
+.settings-chip__icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.settings-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 48px;
+  padding: 12px 14px;
+  background-color: var(--background-card);
+  border: none;
+  border-radius: 12px;
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(600);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-ghost);
+  }
+}
+
+// Первая кнопка в «Управлении данными» растягивается.
+.settings-row--actions .settings-action:first-child {
+  flex-grow: 1;
+}
+
+.settings-action--danger {
+  color: var(--settings-danger);
+}
+
+.settings-action--delete {
+  gap: 6px;
+  padding: 12px 14px;
+  background-color: var(--settings-danger);
+  // Подпись опасной кнопки — константный белый во всех темах (как у
+  // .button--danger): --foreground-inverted в тёмной теме уходит в #000.
+  color: #fff;
+  transition: filter 0.3s var(--ease-out-quint);
+
+  &:hover,
+  &:focus {
+    transition: none;
+    background-color: var(--settings-danger);
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+.settings-action__icon {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+}
+
+// Футер настроек: в макете паддинг 12px со всех сторон. При переполнении
+// градиентный фейд включает общий ModalShell.
+// Кнопка «Сохранить» не переопределяется — как во всех остальных модалках
+// (.modal-footer .button): обычная жирность и акцентный фон (не лайм).
+.settings-modal .modal-footer {
+  padding: 12px;
+}
+
+// Информационная модалка с горячими клавишами (HotkeysModal): справочник
+// сочетаний на «этажах»-карточках, повторяющий раскладку модалки настроек.
+// Каждый этаж — карточка-секция (подпись слабым цветом, внутри ряды
+// «действие слева, кейкапы справа»), разделённые дивайдерами; между
+// логическими группами — вертикальный отступ 16px.

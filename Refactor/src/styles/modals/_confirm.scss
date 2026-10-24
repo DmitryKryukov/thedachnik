@@ -1,0 +1,125 @@
+@use '../fonts' as *;
+
+// Подтверждающий диалог «в середине экрана» (ConfirmModal): открывается
+// поверх открытой модалки (z-index 4 > 3), компактный и без драга.
+// Закрытие — крестик, клик по оверлею или Escape.
+.confirm-modal {
+  position: fixed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100vw;
+  height: 100lvh;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confirm-modal--open {
+  pointer-events: initial;
+
+  .confirm-modal__overlay {
+    // Оверлей подтверждающего диалога — полностью чёрный: действие
+    // необратимо, и полупрозрачная вуаль (--modal-overlay) здесь не нужна.
+    background-color: #000;
+  }
+
+  .confirm-modal__dialog {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+.confirm-modal__overlay {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+  transition: background-color 0.2s var(--ease-out-quint);
+  cursor: pointer;
+}
+
+// Скругление по правилу вложенности: диалог 32px = кнопки 16px + padding 16px.
+// Появление подтверждения — быстрее, чем у больших модалок: вопрос задаётся
+// сразу после нажатия danger-кнопки, долгий изинг здесь мешает.
+.confirm-modal__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(420px, calc(100% - 32px));
+  padding: 16px;
+  background-color: var(--background-base);
+  border-radius: 32px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  scale: 0.92;
+  opacity: 0;
+  transition:
+    scale 0.2s var(--ease-out-quint),
+    opacity 0.2s var(--ease-out-quint);
+}
+
+.confirm-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirm-modal__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirm-modal__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  background-color: transparent;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--background-card);
+
+    svg path {
+      fill: var(--foreground-body) !important;
+    }
+  }
+}
+
+.confirm-modal__title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 24px;
+  line-height: 1;
+  @include md-weight(500);
+}
+
+.confirm-modal__text {
+  padding: 0 4px;
+  color: var(--foreground-muted);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.confirm-modal__footer {
+  display: flex;
+  gap: 10px;
+
+  .button {
+    flex: 1;
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    align-items: center;
+    border-radius: 16px;
+  }
+}

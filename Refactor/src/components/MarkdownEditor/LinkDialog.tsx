@@ -17,6 +17,7 @@ import { $getSelection, $isRangeSelection } from 'lexical';
 import { IconCheck, IconCopy, IconLinkOff, IconLinkOpen, IconPencilSmall } from '../Icons';
 import { isValidHref, normalizeHref } from './links';
 import { EditorUIContext } from './EditorUIContext';
+import { ModalLayerContext } from '../ModalShell/ModalLayerContext';
 import { useToast } from '../Toast/ToastContext';
 import { useTranslation } from '../../i18n/LangContext';
 
@@ -358,6 +359,10 @@ export function LinkDialog() {
   const [dialogState, editor, rootRef] = useCellValues(linkDialogState$, activeEditor$, editorRootElementRef$);
   const publishLinkDialogState = usePublisher(linkDialogState$);
   const { onLinkOpen } = useContext(EditorUIContext);
+  const modalLayer = useContext(ModalLayerContext);
+  useLayoutEffect(() => {
+    if (rootRef?.current) return modalLayer?.registerPortal(rootRef.current);
+  }, [rootRef, modalLayer]);
   useLayoutEffect(() => {
     onLinkOpen(dialogState.type !== 'inactive');
     return () => onLinkOpen(false);

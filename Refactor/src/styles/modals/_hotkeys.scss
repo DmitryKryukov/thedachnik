@@ -1,0 +1,120 @@
+@use '../fonts' as *;
+
+.hotkeys-modal {
+  // Этажи лежат на фоне модалки-оболочки, зазоры между ними — цвет тела,
+  // как у настроек (.settings-modal).
+  background-color: var(--background-body);
+  gap: 4px;
+  // Запас под fixed-футер задаётся последнему этажу.
+  padding-bottom: 0;
+  // Убираем скроллбар-гаттер общего .modal-content (margin/padding-right),
+  // чтобы боковой отступ 16px у этажей был симметричным (см. .settings-modal).
+  // Справочник скроллится по колесу/тачпаду, а скроллбар скрыт: в макете
+  // карточки-этажи идут от края до края без гаттера, а классический скроллбар
+  // всегда резервирует ~8px справа (тот самый боковой зазор). Признак того, что
+  // контент продолжается, — фейд над футером (.modal--footer-fade).
+  margin-right: -16px;
+  margin-left: -16px;
+  padding-right: 0;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// Первый этаж прижат к дивайдеру шапки: без верхнего скругления.
+.hotkeys-floor--first {
+  border-radius: 0 0 28px 28px;
+}
+
+// Последний этаж без нижнего скругления, с 8px воздуха перед футером.
+// flex: 1 0 auto — этаж
+// тянется до низа модалки, когда контент помещается (как .settings-floor--data).
+.hotkeys-floor--last {
+  --modal-tail-padding: 8px;
+  flex: 1 0 auto;
+  padding-bottom: 8px;
+  border-radius: 28px 28px 0 0;
+}
+
+// Вертикальный отступ между логическими группами внутри одного этажа.
+.hotkeys-spacer {
+  flex-shrink: 0;
+  height: 16px;
+}
+
+// Иконка жеста «перетащить и скопировать» перед кейкапом ⌥ (дублирование).
+// Цвет — как у текста кейкапов, чтобы иконка читалась на фоне этажа в обеих
+// темах (второй слой «duo» полупрозрачный — задан внутри самого SVG).
+.hotkeys-row__grab {
+  flex-shrink: 0;
+  color: var(--hotkey-key-fg);
+}
+
+// Плюс между иконкой жеста и кейкапом — как разделитель «+» в бадже клавиш.
+.hotkeys-row__plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--foreground-muted);
+  font-size: 14px;
+  line-height: 1;
+  @include md-weight(500);
+}
+
+// Правая часть ряда с жестом: иконка + плюс + кейкап в ряд с зазором 8px.
+.hotkeys-row__keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hotkeys-modal__keys {
+  flex-shrink: 0;
+}
+
+// В справочнике клавиш (внутри этажей) кейкапы лежат на подложке в цвет темы:
+// текст и иконки — --hotkey-key-fg, фон — --hotkey-key-bg. Так они адаптируются
+// под тему и читаются и на светлом, и на тёмном фоне модалки. Скоуп — только
+// этажи-карточки: футерная кнопка «Закрыть» с кейкапом esc лежит на акценте и
+// наследует чернила акцента (--accent-foreground), как у кнопки «Сохранить» в
+// настройках, поэтому её не трогаем.
+.hotkeys-modal .settings-floor .shortcut-badge {
+  color: var(--hotkey-key-fg);
+}
+
+.hotkeys-modal .settings-floor .shortcut-badge__key {
+  background-color: var(--hotkey-key-bg);
+}
+
+.hotkeys-modal .settings-floor .shortcut-badge__key--icon svg {
+  color: var(--hotkey-key-fg);
+}
+
+// Разделитель «+» в справочнике — приглушённый, а не в цвет текста кейкапов.
+// Иначе в светлой теме тёмный плюс сливается с фоном. Берём общий muted-токен,
+// читаемый на любой поверхности. Только в справочнике горячих клавиш: в кнопках
+// бадж лежит на акценте и должен наследовать --accent-foreground.
+.hotkeys-modal .settings-floor .shortcut-badge__sep {
+  color: var(--foreground-muted);
+}
+
+// Футер справочника: одна кнопка «Закрыть» на всю ширину с кейкапом esc.
+// Паддинг как у настроек. Фейд над футером показываем (его высоту ведёт
+// useFooterFade): последний этаж заходит под футер, и градиент мягко
+// «растворяет» верхушку скрытой части контента, как в исходном варианте.
+.hotkeys-modal .modal-footer {
+  padding: 12px;
+}
+
+// Дивайдер под шапкой вплотную к первому этажу (как у настроек).
+.modal--hotkeys .modal__divider {
+  margin-bottom: 0;
+}
+
+// Помощь использует этажи справочника; собственная раскладка нужна только
+// для многострочных объяснений и заглушек будущих иллюстраций.

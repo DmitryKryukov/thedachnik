@@ -1,0 +1,34 @@
+import type { ITask } from '../../types/task';
+import type { ITrack } from '../../types/track';
+
+export interface BoardState {
+  tasks: ITask[];
+  tracks: ITrack[];
+}
+
+export type BoardUpdate = (board: BoardState) => BoardState;
+
+export type BoardOperation =
+  | 'moveTask' | 'completeOnMove' | 'moveTrack' | 'duplicateTask'
+  | 'mergeTasks' | 'duplicateTrack' | 'importBoard' | 'createTask'
+  | 'updateTask' | 'cutValue' | 'createTrack' | 'archiveTask'
+  | 'toggleStatus' | 'cutTask' | 'pasteTask' | 'cutTasks' | 'pasteTasks'
+  | 'renameTrack' | 'excludeTrackFromCuts' | 'sortTasks'
+  | 'archiveTrack' | 'archiveTasks' | 'archiveAll' | 'deleteArchive';
+
+// An anchor belongs to the visible instance, but identifies a real entity in
+// the full board. Hidden cards never change the meaning of before/after.
+export interface TaskDropPosition {
+  anchorTaskId: string;
+  side: 'before' | 'after';
+}
+
+export type TaskPosition = number | TaskDropPosition | undefined;
+
+export function insertionIndex<T extends { id: string }>(items: T[], position: TaskPosition): number {
+  if (typeof position === 'object') {
+    const index = items.findIndex((item) => item.id === position.anchorTaskId);
+    return index < 0 ? items.length : index + (position.side === 'after' ? 1 : 0);
+  }
+  return Math.max(0, Math.min(position ?? items.length, items.length));
+}

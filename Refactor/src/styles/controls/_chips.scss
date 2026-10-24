@@ -1,0 +1,17 @@
+@use '../fonts' as *;
+
+.chip {
+  padding: 6px 8px;
+  background-color: var(--background-base);
+  border-radius: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--background-card);
+  }
+}
+
+.chip:has(.chip__input:checked) {
+  background-color: var(--background-ghost);
+  cursor: initial;
+}

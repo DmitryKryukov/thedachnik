@@ -104,3 +104,20 @@
   translate: -50% 0;
   color: var(--background-base);
 }
+
+// Размещение снизу (placement="bottom"): хвост над балуном смотрит вверх
+// (перевёрнутая капля), балун под триггером. Появление — из-под триггера
+// сверху вниз (зеркально верхнему размещению), исчезновение плавное.
+.tooltip--bottom {
+  translate: 0 -4px;
+
+  &.tooltip--visible {
+    translate: 0 0;
+  }
+
+  .tooltip__tail {
+    top: auto;
+    bottom: 100%;
+    rotate: 180deg;
+  }
+}

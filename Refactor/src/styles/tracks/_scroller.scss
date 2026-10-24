@@ -1,0 +1,84 @@
+@use '../fonts' as *;
+
+// Хост скроллера ленты: держит наложенный скроллбар поверх нижнего края
+// колонок (absolute внутри скроллера скроллился бы вместе с содержимым).
+.tracks-scrollbar-host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.tracks-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  // Нативный скроллбар скрыт: он занимал место в скроллере, и высота
+  // треков «прыгала» при появлении и пропадании переполнения. Вместо
+  // него ползунок рисуется поверх колонок (tracks-scrollbar).
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &[data-grab='true'] {
+    cursor: grab;
+
+    & * {
+      cursor: inherit;
+    }
+  }
+
+  &[data-grabbing='true'] {
+    cursor: grabbing;
+
+    & * {
+      cursor: inherit;
+    }
+
+    user-select: none;
+  }
+}
+
+// Наложенный скроллбар ленты: тонкий ползунок поверх нижнего края
+// колонок, места не занимает и содержимое не сдвигает. Кликабельности
+// у него нет — перенос ленты выполняет граб-скролл. Показывается,
+// пока лента скроллится, и при наведении на неё.
+.tracks-scrollbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--ease-out-quint) 0.3s;
+}
+
+.tracks-scrollbar--visible {
+  opacity: 1;
+}
+
+.tracks-scrollbar__thumb {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 4px;
+  border-radius: 4px;
+  background-color: var(--scrollbar-thumb);
+  will-change: transform, width;
+}
+
+.tracks {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  padding: 0 16px;
+}
+

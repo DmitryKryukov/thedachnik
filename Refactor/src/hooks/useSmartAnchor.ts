@@ -27,6 +27,8 @@ interface UseSmartAnchorOptions {
   placement: SmartAnchorPlacement;
   /** Зазор между якорем и меню в px. */
   offset?: number;
+  /** A wrapper around a separately scrollable surface may keep its bridge visible. */
+  constrainSize?: boolean;
 }
 
 interface UseSmartAnchorReturn {
@@ -64,8 +66,8 @@ function clamp(
   viewportWidth: number,
   viewportHeight: number,
 ) {
-  const maxLeft = viewportWidth - width - VIEWPORT_MARGIN;
-  const maxTop = viewportHeight - height - VIEWPORT_MARGIN;
+  const maxLeft = Math.max(VIEWPORT_MARGIN, viewportWidth - width - VIEWPORT_MARGIN);
+  const maxTop = Math.max(VIEWPORT_MARGIN, viewportHeight - height - VIEWPORT_MARGIN);
   return {
     left: Math.min(Math.max(left, VIEWPORT_MARGIN), maxLeft),
     top: Math.min(Math.max(top, VIEWPORT_MARGIN), maxTop),
@@ -110,6 +112,7 @@ export function useSmartAnchor({
   anchor,
   placement,
   offset = 6,
+  constrainSize = true,
 }: UseSmartAnchorOptions): UseSmartAnchorReturn {
   const targetRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<{ left: number; top: number } | null>(null);
@@ -121,6 +124,9 @@ export function useSmartAnchor({
   useLayoutEffect(() => {
     const el = targetRef.current;
     if (!el) return;
+    // Shared sizing also covers task, user and notification popups. The
+    // stylesheet constrains the surface before the geometry is measured.
+    el.dataset.smartPopup = constrainSize ? 'surface' : 'wrapper';
 
     const apply = (left: number, top: number, chosenSide: AnchorSide) => {
       const last = lastRef.current;
@@ -224,7 +230,7 @@ export function useSmartAnchor({
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [anchor, placement, offset]);
+  }, [anchor, placement, offset, constrainSize]);
 
   return {
     targetRef,

@@ -8,11 +8,21 @@ import {
 } from 'react';
 import { ToastContext, ToastApi, ToastItemData } from './ToastContext';
 
+import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../utils/settingsStorage';
+
 const EXIT_MS = 200;
 const AUTO_DISMISS_MS = 4000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItemData[]>([]);
+  const [notificationsEnabled, setEnabled] = useState(loadNotificationsEnabled);
+  const enabledRef = useRef(notificationsEnabled);
+  const setNotificationsEnabled = useCallback((enabled: boolean) => {
+    enabledRef.current = enabled;
+    setEnabled(enabled);
+    saveNotificationsEnabled(enabled);
+    if (!enabled) setToasts([]);
+  }, []);
   const listRef = useRef<HTMLDivElement>(null);
   const prevRectsRef = useRef<Map<number, DOMRect>>(new Map());
   const firstRenderRef = useRef(true);
@@ -29,6 +39,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (message: string) => {
+      if (!enabledRef.current) return;
       const id = idRef.current++;
       setToasts((prev) => [...prev, { id, message, leaving: false }]);
       window.setTimeout(() => dismissToast(id), AUTO_DISMISS_MS);
@@ -90,8 +101,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [toasts]);
 
   const api = useMemo<ToastApi>(
-    () => ({ showToast, dismissToast }),
-    [showToast, dismissToast],
+    () => ({ showToast, dismissToast, notificationsEnabled, setNotificationsEnabled }),
+    [showToast, dismissToast, notificationsEnabled, setNotificationsEnabled],
   );
 
   return (

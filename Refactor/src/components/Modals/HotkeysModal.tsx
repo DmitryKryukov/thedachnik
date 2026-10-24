@@ -4,7 +4,7 @@ import { ModalFooter } from '../ModalFooter/ModalFooter';
 import { Button } from '../Button/Button';
 import { ShortcutBadge, type ShortcutKey } from '../Graphics';
 import { useTranslation, type TranslationKey } from '../../i18n/LangContext';
-import { useIsDesktop } from '../../hooks/useIsDesktop';
+import { useHotkeys } from '../../hooks/useHotkeys';
 import { IconGrabDuo } from '../Icons';
 
 // Элемент этажа справочника: обычный ряд («подпись + кейкапы»), ряд с иконкой
@@ -61,6 +61,23 @@ const HOTKEY_SECTIONS: HotkeySection[] = [
         type: 'row-drag',
         labelKey: 'hotkeys.shiftMergeLabel',
         keys: ['shift'],
+        dim: true,
+      },
+    ],
+  },
+  {
+    // Разрезы: переключение видов, скрытие завершённых и команд-драг,
+    // добавляющий значение секции к задаче в разрезах исполнителей/тегов.
+    titleKey: 'hotkeys.cuts',
+    items: [
+      { type: 'row', labelKey: 'hotkeys.cutCycle', keys: ['shift', 'c'] },
+      { type: 'divider' },
+      { type: 'row', labelKey: 'hotkeys.hideCompleted', keys: ['shift', 'h'] },
+      { type: 'divider' },
+      {
+        type: 'row-drag',
+        labelKey: 'hotkeys.cmdAddLabel',
+        keys: ['command'],
         dim: true,
       },
     ],
@@ -133,15 +150,7 @@ function sectionClassName(section: HotkeySection) {
 export function HotkeysModal({ open, onClose }: HotkeysModalProps) {
   const { t } = useTranslation();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const isDesktop = useIsDesktop();
-
-  useEffect(() => {
-    if (!open || !isDesktop) return;
-    const focusTimer = requestAnimationFrame(() => {
-      closeRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(focusTimer);
-  }, [open, isDesktop]);
+  const { hotkeysEnabled } = useHotkeys();
 
   // Закрытие справочника: Escape или Shift+S (по event.code — работает на любой
   // раскладке). Внутри нет полей ввода и формы, поэтому Shift+S не конфликтует
@@ -150,18 +159,18 @@ export function HotkeysModal({ open, onClose }: HotkeysModalProps) {
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      } else if (event.shiftKey && event.code === 'KeyS') {
+      if (hotkeysEnabled && !event.isComposing && event.shiftKey && event.code === 'KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
         onClose();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, hotkeysEnabled]);
 
   return (
     <ModalShell
+      firstFieldRef={closeRef}
       open={open}
       title={t('hotkeys.title')}
       divider

@@ -1,4 +1,7 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState, type RefObject } from 'react';
+import { useModalFocus } from '../../hooks/useModalFocus';
+import { ModalLayerContext } from './ModalLayerContext';
+import type { ModalCloseReason } from './modalLayers';
 import { useFooterFade } from '../../hooks/useFooterFade';
 import { IconCross } from '../Icons';
 import { useTranslation } from '../../i18n/LangContext';
@@ -7,7 +10,8 @@ import { useMotion } from '../../hooks/useMotion';
 interface ModalShellProps {
   open: boolean;
   title: string;
-  onClose: () => void;
+  onClose: (reason: ModalCloseReason) => void;
+  firstFieldRef?: RefObject<HTMLElement>;
   divider?: boolean;
   instantOverlay?: boolean;
   className?: string;
@@ -21,6 +25,7 @@ export function ModalShell({
   open,
   title,
   onClose,
+  firstFieldRef,
   divider,
   instantOverlay,
   className,
@@ -32,14 +37,12 @@ export function ModalShell({
   const [dragging, setDragging] = useState(false);
   const dragPropsRef = useRef<{ startY: number } | null>(null);
   const footerFade = useFooterFade(wrapperRef, open);
+  const layer = useModalFocus({ open, wrapperRef, firstFieldRef, onEscape: () => onClose('escape') });
   // В редьюс-моушн закрытие по драгу за шапку выключено: крестик/оверлей/
   // Escape остаются рабочими способами закрытия.
   const { motionEnabled } = useMotion();
 
   useEffect(() => {
-    if (wrapperRef.current) {
-      wrapperRef.current.inert = !open;
-    }
     if (!open) {
       setDragging(false);
       setDragOffset(0);
@@ -75,7 +78,7 @@ export function ModalShell({
     setDragOffset(0);
     dragPropsRef.current = null;
     if (dy > screenHeight * DISMISS_FRACTION) {
-      onClose();
+      onClose('headerDrag');
     }
   };
 
@@ -88,6 +91,8 @@ export function ModalShell({
   return (
     <div
       ref={wrapperRef}
+      tabIndex={-1}
+      data-modal-layer
       className={`modal-wrapper${open ? ' modal-wrapper--open' : ''}`}
       role="dialog"
       aria-modal="true"
@@ -96,7 +101,7 @@ export function ModalShell({
     >
       <div
         className="modal-wrapper__overlay"
-        onClick={onClose}
+        onClick={() => onClose('overlay')}
         style={
           instantOverlay
             ? { backgroundColor: 'var(--modal-overlay)', transition: 'none' }
@@ -119,13 +124,13 @@ export function ModalShell({
             type="button"
             className="modal__close"
             aria-label={t('common.close')}
-            onClick={onClose}
+            onClick={() => onClose('closeButton')}
           >
             <IconCross className="icon-24" />
           </button>
         </header>
         {divider && <div className="modal__divider" />}
-        {children}
+        <ModalLayerContext.Provider value={layer}>{children}</ModalLayerContext.Provider>
       </div>
     </div>
   );

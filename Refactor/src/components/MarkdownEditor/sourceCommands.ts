@@ -8,7 +8,7 @@ import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item';
 import { gfmTaskListItemFromMarkdown, gfmTaskListItemToMarkdown } from 'mdast-util-gfm-task-list-item';
 import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
 import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
-import type { Nodes, Parent, Root, RootContent, BlockContent, Paragraph, ListItem, List } from 'mdast';
+import type { Nodes, Parent, Root, RootContent, BlockContent, Paragraph, ListItem, List, PhrasingContent } from 'mdast';
 import { blockTaskMarkdown, restoreBlockTaskItems } from './markdownCompatibility';
 import type { EditorAction, ToolState } from './editorCommands';
 import { EMPTY_TOOLS } from './editorCommands';
@@ -47,10 +47,112 @@ function replaceChildren(parent: Parent, old: Nodes, replacements: Nodes[]): voi
   const index = parent.children.indexOf(old as never);
   if (index >= 0) parent.children.splice(index, 1, ...replacements as RootContent[]);
 }
+/** Source units keep escapes/entities atomic while mapping to decoded Markdown text. */
+function* textUnits(raw: string) {
+  const plain = (node: Nodes): string => 'value' in node ? node.value : isParent(node) ? node.children.map(plain).join('') : '';
+  for (let source = 0; source < raw.length;) {
+    const token = /^(?:\\[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]|&(?:#[0-9]+|#x[\da-f]+|[a-z][\da-z]+);|\r\n)/i.exec(raw.slice(source))?.[0] ?? raw[source];
+    const length = token === '\r\n' ? 1 : token.length > 1 ? plain(parse(token)).length : 1;
+    yield { source, size: token.length, length };
+    source += token.length;
+  }
+}
+function decodedOffset(raw: string, offset: number, end: boolean): number {
+  let decoded = 0;
+  for (const unit of textUnits(raw)) {
+    if (unit.source >= offset) break;
+    if (unit.source + unit.size > offset) return decoded + (end ? unit.length : 0);
+    decoded += unit.length;
+  }
+  return decoded;
+}
+function encodedOffset(raw: string, offset: number): number {
+  let decoded = 0;
+  for (const unit of textUnits(raw)) {
+    if (decoded >= offset) return unit.source;
+    decoded += unit.length;
+    if (decoded >= offset) return unit.source + unit.size;
+  }
+  return raw.length;
+}
+
+function sliceInline(nodes: Nodes[], from: number, to: number, text: string): PhrasingContent[] {
+  return nodes.flatMap((node): PhrasingContent[] => {
+    const start = node.position?.start.offset ?? 0, end = node.position?.end.offset ?? 0;
+    if (end <= from || start >= to) return [];
+    if (from <= start && to >= end) return [node as PhrasingContent];
+    if (node.type === 'text') {
+      const raw = text.slice(start, end);
+      const value = node.value.slice(decodedOffset(raw, Math.max(0, from - start), false), decodedOffset(raw, Math.min(raw.length, to - start), true));
+      return value ? [{ type: 'text', value }] : [];
+    }
+    if (isParent(node)) {
+      const children = sliceInline(node.children, from, to, text);
+      return children.length ? [{ ...node, children } as PhrasingContent] : [];
+    }
+    // Images and literal inline code are indivisible semantic units.
+    return [node as PhrasingContent];
+  });
+}
+
+function removeSelectedStyle(text: string, from: number, to: number, existing: Parent & Nodes): SourceEdit {
+  const start = existing.position!.start.offset!, end = existing.position!.end.offset!;
+  const expandBoundary = (node: Nodes) => {
+    const nodeStart = node.position?.start.offset ?? 0, nodeEnd = node.position?.end.offset ?? 0;
+    if (node.type === 'text') {
+      for (const unit of textUnits(text.slice(nodeStart, nodeEnd))) {
+        const unitStart = nodeStart + unit.source, unitEnd = unitStart + unit.size;
+        if (from > unitStart && from < unitEnd) from = unitStart;
+        if (to > unitStart && to < unitEnd) to = unitEnd;
+      }
+    } else if (isParent(node)) node.children.forEach(expandBoundary);
+    else {
+      if (from > nodeStart && from < nodeEnd) from = nodeStart;
+      if (to > nodeStart && to < nodeEnd) to = nodeEnd;
+    }
+  };
+  existing.children.forEach(expandBoundary);
+  const before = sliceInline(existing.children, start, from, text);
+  const selected = sliceInline(existing.children, from, to, text);
+  const after = sliceInline(existing.children, to, end, text);
+  const children: PhrasingContent[] = [
+    ...(before.length ? [{ ...existing, children: before } as PhrasingContent] : []),
+    ...selected,
+    ...(after.length ? [{ ...existing, children: after } as PhrasingContent] : []),
+  ];
+  const insert = toMarkdown({ type: 'root', children: [{ type: 'paragraph', children }] }, {
+    extensions: [gfmStrikethroughToMarkdown()],
+  }).trimEnd();
+  const plain = (node: Nodes): string => 'value' in node ? node.value : isParent(node) ? node.children.map(plain).join('') : '';
+  const sourcePosition = (offset: number, endBoundary: boolean) => {
+    const leaves: Nodes[] = [];
+    const visit = (node: Nodes) => {
+      if ('value' in node) leaves.push(node);
+      else if (isParent(node)) node.children.forEach(visit);
+    };
+    visit(parse(insert));
+    for (const node of leaves) {
+      const length = plain(node).length;
+      if (offset < length || (offset === length && endBoundary)) {
+        const from = node.position!.start.offset!, to = node.position!.end.offset!;
+        const raw = insert.slice(from, to);
+        // A text boundary can fall after an escaped delimiter or an entity.
+        return from + (node.type === 'inlineCode' ? (raw.match(/^`+/)?.[0].length ?? 0) + offset : encodedOffset(raw, offset));
+      }
+      offset -= length;
+    }
+    return insert.length;
+  };
+  const beforeLength = before.map(plain).join('').length;
+  const selectedLength = selected.map(plain).join('').length;
+  return { from: start, to: end, insert, anchor: start + sourcePosition(beforeLength, false), head: start + sourcePosition(beforeLength + selectedLength, true) };
+}
+
 function inlineEdit(text: string, from: number, to: number, action: EditorAction, path: Nodes[]): SourceEdit {
   const type = action === 'bold' ? 'strong' : action === 'italic' ? 'emphasis' : action === 'strikethrough' ? 'delete' : 'link';
   const existing = [...path].reverse().find((node) => node.type === type);
   if (existing && existing.position && isParent(existing) && action !== 'link') {
+    if (from !== to) return removeSelectedStyle(text, from, to, existing);
     const start = existing.position.start.offset!;
     const end = existing.position.end.offset!;
     const first = existing.children[0]?.position?.start.offset ?? start;

@@ -1,0 +1,109 @@
+@use '../fonts' as *;
+
+.button {
+  position: relative;
+  display: flex;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.button--add-task {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  padding: 16px 48px 16px 16px;
+  background-color: var(--background-base);
+  color: var(--accent-primary);
+  text-align: left;
+  border-radius: 28px 28px 0 0;
+  z-index: 1;
+  box-shadow: 0 -32px 0 var(--background-body);
+  border-bottom: 1px solid var(--background-ghost);
+
+  &:hover,
+  &:focus {
+    background-color: var(--background-card);
+  }
+}
+
+.button__icon--right {
+  position: absolute;
+  right: 12px;
+}
+
+.button__icon--plus {
+  margin-top: -2px;
+}
+
+.button--primary {
+  justify-content: center;
+  padding: 12px 16px;
+  background-color: var(--accent-primary);
+  // Чернила на акценте — константный тёмный в обеих темах (--accent-foreground):
+  // на ярких значениях палитры интерфейса белая подпись не читается.
+  color: var(--accent-foreground);
+  transition: filter 0.3s var(--ease-out-quint);
+
+  &:hover,
+  &:focus {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+.button--danger {
+  justify-content: center;
+  padding: 12px 16px;
+  background-color: var(--accent-danger);
+  // Текст danger-кнопки — константный белый во всех темах: --foreground-inverted
+  // в тёмной теме уходит в #000, и на красном фоне подпись («Удалить») перестаёт читаться.
+  color: #fff;
+  transition: filter 0.3s var(--ease-out-quint);
+
+  &:hover,
+  &:focus {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+// Нейтральный вариант: кнопка-действие без акцента (например, «Отменить»
+// в подтверждающем диалоге). На ховере темнеет фоном, а не фильтром:
+// на полупрозрачных токенах фильтр в тёмной теме почти не виден.
+.button--secondary {
+  justify-content: center;
+  padding: 12px 16px;
+  background-color: var(--background-card);
+  color: var(--foreground-body);
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &:hover,
+  &:focus {
+    transition: none;
+    background-color: var(--background-ghost);
+  }
+}
+
+.button--wide {
+  width: 100%;
+}
+
+.button--align-left {
+  justify-content: flex-start;
+}
+
+.button--align-center {
+  justify-content: center;
+}
+
+.button__shortcut {
+  position: absolute;
+  top: calc(50% + 1px);
+  right: 16px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+

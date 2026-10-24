@@ -1,0 +1,302 @@
+@use '../fonts' as *;
+
+// Markdown-редактор описания задачи (MDXEditor): визуальный режим и режим
+// исходного Markdown, панель инструментов в нижней части поля.
+.mdxeditor-popup-container {
+  // Контейнер попапов MDXEditor прилетает в <body> с z-index: 2 — ниже
+  // модалки (z-index: 3). Из-за этого диалог ссылки нельзя кликнуть:
+  // клики перехватывает форма модалки. Поднимаем над модалкой, но оставляем
+  // ниже фокус-оверлея задачи (5/6) и тостов (1000).
+  z-index: 4;
+}
+
+// Всплывающая плашка ссылки (превью и форма редактирования) в
+// markdown-редакторе — замена штатного диалога linkDialogPlugin (LinkDialog).
+// Цвета — токены --link-balloon-* (адаптивны под тему), геометрия и ховеры —
+// по макету Link Editor.
+.md-link-balloon {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 10px;
+  background-color: var(--link-balloon-bg);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  font-family: 'Roboto Flex', sans-serif;
+
+  &[data-hidden='true'] {
+    visibility: hidden;
+  }
+}
+
+// Хвостик-баллон: остриё к ссылке. По умолчанию плашка под ссылкой (хвост
+// сверху), при флипе вверх — хвост снизу. Цвет наследует фон плашки.
+.md-link-balloon__tail {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--link-balloon-bg);
+}
+
+.md-link-balloon__tail--above {
+  top: auto;
+  bottom: -7px;
+  transform: translateX(-50%) rotate(180deg);
+}
+
+// URL: в одну строку, при переполнении растворяется справа (класс --fade
+// вешается из компонента по фактическому переполнению — короткая ссылка
+// не затухает у своего края).
+.md-link-balloon__url {
+  display: block;
+  max-width: 236px;
+  overflow: hidden;
+  color: var(--accent-primary);
+  font-size: 16px;
+  line-height: 20px;
+  @include md-weight(500);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.15s var(--ease-out-quint);
+
+  &:hover {
+    color: var(--foreground-body);
+  }
+}
+
+.md-link-balloon__url--fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+
+.md-link-balloon__actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-left: 4px;
+}
+
+.md-link-balloon__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-out-quint),
+    color 0.15s var(--ease-out-quint);
+
+  svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background-color: var(--link-balloon-hover-bg);
+    color: var(--foreground-body);
+  }
+}
+
+// Кнопка «открыть» — акцентная: в макете её иконка лаймовая, у остальных —
+// приглушённая. На ховере обе становятся цветом текста.
+.md-link-balloon__button--accent {
+  color: var(--accent-primary);
+}
+
+// Микроанимация «скопировать ссылку»: кнопка подпрыгивает вверх с лёгким
+// поворотом, а в верхней точке прыжка иконка «копировать» сменяется галочкой.
+// Обе иконки всегда в DOM (стек) — смену ведёт класс `--copied`, а тайминг
+// «в точке пика» задаёт CSS-анимация, а не мгновенный React-рендер.
+.md-link-balloon__copy-icon {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.md-link-balloon__copy-icon svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  backface-visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.25s var(--ease-out-quint),
+    transform 0.25s var(--ease-out-quint);
+}
+
+// По умолчанию видна иконка «копировать», галочка прижата и спрятана.
+.md-link-balloon__copy-icon-copy {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.md-link-balloon__copy-icon-check {
+  opacity: 0;
+  transform: rotate(-60deg) scale(0.4);
+}
+
+// Статичное «скопировано»: галочка показана, копия спрятана. Задано здесь,
+// а не только в конце swap-анимации, чтобы при повторном нажатии (галочка
+// уже видна) кнопка подпрыгивала, не возвращаясь на мгновение к «копии».
+.md-link-balloon__button--copied {
+  animation: md-link-copy-bounce 0.4s var(--ease-out-quint);
+}
+
+.md-link-balloon__button--copied .md-link-balloon__copy-icon-copy {
+  opacity: 0;
+  transform: rotate(-70deg) scale(0.5);
+}
+
+.md-link-balloon__button--copied .md-link-balloon__copy-icon-check {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+// Смена «копия → галочка» анимируется только при первом переходе в копированное
+// состояние (`--swapping`). При повторном клике класс отсутствует, иконки
+// остаются в статичном скопированном виде выше.
+.md-link-balloon__button--swapping .md-link-balloon__copy-icon-copy {
+  animation: md-link-copy-out 0.4s var(--ease-out-quint) forwards;
+}
+
+.md-link-balloon__button--swapping .md-link-balloon__copy-icon-check {
+  animation: md-link-check-in 0.4s var(--ease-out-quint) forwards;
+}
+
+// Прыжок кнопки: вверх (пик ~50%) со случайным поворотом, затем мягко на место.
+// Угол поворота задаётся на лету через `--bounce-rotate` (из React).
+@keyframes md-link-copy-bounce {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-13px) rotate(var(--bounce-rotate, 14deg)) scale(1.06);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+// «Копировать» держится до пика, затем улетает с поворотом в другую сторону.
+@keyframes md-link-copy-out {
+  0%,
+  44% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.5);
+  }
+}
+
+// Галочка влетает с поворотом ровно на пике прыжка (44%→56%).
+@keyframes md-link-check-in {
+  0%,
+  44% {
+    opacity: 0;
+    transform: rotate(80deg) scale(0.4);
+  }
+  56%,
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+// Форма редактирования: URL + текст, сохранение и отмена.
+.md-link-balloon__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 300px;
+}
+
+.md-link-balloon__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-link-balloon__label {
+  padding: 0 2px;
+  color: var(--foreground-muted);
+  font-size: 13px;
+  line-height: 16px;
+  @include md-weight(500);
+}
+
+.md-link-balloon__input {
+  font-family: inherit;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--link-balloon-input-bg);
+  color: var(--foreground-body);
+  font-size: 14px;
+  line-height: 20px;
+  @include md-weight(500);
+  outline: none;
+
+  &::placeholder {
+    color: var(--foreground-muted);
+    opacity: 1;
+  }
+}
+
+.md-link-balloon__footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.md-link-balloon__save {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--accent-primary);
+  color: var(--accent-foreground);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 16px;
+  @include md-weight(500);
+  cursor: pointer;
+  transition: filter 0.15s var(--ease-out-quint);
+
+  &:hover {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
+.md-link-balloon__cancel {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--link-balloon-hover-bg);
+  color: var(--foreground-body);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 16px;
+  @include md-weight(500);
+  cursor: pointer;
+  transition: filter 0.15s var(--ease-out-quint);
+
+  &:hover {
+    transition: none;
+    filter: brightness(0.8) contrast(1.2);
+  }
+}
+
