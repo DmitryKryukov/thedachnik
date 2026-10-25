@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, tagSectionKey } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, tagSectionKey, typeSectionKey, assigneeSectionKey, storedAssigneeNames } from './helpers/browser.mjs';
 
 const task = (id) => ({ id, title: id, trackId: 'A', description: '', status: 'Open',
   createdAt: '2026-10-20T00:00:00Z', assignees: ['Ася', 'Влад'], tags: ['Релиз', 'Дизайн'], type: 'new-component' });
@@ -35,7 +35,7 @@ async function openSettings(page) {
 test('Command and Shift hints change immediately with a stationary pointer', async (t) => {
   const page = await setup(t);
   await page.locator('.main-header__cut-set label:has-text("Исполнители")').click();
-  const column = page.locator('[data-section-id="Ася"]');
+  const column = page.locator('[data-section-id="assignee:asya"]');
   await startDrag(page, column.locator('[data-task-id="one"]'), column.locator('[data-task-id="two"]'));
   const label = page.locator('.drag-ghost__merge-label');
   await page.keyboard.down('Meta');
@@ -60,7 +60,7 @@ test('Command and Shift hints change immediately with a stationary pointer', asy
   assert.equal(await page.locator('.toast').count(), 0);
 });
 
-for (const [label, key] of [['Исполнители', 'Ася'], ['Теги', tagSectionKey('Релиз')], ['Типы', 'new-component']]) {
+for (const [label, key] of [['Исполнители', assigneeSectionKey('asya')], ['Теги', tagSectionKey('Релиз')], ['Типы', typeSectionKey('Новый компонент')]]) {
   test(`arbitrary reorder within ${label} persists and supports undo/redo`, async (t) => {
     const page = await setup(t);
     await page.locator(`.main-header__cut-set label:has-text("${label}")`).click();
@@ -82,7 +82,7 @@ for (const [label, key] of [['Исполнители', 'Ася'], ['Теги', t
     await startDrag(page, moving, column.locator('[data-task-id="two"]'), { before: true });
     await page.mouse.up();
     assert.deepEqual(await ids(column), ['one', 'two', 'three']);
-    assert.deepEqual((await readStoredBoard(page)).tasks.find((item) => item.id === 'one').assignees, ['Ася', 'Влад']);
+    assert.deepEqual(await storedAssigneeNames(page, 'one'), ['Ася', 'Влад']);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await column.waitFor();
     assert.deepEqual(await ids(column), ['one', 'two', 'three']);
@@ -152,7 +152,7 @@ for (const [width, height] of [[1440, 700], [390, 800]]) {
 test('same-position drop with hidden completed cards leaves data unchanged', async (t) => {
   const original = [task('one'), { ...task('hidden'), status: 'Closed' }];
   const page = await setup(t, { tasks: original, settings: { dk_hide_completed: true, dk_cut: 'assignee' } });
-  const column = page.locator('[data-section-id="Ася"]');
+  const column = page.locator('[data-section-id="assignee:asya"]');
   const card = column.locator('[data-task-id="one"]');
   await startDrag(page, card, card);
   await page.mouse.up();

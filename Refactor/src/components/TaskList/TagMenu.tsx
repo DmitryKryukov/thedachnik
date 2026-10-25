@@ -155,10 +155,10 @@ export function TagMenu({
             className="track-menu__item track-menu__item--danger"
             onClick={() => {
               onClose();
-              onArchiveTag(tag.name);
+              onArchiveTagTasks(tag.name);
             }}
           >
-            <span className="track-menu__item-label">{t('tag.archiveTag')}</span>
+            <span className="track-menu__item-label">{t('tag.archiveTasks')}</span>
           </button>
           <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
           <button
@@ -166,10 +166,10 @@ export function TagMenu({
             className="track-menu__item track-menu__item--danger"
             onClick={() => {
               onClose();
-              onArchiveTagTasks(tag.name);
+              onArchiveTag(tag.name);
             }}
           >
-            <span className="track-menu__item-label">{t('tag.archiveTasks')}</span>
+            <span className="track-menu__item-label">{t('tag.archiveTag')}</span>
           </button>
         </>
       )}

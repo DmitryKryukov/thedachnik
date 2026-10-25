@@ -3,12 +3,18 @@ import { ITask } from '../../types/task';
 import { TaskCard } from './TaskCard';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 
 interface TaskItemProps {
   task: ITask;
   track?: ITrack;
   /** Сущности тегов: иконки чипов в карточке. */
   tags?: ITag[];
+  /** Сущности типов: иконка чипа типа в карточке. */
+  types?: IType[];
+  /** Сущности исполнителей: бейджи карточки. */
+  assignees?: IAssignee[];
   draggingTaskId?: string | null;
   dropGapClass?: string;
   onEdit: (task: ITask) => void;
@@ -21,6 +27,8 @@ export function TaskItem({
   task,
   track,
   tags,
+  types,
+  assignees,
   draggingTaskId,
   dropGapClass = '',
   onEdit,
@@ -52,7 +60,7 @@ export function TaskItem({
       onPointerDown={(event) => onCardPointerDown?.(event, task)}
       onContextMenu={(event) => onContextMenu?.(event, task)}
     >
-      <TaskCard task={task} track={track} tags={tags} onToggleStatus={onToggleStatus} />
+      <TaskCard task={task} track={track} tags={tags} types={types} assignees={assignees} onToggleStatus={onToggleStatus} />
     </li>
   );
 }

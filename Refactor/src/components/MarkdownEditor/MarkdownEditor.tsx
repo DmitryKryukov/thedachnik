@@ -288,6 +288,70 @@ export function MarkdownEditor({ value, onChange, placeholder }: MarkdownEditorP
 
   const [linkOpen, setLinkOpen] = useState(false);
 
+  // Каретка не должна уходить под накладной тулбар. Прокрутка каретки внутрь
+  // резервирует низ через scroll-padding-bottom (_markdown.scss), но браузер
+  // скроллит только когда каретка вне скроллпорта: после Enter новая пустая
+  // строка остаётся «видимой», хотя уже перекрыта тулбаром. Догоняем вручную:
+  // по selectionchange держим каретку не ниже резерва (тот же
+  // scroll-padding-bottom скроллера), только прокруткой вниз — вверх не
+  // вмешиваемся.
+  useEffect(() => {
+    const owner = ownerRef.current;
+    if (!owner) return;
+    let frame = 0;
+    const keepCaretAboveToolbar = () => {
+      const selection = window.getSelection();
+      const node = selection?.anchorNode ?? null;
+      if (!selection || selection.rangeCount === 0 || !node || !owner.contains(node)) return;
+      const active = document.activeElement;
+      if (!active || !owner.contains(active)) return;
+      const range = selection.getRangeAt(0);
+      if (!range.collapsed) return;
+      // Скроллер — прокручиваемый предок каретки с резервом scroll-padding-bottom:
+      // визуальный режим (.md-editor__styled) и исходник (обёртка CodeMirror)
+      // живут в одном .md-editor, резерв задаёт стили. В исходнике есть
+      // промежуточный .cm-scroller с overflow:auto, но без резерва — это не
+      // видимый скроллер, поэтому скроллим именно тот, где задан padding.
+      let el: HTMLElement | null = (node instanceof Element ? node : node.parentElement) as HTMLElement | null;
+      let scroller: HTMLElement | null = null;
+      while (el && el !== owner.parentElement) {
+        const overflowY = getComputedStyle(el).overflowY;
+        if (overflowY === 'auto' || overflowY === 'scroll') {
+          const pad = parseFloat(getComputedStyle(el).scrollPaddingBottom) || 0;
+          if (pad > 0) {
+            scroller = el;
+            break;
+          }
+          if (!scroller) scroller = el;
+        }
+        el = el.parentElement;
+      }
+      if (!scroller) return;
+      // Рамка каретки. У пустого блока (новая строка после Enter, когда каретка
+      // сама является <p>) коллапснутый range даёт прямоугольник 0×0 и пустой
+      // clientRects, а геометрия строки есть только у самого узла-блока — берём
+      // его рамку как линию каретки.
+      let rect = range.getBoundingClientRect();
+      if (rect.top === 0 && rect.bottom === 0) {
+        const nodeRect = (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect();
+        if (nodeRect && (nodeRect.top !== 0 || nodeRect.bottom !== 0)) rect = nodeRect;
+      }
+      if (rect.top === 0 && rect.bottom === 0) return;
+      const reserve = parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0;
+      const limit = scroller.getBoundingClientRect().bottom - reserve;
+      if (rect.bottom > limit) scroller.scrollTop += rect.bottom - limit;
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(keepCaretAboveToolbar);
+    };
+    document.addEventListener('selectionchange', schedule);
+    return () => {
+      document.removeEventListener('selectionchange', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   // Cmd/Ctrl+клик по ссылке открывает её в новой вкладке, а при зажатом
   // Cmd/Ctrl наведение подсвечивает ссылку белым (класс is-cmd на <html>).
   useEffect(() => {

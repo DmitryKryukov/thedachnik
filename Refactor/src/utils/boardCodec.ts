@@ -1,21 +1,30 @@
 import type { ITask } from '../types/task';
 import type { ITrack } from '../types/track';
 import type { ITag } from '../types/tag';
+import type { IType } from '../types/type';
+import type { IAssignee } from '../types/assignee';
 import { isPlainTask, isValidTask, parseTask } from './taskCodec';
 import { isValidTrack, normalizeTrack } from './trackCodec';
 import { isValidTag, normalizeTag } from './tagCodec';
-
-export const BOARD_VERSION = 2;
+import { isValidType, normalizeType } from './typeCodec';
+import { isValidAssignee, normalizeAssignee } from './assigneeCodec';
+import { isSeparatorName } from './separatorName';
+import { LEGACY_TYPE_NAMES, seedTypes } from './typeSeed';
+import { seedAssignees } from './assigneeSeed';
+export const BOARD_VERSION = 4;
 
 export interface BoardData {
   version: number;
   tracks: ITrack[];
   tasks: ITask[];
   tags: ITag[];
+  types: IType[];
+  assignees: IAssignee[];
 }
 
 export interface BoardIssue {
-  code: 'json' | 'structure' | 'version' | 'track' | 'task' | 'tag' | 'duplicate-id' | 'track-reference';
+  code: 'json' | 'structure' | 'version' | 'track' | 'task' | 'tag' | 'type' | 'assignee'
+    | 'duplicate-id' | 'track-reference' | 'assignee-reference';
   path: string;
   message: string;
 }
@@ -45,13 +54,15 @@ function deriveTags(tasks: ITask[]): ITag[] {
 /**
  * Имена тегов уникальны без учёта регистра. Дубли во входных данных
  * (включая файлы версии 2) автонумеруются: «Имя 2», «Имя 3»… — политика
- * числителя единая для всех путей появления тегов.
+ * числителя единая для всех путей появления тегов. Сепараторы выведены
+ * из числителя: имена-дефисы не портятся, одинаковые линии проходят
+ * парами (задач они не держат).
  */
 function dedupeTagNames(tags: ITag[]): ITag[] {
   const taken = new Set<string>();
   const result: ITag[] = [];
   for (const tag of tags) {
-    if (!taken.has(tag.name.toLowerCase())) {
+    if (isSeparatorName(tag.name) || !taken.has(tag.name.toLowerCase())) {
       taken.add(tag.name.toLowerCase());
       result.push(tag);
       continue;
@@ -67,19 +78,63 @@ function dedupeTagNames(tags: ITag[]): ITag[] {
   return result;
 }
 
+/**
+ * Справочник типов появился в версии 3, исполнителей — в версии 4.
+ * Снимок версии 1/2 сидируется базовым словарём типов всегда (все шесть,
+ * даже не встреченные в задачах), а enum-значения задач переписываются
+ * на канонические имена. Снимок версии 1–3 сидируется базовым
+ * справочником исполнителей (все четверо с фиксированными id), а имена
+ * исполнителей в задачах переписываются в идентификаторы сущностей:
+ * неизвестные имена авто-создаются. На снимках версии 3 сид типов и на
+ * снимках версии 4 сид исполнителей не применяется — архив не воскресает.
+ */
+
+function dedupeTypeNames(types: IType[]): IType[] {
+  const taken = new Set<string>();
+  const result: IType[] = [];
+  for (const type of types) {
+    if (isSeparatorName(type.name) || !taken.has(type.name.toLowerCase())) {
+      taken.add(type.name.toLowerCase());
+      result.push(type);
+      continue;
+    }
+    const match = / (\d+)$/u.exec(type.name);
+    const stem = match ? type.name.slice(0, -match[0].length) : type.name;
+    let number = Math.max(2, match ? Number(match[1]) : 1);
+    while (taken.has(`${stem} ${number}`.toLowerCase())) number += 1;
+    const name = `${stem} ${number}`;
+    taken.add(name.toLowerCase());
+    result.push({ ...type, name });
+  }
+  return result;
+}
+
 export function decodeBoardDocument(value: unknown): BoardParseResult {
   if (!isPlainTask(value) || !Array.isArray(value.tracks) || !Array.isArray(value.tasks)) {
     return { ok: false, issues: [{ code: 'structure', path: '', message: 'Доска должна содержать массивы tracks и tasks' }] };
   }
-  // Файлы до появления поля версии — формат версии 1 (без справочника тегов).
-  if (value.version !== undefined && value.version !== BOARD_VERSION && value.version !== 1) {
+  // Файлы до появления поля версии — формат версии 1 (без справочников
+  // тегов, типов и исполнителей); версии 2 не содержат типов, версии 3 —
+  // исполнителей.
+  if (value.version !== undefined && value.version !== BOARD_VERSION &&
+    value.version !== 1 && value.version !== 2 && value.version !== 3) {
     return { ok: false, issues: [{ code: 'version', path: 'version', message: 'Версия доски не поддерживается' }] };
   }
   const hasTagList = Array.isArray(value.tags);
+  const hasTypeList = Array.isArray(value.types);
+  const hasAssigneeList = Array.isArray(value.assignees);
+  // Снимок без поля версии и версии 1/2 мигрирует: типы с enum-значениями
+  // переписываются на имена базового словаря. Версии 1–3 мигрируют по
+  // исполнителям: имена задач переписываются в id сущностей.
+  const isLegacy = value.version === undefined || value.version === 1 || value.version === 2;
+  const needsAssigneeMigration = value.version === undefined || value.version === 1 ||
+    value.version === 2 || value.version === 3;
 
   const issues: BoardIssue[] = [];
   const tracks: ITrack[] = [];
   const tags: ITag[] = [];
+  const types: IType[] = [];
+  const assignees: IAssignee[] = [];
   const trackIds = new Set<string>();
   value.tracks.forEach((track: unknown, index: number) => {
     const path = `tracks[${index}]`;
@@ -99,6 +154,30 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
         issues.push({ code: 'tag', path, message: 'Некорректный тег' });
       } else {
         tags.push(normalizeTag(tag));
+      }
+    });
+  }
+  if (hasTypeList) {
+    (value.types as unknown[]).forEach((type: unknown, index: number) => {
+      const path = `types[${index}]`;
+      if (!isValidType(type)) {
+        issues.push({ code: 'type', path, message: 'Некорректный тип' });
+      } else {
+        types.push(normalizeType(type));
+      }
+    });
+  }
+  const assigneeIds = new Set<string>();
+  if (hasAssigneeList) {
+    (value.assignees as unknown[]).forEach((assignee: unknown, index: number) => {
+      const path = `assignees[${index}]`;
+      if (!isValidAssignee(assignee)) {
+        issues.push({ code: 'assignee', path, message: 'Некорректный исполнитель' });
+      } else if (assigneeIds.has(assignee.id)) {
+        issues.push({ code: 'duplicate-id', path: `${path}.id`, message: 'Повторяющийся идентификатор исполнителя' });
+      } else {
+        assigneeIds.add(assignee.id);
+        assignees.push(normalizeAssignee(assignee));
       }
     });
   }
@@ -127,8 +206,9 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
 
   // Теги задач вне справочника авто-создаются с дефолтным оформлением —
   // так же, как их создают правки задач и импорт (политика неизвестных
-  // исполнителей).
-  const known = new Set(tags.filter((tag) => !tag.archived).map((tag) => tag.name.toLowerCase()));
+  // исполнителей). Имена сепараторов имя регулярной сущности не заменяют:
+  // теги задач требуют обычную сущность, линии задач не держат.
+  const known = new Set(tags.filter((tag) => !tag.archived && !tag.separator).map((tag) => tag.name.toLowerCase()));
   for (const task of tasks) {
     for (const name of task.tags ?? []) {
       const folded = name.toLowerCase();
@@ -138,6 +218,87 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
       }
     }
   }
+  // Типы задач вне справочника — та же политика неизвестных значений:
+  // сущность создаётся с дефолтным оформлением (на legacy-снимке словарь
+  // уже содержит все шесть, так что дополнение ловит только посторонние
+  // строки).
+  if (isLegacy) {
+    // Сид базового словаря — одноразовый: всегда при чтении v1/2 и
+    // никогда на снимках v3 (архив не воскресает).
+    types.push(...seedTypes());
+    for (const task of tasks) {
+      if (task.type) task.type = LEGACY_TYPE_NAMES.get(task.type) ?? task.type;
+    }
+  }
+  const knownTypes = new Set(types.filter((type) => !type.archived && !type.separator).map((type) => type.name.toLowerCase()));
+  for (const task of tasks) {
+    if (!task.type) continue;
+    const folded = task.type.toLowerCase();
+    if (!knownTypes.has(folded)) {
+      knownTypes.add(folded);
+      types.push({ name: task.type });
+    }
+  }
+  // Исполнители: задачи хранят идентификаторы сущностей. На снимках
+  // версии 1–3 (и хранилище до миграции) они хранили имена — переписываем
+  // в id: сидовые исполнители матчятся по имени, неизвестные имена
+  // авто-создаются в порядке первого появления. На снимках версии 4
+  // ссылки задач на отсутствующих исполнителей — ошибка импорта.
+  if (needsAssigneeMigration) {
+    assignees.push(...seedAssignees());
+    const byName = new Map<string, IAssignee>();
+    for (const assignee of assignees) byName.set(assignee.name, assignee);
+    for (const task of tasks) {
+      if (!task.assignees?.length) continue;
+      task.assignees = task.assignees.map((name) => {
+        const known = byName.get(name);
+        if (known) return known.id;
+        const created: IAssignee = { id: crypto.randomUUID(), name };
+        byName.set(name, created);
+        assignees.push(created);
+        return created.id;
+      });
+    }
+  } else {
+    for (const task of tasks) {
+      for (const id of task.assignees ?? []) {
+        if (!assigneeIds.has(id)) {
+          issues.push({ code: 'assignee-reference', path: `tasks[id=${task.id}].assignees`, message: 'Задача ссылается на неизвестного исполнителя' });
+          break;
+        }
+      }
+    }
+    if (issues.length) return { ok: false, issues };
+  }
+  // Флаг сепаратора: файлы нового формата держат его явно — он каноничен.
+  // Файлы без флага (все прежние версии) нормализуются правилом: дефис-имя
+  // и ноль задач (включая архивные) делают сущность линией, задачи
+  // блокируют превращение. Одно правило — на все справочники.
+  const deriveSeparator = (name: string, flag: boolean | undefined, holdsTasks: boolean): boolean | undefined =>
+    flag !== undefined ? flag : (isSeparatorName(name) && !holdsTasks ? true : undefined);
+  for (const track of tracks) {
+    const flag = deriveSeparator(track.name, track.separator, tasks.some((task) => task.trackId === track.id));
+    if (flag) track.separator = true;
+    else delete track.separator;
+  }
+  for (const tag of tags) {
+    const flag = deriveSeparator(tag.name, tag.separator,
+      tasks.some((task) => task.tags?.some((value) => value.toLowerCase() === tag.name.toLowerCase())));
+    if (flag) tag.separator = true;
+    else delete tag.separator;
+  }
+  for (const type of types) {
+    const flag = deriveSeparator(type.name, type.separator,
+      tasks.some((task) => task.type?.toLowerCase() === type.name.toLowerCase()));
+    if (flag) type.separator = true;
+    else delete type.separator;
+  }
+  for (const assignee of assignees) {
+    const flag = deriveSeparator(assignee.name, assignee.separator,
+      tasks.some((task) => task.assignees?.includes(assignee.id)));
+    if (flag) assignee.separator = true;
+    else delete assignee.separator;
+  }
   return {
     ok: true,
     board: {
@@ -145,6 +306,8 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
       tracks,
       tasks,
       tags: dedupeTagNames(hasTagList ? tags : deriveTags(tasks)),
+      types: dedupeTypeNames(types),
+      assignees,
     },
   };
 }

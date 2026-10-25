@@ -1,8 +1,8 @@
-import { DEFAULT_TASK_PRIORITY, type ITask, type TaskDraft, type TaskType } from '../../types/task';
+import { DEFAULT_TASK_PRIORITY, type ITask, type TaskDraft } from '../../types/task';
 import { normalizeTagList } from '../../utils/tags';
 import type { ModalCloseReason } from '../ModalShell/modalLayers';
 
-type DraftFields = Omit<Required<TaskDraft>, 'type'> & { type?: TaskType };
+type DraftFields = Omit<Required<TaskDraft>, 'type'> & { type?: string };
 interface SessionFields {
   draft: DraftFields;
   committedTags: string[];

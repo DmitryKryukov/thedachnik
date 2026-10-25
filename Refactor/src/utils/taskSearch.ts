@@ -4,6 +4,7 @@ import {
   type ITask,
   type TaskPriority,
 } from '../types/task';
+import type { IAssignee } from '../types/assignee';
 
 type Translate = (key: TranslationKey) => string;
 
@@ -11,6 +12,7 @@ export function matchesSearchQuery(
   task: ITask,
   query: string,
   t: Translate,
+  assignees: IAssignee[] = [],
 ): boolean {
   const groups = query
     .split('|')
@@ -26,13 +28,18 @@ export function matchesSearchQuery(
 
   const taskPriority: TaskPriority = task.priority ?? DEFAULT_TASK_PRIORITY;
 
+  // Исполнители хранятся идентификаторами: в поиск идут имена сущностей.
+  const assigneeNames = (task.assignees ?? [])
+    .map((id) => assignees.find((assignee) => assignee.id === id)?.name)
+    .filter(Boolean);
   const haystack = [
     task.title,
     task.description,
-    ...(task.assignees ?? []),
+    ...assigneeNames,
     ...(task.tags ?? []),
+    // Тип хранится строкой-именем сущности: ищем по нему без переводов.
     task.type,
-    task.type ? t(`type.${task.type}`) : t('cut.withoutType'),
+    task.type ? null : t('cut.withoutType'),
     taskPriority,
     t(`priority.${taskPriority}`),
   ]

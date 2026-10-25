@@ -4,7 +4,12 @@ import type { TaskCut } from '../../types/task';
 // Она всегда первая в наборе и всегда видима — даже пустая.
 export const CUT_NONE_KEY = 'empty:';
 
+// Ключ секции-сепаратора: линия в потоке колонок, задач не держит.
+// Значения у ключа нет — дроп задач на линию ничего не делает.
+export const SEPARATOR_SECTION_PREFIX = 'sep:';
+
 const TAG_SECTION_PREFIX = 'tag:';
+const TYPE_SECTION_PREFIX = 'type:';
 const ASSIGNEE_SECTION_PREFIX = 'assignee:';
 
 function encodeSectionValue(value: string): string {
@@ -40,28 +45,66 @@ export function tagSectionValue(key: string): string {
   return decodeSectionValue(key, TAG_SECTION_PREFIX);
 }
 
-export function assigneeSectionKey(name: string): string {
-  return name === CUT_NONE_KEY || name.startsWith(ASSIGNEE_SECTION_PREFIX)
-    ? `${ASSIGNEE_SECTION_PREFIX}${encodeSectionValue(name)}`
-    : name;
+export function typeSectionKey(type: string): string {
+  return `${TYPE_SECTION_PREFIX}${encodeSectionValue(type.toLowerCase())}`;
+}
+
+export function typeSectionValue(key: string): string {
+  return decodeSectionValue(key, TYPE_SECTION_PREFIX);
+}
+
+export function assigneeSectionKey(id: string): string {
+  return `${ASSIGNEE_SECTION_PREFIX}${encodeSectionValue(id)}`;
+}
+
+export function assigneeSectionValue(key: string): string {
+  return decodeSectionValue(key, ASSIGNEE_SECTION_PREFIX);
+}
+
+/** Ключ секции-сепаратора: кодирует id линии. */
+export function separatorSectionKey(id: string): string {
+  return `${SEPARATOR_SECTION_PREFIX}${encodeSectionValue(id)}`;
+}
+
+/** Является ли ключ секции ключом линии-сепаратора. */
+export function isSeparatorSectionKey(key: string): boolean {
+  return key.startsWith(SEPARATOR_SECTION_PREFIX);
+}
+
+/** Id линии из ключа секции-сепаратора. */
+export function separatorSectionValue(key: string): string {
+  const encoded = key.slice(SEPARATOR_SECTION_PREFIX.length);
+  if (/^(?:%u[0-9a-f]{4})+$/.test(encoded)) {
+    return encoded.replace(/%u([0-9a-f]{4})/g, (_unit, code: string) => String.fromCharCode(parseInt(code, 16)));
+  }
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return key;
+  }
 }
 
 export function cutSectionValue(cut: TaskCut, key: string): string | null {
-  if (key === CUT_NONE_KEY) return null;
+  if (key === CUT_NONE_KEY || isSeparatorSectionKey(key)) return null;
   if (cut === 'tag') return tagSectionValue(key);
-  if (cut === 'assignee') return decodeSectionValue(key, ASSIGNEE_SECTION_PREFIX);
+  if (cut === 'type') return typeSectionValue(key);
+  if (cut === 'assignee') return assigneeSectionValue(key);
   return key;
 }
 
 export function canonicalSectionKey(cut: TaskCut, key: string): string {
-  if (key === CUT_NONE_KEY) return key;
+  // Ключ линии каноничен сам по себе: значения у секции нет, сущность
+  // сравнивается по id, а не по закодированному полю.
+  if (key === CUT_NONE_KEY || isSeparatorSectionKey(key)) return key;
   const value = cutSectionValue(cut, key) ?? '';
   if (cut === 'tag') return tagSectionKey(value);
+  if (cut === 'type') return typeSectionKey(value);
   if (cut === 'assignee') return assigneeSectionKey(value);
   return key;
 }
 
-// Равны ли ключи секций (теги сравниваются без учёта регистра).
+// Равны ли ключи секций (теги и типы сравниваются без учёта регистра,
+// исполнители — по id).
 export function cutSectionKeysEqual(
   cut: TaskCut,
   a: string,

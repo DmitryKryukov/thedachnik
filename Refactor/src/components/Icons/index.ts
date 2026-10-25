@@ -1,4 +1,9 @@
 export { IconTrackAdd } from './IconTrackAdd';
+export { IconConstructorPlus } from './IconConstructorPlus';
+export { IconCourierBackpackPlus } from './IconCourierBackpackPlus';
+export { IconPhotoAdd } from './IconPhotoAdd';
+export { IconPortraitClear } from './IconPortraitClear';
+export { IconPortraitEdit } from './IconPortraitEdit';
 export { IconSearch } from './IconSearch';
 export { IconCross } from './IconCross';
 export { IconLogOut } from './IconLogOut';

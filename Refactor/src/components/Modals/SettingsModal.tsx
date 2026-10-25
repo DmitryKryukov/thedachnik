@@ -14,6 +14,7 @@ import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useToast } from '../Toast/ToastContext';
 import { useMotion } from '../../hooks/useMotion';
+import { useMiniAssigneeIndicators } from '../../hooks/useMiniAssigneeIndicators';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
 import { IconOption, IconShift, IconCommand, IconSkull } from '../Icons';
@@ -29,6 +30,7 @@ interface SettingsModalProps {
   cmdAddEnabled: boolean;
   showEmptyCutSections: boolean;
   cmdToggleEmptyCutsEnabled: boolean;
+  showSeparators: boolean;
   onThemeChange: (theme: ThemeMode) => void;
   onMarkCopyOnDuplicateChange: (value: boolean) => void;
   onSaveTaskDraftOnCloseChange: (value: boolean) => void;
@@ -38,6 +40,7 @@ interface SettingsModalProps {
   onCmdAddEnabledChange: (value: boolean) => void;
   onShowEmptyCutSectionsChange: (value: boolean) => void;
   onCmdToggleEmptyCutsEnabledChange: (value: boolean) => void;
+  onShowSeparatorsChange: (value: boolean) => void;
   onDeleteArchive: () => void;
   onArchiveAll: () => void;
   onDeleteAllData: () => void;
@@ -55,6 +58,7 @@ export function SettingsModal({
   cmdAddEnabled,
   showEmptyCutSections,
   cmdToggleEmptyCutsEnabled,
+  showSeparators,
   onThemeChange,
   onMarkCopyOnDuplicateChange,
   onSaveTaskDraftOnCloseChange,
@@ -64,6 +68,7 @@ export function SettingsModal({
   onCmdAddEnabledChange,
   onShowEmptyCutSectionsChange,
   onCmdToggleEmptyCutsEnabledChange,
+  onShowSeparatorsChange,
   onDeleteArchive,
   onArchiveAll,
   onDeleteAllData,
@@ -75,6 +80,7 @@ export function SettingsModal({
   const { hotkeysEnabled, setHotkeysEnabled } = useHotkeys();
   const { motionEnabled, setMotionEnabled } = useMotion();
   const { notificationsEnabled, setNotificationsEnabled } = useToast();
+  const { miniAssigneeIndicators, setMiniAssigneeIndicators } = useMiniAssigneeIndicators();
   const { t } = useTranslation();
 
   const prevOpenRef = useRef(false);
@@ -116,6 +122,41 @@ export function SettingsModal({
             <div className="settings-row settings-row--selects">
               <LangSelect />
               <ThemeSelect value={theme} onChange={onThemeChange} />
+            </div>
+          </div>
+
+          <div className="settings-floor">
+            <p className="settings-caption">{t('settings.sectionDisplay')}</p>
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-mini-assignees">
+                {t('settings.toggleMiniAssignees')}
+              </label>
+              <input
+                id="js-checkbox-mini-assignees"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-mini-assignees"
+                checked={miniAssigneeIndicators}
+                onChange={(event) => setMiniAssigneeIndicators(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-show-separators">
+                {t('settings.toggleSeparators')}
+              </label>
+              <input
+                id="js-checkbox-show-separators"
+                type="checkbox"
+                className="settings-switch"
+                autoComplete="off"
+                name="checkbox-show-separators"
+                checked={showSeparators}
+                onChange={(event) => onShowSeparatorsChange(event.target.checked)}
+              />
             </div>
           </div>
 

@@ -9,6 +9,10 @@ import { useToast } from '../../components/Toast/ToastContext';
 import { taskCommands } from '../../domain/board/taskCommands';
 import { boardCommands, trackCommands } from '../../domain/board/trackCommands';
 import { tagCommands } from '../../domain/board/tagCommands';
+import { typeCommands } from '../../domain/board/typeCommands';
+import { assigneeCommands } from '../../domain/board/assigneeCommands';
+import { matchesCut } from '../../domain/cuts/membership';
+import { CUT_NONE_KEY } from '../../utils/taskCuts';
 import type { ITask, TaskStatus } from '../../types/task';
 import type { ThemeMode } from '../../types/theme';
 import { useBoard } from './model/useBoard';
@@ -59,6 +63,18 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   useEffect(() => {
     if (dialogs.isOpen) activatePopupOwner(modalPopupOwner);
   }, [dialogs.isOpen]);
+  // Редактор описания задачи — тяжёлый ленивый чанк. Если грузить его только
+  // при открытии модалки, поле описания появляется лишь после загрузки чанка,
+  // то есть посреди транзишина открытия. Прогреваем чанк заранее: к моменту
+  // первого открытия модалки он уже в кэше, и lazy-импорт резолвится сразу,
+  // а поле описания видно с самого начала открытия.
+  useEffect(() => {
+    let stale = false;
+    import('../../components/MarkdownEditor/MarkdownEditor').then((module) => {
+      if (!stale) module.MarkdownEditor;
+    }).catch(() => {});
+    return () => { stale = true; };
+  }, []);
 
   const selectCut = (cut: typeof prefs.cut, activation?: SegmentActivation) => {
     focus.close();
@@ -66,11 +82,11 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     preferences.selectCut(cut, activation?.metaKey);
   };
 
-  useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag || !!drag.tagDrag.drag,
+  useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag || !!drag.tagDrag.drag || !!drag.typeDrag.drag || !!drag.assigneeDrag.drag,
     searchRef: searchInputRef, cut: view.cut, hideCompleted: prefs.hideCompleted,
     onCut: selectCut, onHideCompleted: (next) => preferences.set('hideCompleted', next),
     onNewTask: () => dialogs.openTask(), onNewTrack: dialogs.openTrack, onNewTag: dialogs.openTag,
-    onReserveExport: () => { void transfer.exportReserve(); },
+    onNewType: dialogs.openType,
     onUndo: () => { const operation = board.undo(); if (operation) showToast(t(`undo.${operation}`)); },
     onRedo: () => { const operation = board.redo(); if (operation) showToast(t(`redo.${operation}`)); },
   });
@@ -83,7 +99,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
 
   return <>
     <Header userName={userName} avatarEmotion={avatarEmotion} searchValue={searchValue} status={status}
-      cut={view.cut} hideCompleted={prefs.hideCompleted} cutPanelEmpty={!view.activeTracks.length}
+      cut={view.cut} hideCompleted={prefs.hideCompleted} cutPanelEmpty={!view.contentTracks.length}
       onSearchChange={setSearchValue} onStatusChange={setStatus}
       onCutChange={selectCut} onHideCompletedChange={(next) => preferences.set('hideCompleted', next)}
       onOpenSettings={() => dialogs.setUtility('settings')} onOpenSubscription={() => dialogs.setUtility('account')}
@@ -98,7 +114,18 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onArchiveTasks={(id) => { if (board.execute(taskCommands.archiveTrack(id), 'archiveTasks')) showToast(t('toast.tasksArchived')); }}
       onArchiveTag={(name) => { if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived')); }}
       onArchiveTagTasks={(name) => { if (board.execute(tagCommands.archiveTasks(name), 'archiveTagTasks')) showToast(t('toast.tasksArchived')); }}
-      onStripTagTasks={(name) => { if (board.execute(tagCommands.strip(name), 'stripTag')) showToast(t('toast.tagStripped')); }} />
+      onStripTagTasks={(name) => { if (board.execute(tagCommands.strip(name), 'stripTag')) showToast(t('toast.tagStripped')); }}
+      onArchiveType={(name) => { if (board.execute(typeCommands.archive(name), 'archiveType')) showToast(t('toast.typeArchived')); }}
+      onArchiveTypeTasks={(name) => { if (board.execute(typeCommands.archiveTasks(name), 'archiveTypeTasks')) showToast(t('toast.tasksArchived')); }}
+      onStripTypeTasks={(name) => { if (board.execute(typeCommands.strip(name), 'stripType')) showToast(t('toast.typeStripped')); }}
+      onArchiveAssignee={(id) => { if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived')); }}
+      onArchiveAssigneeTasks={(id) => { if (board.execute(assigneeCommands.archiveTasks(id), 'archiveAssigneeTasks')) showToast(t('toast.tasksArchived')); }}
+      onArchiveNoneTasks={(cut) => {
+        if (board.execute(taskCommands.archiveWhere((task) => matchesCut(task, cut, CUT_NONE_KEY)), 'archiveNoneTasks')) {
+          showToast(t('toast.tasksArchived'));
+        }
+      }}
+      onStripAssigneeTasks={(id) => { if (board.execute(assigneeCommands.strip(id), 'stripAssignee')) showToast(t('toast.assigneeStripped')); }} />
     <BoardDialogs dialogs={dialogs} settings={{ theme, ...prefs, onThemeChange,
       onMarkCopyOnDuplicateChange: (next) => preferences.set('markCopyOnDuplicate', next),
       onSaveTaskDraftOnCloseChange: (next) => preferences.set('saveTaskDraftOnClose', next),
@@ -108,6 +135,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onCmdAddEnabledChange: (next) => preferences.set('cmdAddEnabled', next),
       onCmdToggleEmptyCutsEnabledChange: (next) => preferences.set('cmdToggleEmptyCutsEnabled', next),
       onShowEmptyCutSectionsChange: (next) => preferences.set('showEmptyCutSections', next),
+      onShowSeparatorsChange: (next) => preferences.set('showSeparators', next),
       onDeleteArchive: () => { if (board.execute(boardCommands.deleteArchive(), 'deleteArchive')) showToast(t('toast.archiveDeleted')); },
       onArchiveAll: () => { if (board.execute(boardCommands.archiveAll(), 'archiveAll')) showToast(t('toast.archiveAll')); },
       onDeleteAllData,
@@ -115,7 +143,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onAvatarEmotionChange: setAvatarEmotion, onSave: onUpdateUser }} />
     <BoardDragLayer state={board.state} view={view} dragApi={drag} />
     <TaskFocusLayer state={board.state} focus={focus.state} cut={view.cut} drag={drag} onToggleStatus={toggleStatus}
-      menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut === 'track' || view.cut === 'tag', onClose: focus.close,
+      menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut !== 'type', onClose: focus.close,
         onEdit: withFocus((task) => dialogs.editTask(task, true)), onCopy: withFocus(clipboard.copyTask),
         onCut: withFocus(clipboard.cutTask), onPaste: withFocus(clipboard.pasteTask), onDuplicate: withFocus(drag.duplicateTask),
         onArchive: withFocus((task) => {

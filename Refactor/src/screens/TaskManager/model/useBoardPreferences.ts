@@ -12,6 +12,7 @@ const definitions = {
   cmdAddEnabled: [settings.loadCmdAddEnabled, settings.saveCmdAddEnabled],
   cmdToggleEmptyCutsEnabled: [settings.loadCmdToggleEmptyCutsEnabled, settings.saveCmdToggleEmptyCutsEnabled],
   showEmptyCutSections: [settings.loadShowEmptyCutSections, settings.saveShowEmptyCutSections],
+  showSeparators: [settings.loadShowSeparators, settings.saveShowSeparators],
   markCopyOnDuplicate: [settings.loadMarkCopyOnDuplicate, settings.saveMarkCopyOnDuplicate],
   saveTaskDraftOnClose: [settings.loadSaveTaskDraftOnClose, settings.saveSaveTaskDraftOnClose],
 } as const;
@@ -25,6 +26,7 @@ export interface BoardPreferences {
   cmdAddEnabled: boolean;
   showEmptyCutSections: boolean;
   cmdToggleEmptyCutsEnabled: boolean;
+  showSeparators: boolean;
   markCopyOnDuplicate: boolean;
   saveTaskDraftOnClose: boolean;
 }
@@ -38,6 +40,7 @@ export function useBoardPreferences() {
       shiftMergeEnabled: definitions.shiftMergeEnabled[0](), cmdAddEnabled: definitions.cmdAddEnabled[0](),
       showEmptyCutSections: definitions.showEmptyCutSections[0](),
       cmdToggleEmptyCutsEnabled: definitions.cmdToggleEmptyCutsEnabled[0](),
+      showSeparators: definitions.showSeparators[0](),
       markCopyOnDuplicate: definitions.markCopyOnDuplicate[0](), saveTaskDraftOnClose: definitions.saveTaskDraftOnClose[0](),
     },
     emptyCutOverride: null,

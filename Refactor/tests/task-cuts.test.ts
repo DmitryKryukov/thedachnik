@@ -14,11 +14,15 @@ import {
   matchesCut,
   tagSectionKey,
   tagSectionValue,
+  typeSectionKey,
   cutSectionValue,
   assigneeSectionKey,
+  assigneeSectionValue,
   trackSortComparators,
   type CutSection,
 } from '../src/utils/taskCuts';
+import type { IType } from '../src/types/type';
+import type { IAssignee } from '../src/types/assignee';
 
 function task(id: string, fields: Partial<ITask> = {}): ITask {
   return {
@@ -37,9 +41,6 @@ const t = ((key: string) => {
     'cut.withoutAssignee': 'Без исполнителя',
     'cut.withoutTags': 'Без тегов',
     'cut.withoutType': 'Без типа',
-    'type.new-component': 'Новый компонент',
-    'type.docs': 'Документация',
-    'type.epic': 'Эпик',
   };
   return dict[key] ?? key;
 }) as never;
@@ -49,37 +50,61 @@ const tracks = [
   { id: 'B', name: 'Трек Б' },
 ];
 
-function section(cut: TaskCut, key: string, tasks: ITask[] = []): CutSection {
-  // Теги — сущности: набор секций тег-разреза собирается из тегов
-  // переданных задач (имя — идентичность), порядок появления.
-  const entities = cut === 'tag'
-    ? [...new Set(tasks.flatMap((item) => item.tags ?? []))].map((name) => ({ name }))
-    : [];
-  const sections = buildCutSections(cut, tracks, tasks, t, entities);
-  const resolvedKey = cut === 'tag' && key !== CUT_NONE_KEY ? tagSectionKey(key) : key;
+// Дефолтный справочник исполнителей для хелпера section().
+const PEOPLE: IAssignee[] = [
+  { id: 'asya', name: 'Ася', color: 'pink' },
+  { id: 'vlad', name: 'Влад', color: 'red' },
+  { id: 'olya', name: 'Оля', color: 'cyan' },
+  { id: 'dima', name: 'Дима', color: 'green' },
+];
+
+function section(cut: TaskCut, key: string, tasks: ITask[] = [], types: IType[] = [],
+  assignees?: IAssignee[]): CutSection {
+  // Теги, типы и исполнители — сущности: набор секций собирается из
+  // сущностей (идентичность — имя или id), порядок появления.
+  const sections = buildCutSections(cut, tracks, t,
+    cut === 'tag'
+      ? [...new Set(tasks.flatMap((item) => item.tags ?? []))].map((name) => ({ name }))
+      : undefined,
+    cut === 'type' ? types : undefined,
+    cut === 'assignee' ? (assignees ?? PEOPLE) : undefined);
+  const resolvedKey = cut === 'tag' && key !== CUT_NONE_KEY ? tagSectionKey(key)
+    : cut === 'type' && key !== CUT_NONE_KEY ? typeSectionKey(key)
+    : cut === 'assignee' && key !== CUT_NONE_KEY ? assigneeSectionKey(key) : key;
   const found = sections.find((item) => item.key === resolvedKey);
   assert.ok(found, `секция ${key} существует в разрезе ${cut}`);
   return found;
 }
 
 test('набор секций: «Без …» первая, справочники в порядке словаря', () => {
-  const assignee = buildCutSections('assignee', tracks, [], t).map((s) => s.key);
-  assert.deepEqual(assignee, [CUT_NONE_KEY, 'Ася', 'Влад', 'Дима', 'Оля']);
-
-  const type = buildCutSections('type', tracks, [], t).map((s) => s.key);
+  const people: IAssignee[] = [
+    { id: 'asya', name: 'Ася', color: 'pink' },
+    { id: 'vlad', name: 'Влад', color: 'red' },
+    { id: 'olya', name: 'Оля', color: 'cyan' },
+    { id: 'dima', name: 'Дима', color: 'green' },
+  ];
+  const assignee = buildCutSections('assignee', tracks, t, [], [], people).map((s) => s.key);
   assert.deepEqual(
-    type,
-    [CUT_NONE_KEY, 'new-component', 'improvement', 'tokens', 'docs', 'epic', 'other'],
-    'тип опционален — «Без типа» первая, далее справочник',
+    assignee,
+    [CUT_NONE_KEY, assigneeSectionKey('asya'), assigneeSectionKey('vlad'), assigneeSectionKey('olya'), assigneeSectionKey('dima')],
+    'исполнитель опционален — «Без исполнителя» первая, далее справочник в порядке ленты',
   );
 
-  const tag = buildCutSections('tag', tracks, [], t).map((s) => s.key);
+  const types = [{ name: 'Эпик' }, { name: 'Токены' }, { name: 'Документация' }];
+  const type = buildCutSections('type', tracks, t, undefined, types).map((s) => s.key);
+  assert.deepEqual(
+    type,
+    [CUT_NONE_KEY, typeSectionKey('Эпик'), typeSectionKey('Токены'), typeSectionKey('Документация')],
+    'тип опционален — «Без типа» первая, далее справочник в порядке ленты',
+  );
+
+  const tag = buildCutSections('tag', tracks, t).map((s) => s.key);
   assert.deepEqual(tag, [CUT_NONE_KEY]);
 });
 
 test('секции тегов строятся из сущностей: порядок ручной, ключ свёрнут по регистру', () => {
   const tags = [{ name: 'Релиз' }, { name: 'дизайн' }, { name: 'Интерфейс' }, { name: 'Архив', archived: true }];
-  const sections = buildCutSections('tag', tracks, [], t, tags);
+  const sections = buildCutSections('tag', tracks, t, tags);
   assert.deepEqual(
     sections.map((s) => [s.key, s.title]),
     [
@@ -96,53 +121,77 @@ test('секции тегов строятся из сущностей: поря
   assert.deepEqual(instances.get(tagSectionKey('Релиз'))?.map((x) => x.id), ['a']);
 });
 
+test('секции типов строятся из сущностей: порядок ручной, ключ свёрнут по регистру', () => {
+  const types = [{ name: 'Релиз' }, { name: 'дизайн' }, { name: 'Интерфейс' }, { name: 'Архив', archived: true }];
+  const sections = buildCutSections('type', tracks, t, undefined, types);
+  assert.deepEqual(
+    sections.map((s) => [s.key, s.title]),
+    [
+      [CUT_NONE_KEY, 'Без типа'],
+      [typeSectionKey('Релиз'), 'Релиз'],
+      [typeSectionKey('дизайн'), 'дизайн'],
+      [typeSectionKey('Интерфейс'), 'Интерфейс'],
+    ],
+    'ключ — lowercase имени сущности, заголовок — каноническое написание, порядок — порядок сущностей, архив не строится',
+  );
+  // Задачи с типом в любом регистре попадают в секцию сущности.
+  const tasks = [task('a', { type: 'РЕЛИЗ' })];
+  const instances = buildCutInstances('type', sections, tasks);
+  assert.deepEqual(instances.get(typeSectionKey('Релиз'))?.map((x) => x.id), ['a']);
+});
+
 test('дубли: задача с несколькими исполнителями видима в каждой секции', () => {
   const cut = 'assignee';
-  const sections = buildCutSections(cut, tracks, [], t);
+  const people: IAssignee[] = [
+    { id: 'asya', name: 'Ася', color: 'pink' },
+    { id: 'vlad', name: 'Влад', color: 'red' },
+  ];
+  const sections = buildCutSections(cut, tracks, t, [], [], people);
   const tasks = [
-    task('multi', { assignees: ['Ася', 'Влад'] }),
+    task('multi', { assignees: ['asya', 'vlad'] }),
     task('empty', {}),
   ];
   const instances = buildCutInstances(cut, sections, tasks);
-  assert.deepEqual(instances.get('Ася')?.map((x) => x.id), ['multi']);
-  assert.deepEqual(instances.get('Влад')?.map((x) => x.id), ['multi']);
+  assert.deepEqual(instances.get(assigneeSectionKey('asya'))?.map((x) => x.id), ['multi']);
+  assert.deepEqual(instances.get(assigneeSectionKey('vlad'))?.map((x) => x.id), ['multi']);
   assert.deepEqual(instances.get(CUT_NONE_KEY)?.map((x) => x.id), ['empty']);
 
   const totals = buildCutTotals(cut, sections, tasks);
-  assert.equal(totals.get('Ася'), 1);
-  assert.equal(totals.get('Влад'), 1);
+  assert.equal(totals.get(assigneeSectionKey('asya')), 1);
+  assert.equal(totals.get(assigneeSectionKey('vlad')), 1);
   assert.equal(totals.get(CUT_NONE_KEY), 1);
 });
 
 test('задача без типа видима только в секции «Без типа»', () => {
   const cut = 'type';
-  const sections = buildCutSections(cut, tracks, [], t);
-  const tasks = [task('typeless', {}), task('typed', { type: 'docs' })];
+  const types = [{ name: 'Документация' }, { name: 'Эпик' }];
+  const sections = buildCutSections(cut, tracks, t, undefined, types);
+  const tasks = [task('typeless', {}), task('typed', { type: 'Документация' })];
   const instances = buildCutInstances(cut, sections, tasks);
   assert.deepEqual(instances.get(CUT_NONE_KEY)?.map((x) => x.id), ['typeless']);
-  assert.deepEqual(instances.get('docs')?.map((x) => x.id), ['typed']);
-  assert.deepEqual(instances.get('new-component'), [], 'дефолтного типа у бестиповой задачи нет');
+  assert.deepEqual(instances.get(typeSectionKey('Документация'))?.map((x) => x.id), ['typed']);
+  assert.deepEqual(instances.get(typeSectionKey('Эпик')), [], 'у бестиповой задачи нет других типов');
 
   const totals = buildCutTotals(cut, sections, tasks);
   assert.equal(totals.get(CUT_NONE_KEY), 1);
-  assert.equal(totals.get('docs'), 1);
-  assert.equal(totals.get('new-component'), 0);
+  assert.equal(totals.get(typeSectionKey('Документация')), 1);
+  assert.equal(totals.get(typeSectionKey('Эпик')), 0);
 });
 
 test('перенос в другую секцию: значение источника удаляется, цель добавляется', () => {
   const cut = 'assignee';
-  const from = section(cut, 'Ася');
-  const to = section(cut, 'Оля');
+  const from = section(cut, 'asya');
+  const to = section(cut, 'olya');
   const before = [
-    task('a1', { assignees: ['Оля'] }),
-    task('a2', { assignees: ['Оля'] }),
-    task('a3', { assignees: ['Ася'] }),
-    task('moving', { assignees: ['Ася'], trackId: 'B' }),
+    task('a1', { assignees: ['olya'] }),
+    task('a2', { assignees: ['olya'] }),
+    task('a3', { assignees: ['asya'] }),
+    task('moving', { assignees: ['asya'], trackId: 'B' }),
   ];
   const after = applyCutMove(before, 'moving', cut, from, to, 1);
   assert.deepEqual(
     after.find((x) => x.id === 'moving')?.assignees,
-    ['Оля'],
+    ['olya'],
     'Ася удалена, Оля добавлена',
   );
   assert.equal(after.find((x) => x.id === 'moving')?.trackId, 'B', 'trackId не трогается');
@@ -166,36 +215,37 @@ test('перенос на «Без …»: единственное значен�
 
 test('перенос на «Без типа» стирает поле, обратно в тип — назначает', () => {
   const cut = 'type';
-  const typed = task('moving', { type: 'docs' });
-  const from = section(cut, 'docs', [typed]);
+  const types = [{ name: 'Документация' }, { name: 'Эпик' }];
+  const typed = task('moving', { type: 'Документация' });
+  const from = section(cut, 'Документация', [typed], types);
   const to = section(cut, CUT_NONE_KEY);
   const after = applyCutMove([typed], 'moving', cut, from, to, 0);
   assert.equal(after.find((x) => x.id === 'moving')?.type, undefined);
   assert.ok(matchesCut(after[0], cut, CUT_NONE_KEY));
 
-  const back = applyCutMove(after, 'moving', cut, null, section(cut, 'epic'), 0);
-  assert.equal(back.find((x) => x.id === 'moving')?.type, 'epic');
+  const back = applyCutMove(after, 'moving', cut, null, section(cut, 'Эпик', [], types), 0);
+  assert.equal(back.find((x) => x.id === 'moving')?.type, 'Эпик');
 });
 
 test('перенос на «Без …» при нескольких значениях удаляет только инстанс', () => {
   const cut = 'assignee';
-  const from = section(cut, 'Ася');
+  const from = section(cut, 'asya');
   const to = section(cut, CUT_NONE_KEY);
-  const before = [task('moving', { assignees: ['Ася', 'Влад'] })];
+  const before = [task('moving', { assignees: ['asya', 'vlad'] })];
   const after = applyCutMove(before, 'moving', cut, from, to, 0);
-  assert.deepEqual(after.find((x) => x.id === 'moving')?.assignees, ['Влад']);
+  assert.deepEqual(after.find((x) => x.id === 'moving')?.assignees, ['vlad']);
 });
 
 test('бросок на секцию, где задача уже есть, только удаляет значение источника', () => {
   const cut = 'assignee';
-  const from = section(cut, 'Ася');
-  const to = section(cut, 'Влад');
+  const from = section(cut, 'asya');
+  const to = section(cut, 'vlad');
   const before = [
-    task('a1', { assignees: ['Влад'] }),
-    task('moving', { assignees: ['Ася', 'Влад'] }),
+    task('a1', { assignees: ['vlad'] }),
+    task('moving', { assignees: ['asya', 'vlad'] }),
   ];
   const after = applyCutMove(before, 'moving', cut, from, to, 0);
-  assert.deepEqual(after.find((x) => x.id === 'moving')?.assignees, ['Влад']);
+  assert.deepEqual(after.find((x) => x.id === 'moving')?.assignees, ['vlad']);
   assert.deepEqual(
     after.map((x) => x.id),
     before.map((x) => x.id),
@@ -205,8 +255,8 @@ test('бросок на секцию, где задача уже есть, то�
 
 test('дроп на свою секцию и no-op возвращают исходный массив', () => {
   const cut = 'assignee';
-  const asya = section(cut, 'Ася');
-  const before = [task('moving', { assignees: ['Ася'] })];
+  const asya = section(cut, 'asya');
+  const before = [task('moving', { assignees: ['asya'] })];
   assert.equal(applyCutMove(before, 'moving', cut, asya, asya, 0), before);
 
   // Фокус-драг без источника на секцию, где задача уже есть, — ничего не меняет.
@@ -217,26 +267,27 @@ test('дроп на свою секцию и no-op возвращают исхо
 
 test('смена типа — замена идентификатора, «Без типа» стирает поле', () => {
   const cut = 'type';
-  const docs = section(cut, 'docs');
-  const epic = section(cut, 'epic');
-  const moving = task('moving', { type: 'docs' });
+  const types = [{ name: 'Документация' }, { name: 'Эпик' }];
+  const docs = section(cut, 'Документация', [], types);
+  const epic = section(cut, 'Эпик', [], types);
+  const moving = task('moving', { type: 'Документация' });
 
   const replaced = changeCutValue(moving, cut, docs, epic);
-  assert.equal(replaced.type, 'epic');
+  assert.equal(replaced.type, 'Эпик');
 
   // Задача без type в хранилище — «Без типа»: матчится только с
   // постоянной секцией отсутствующего значения.
   assert.ok(matchesCut(task('empty', {}), cut, CUT_NONE_KEY));
-  assert.ok(!matchesCut(task('empty', {}), cut, 'new-component'));
-  assert.ok(!matchesCut(task('empty', {}), cut, 'docs'));
+  assert.ok(!matchesCut(task('empty', {}), cut, typeSectionKey('Эпик')));
+  assert.ok(!matchesCut(task('empty', {}), cut, typeSectionKey('Документация')));
 
   // Фокус-дроп без источника на «Документацию» задачи без type — замена.
   const fromDefault = applyCutMove([task('empty', {})], 'empty', cut, null, docs, 0);
-  assert.equal(fromDefault.find((x) => x.id === 'empty')?.type, 'docs');
+  assert.equal(fromDefault.find((x) => x.id === 'empty')?.type, 'Документация');
 
   // changeCutValue с целью «Без типа» стирает поле, no-op при пустом.
   const noneSection = section(cut, CUT_NONE_KEY);
-  assert.equal(changeCutValue(task('typed', { type: 'docs' }), cut, docs, noneSection).type, undefined);
+  assert.equal(changeCutValue(task('typed', { type: 'Документация' }), cut, docs, noneSection).type, undefined);
   const typeless = task('empty', {});
   assert.equal(changeCutValue(typeless, cut, null, noneSection), typeless);
 
@@ -261,17 +312,17 @@ test('теги матчятся без учёта регистра, добавл
 
 test('альт-дубль в разрезе: копия с семантикой инстанса вставляется по якорю', () => {
   const cut = 'assignee';
-  const from = section(cut, 'Ася');
-  const to = section(cut, 'Оля');
+  const from = section(cut, 'asya');
+  const to = section(cut, 'olya');
   const before = [
-    task('a1', { assignees: ['Оля'] }),
-    task('a2', { assignees: ['Оля'] }),
-    task('moving', { assignees: ['Ася'] }),
+    task('a1', { assignees: ['olya'] }),
+    task('a2', { assignees: ['olya'] }),
+    task('moving', { assignees: ['asya'] }),
   ];
-  const duplicate = { ...task('dup', { assignees: ['Ася'] }) };
+  const duplicate = { ...task('dup', { assignees: ['asya'] }) };
   const after = applyCutDuplicate(before, duplicate, cut, from, to, 1);
   const dup = after.find((x) => x.id === 'dup');
-  assert.deepEqual(dup?.assignees, ['Оля'], 'источник удалён, цель добавлена');
+  assert.deepEqual(dup?.assignees, ['olya'], 'источник удалён, цель добавлена');
   assert.equal(dup?.trackId, 'A');
   assert.deepEqual(
     after.map((x) => x.id),
@@ -282,41 +333,41 @@ test('альт-дубль в разрезе: копия с семантикой 
 
 test('альт-дубль на свою секцию копирует как есть', () => {
   const cut = 'assignee';
-  const asya = section(cut, 'Ася');
-  const before = [task('moving', { assignees: ['Ася'] })];
-  const duplicate = task('dup', { assignees: ['Ася'] });
+  const asya = section(cut, 'asya');
+  const before = [task('moving', { assignees: ['asya'] })];
+  const duplicate = task('dup', { assignees: ['asya'] });
   const after = applyCutDuplicate(before, duplicate, cut, asya, asya, 0);
-  assert.deepEqual(after.find((x) => x.id === 'dup')?.assignees, ['Ася']);
+  assert.deepEqual(after.find((x) => x.id === 'dup')?.assignees, ['asya']);
 });
 
 test('сортировка секции одноразово переупорядочивает задачи в хранилище', () => {
   const cut = 'assignee';
   const before = [
-    task('v1', { assignees: ['Влад'], title: 'В' }),
-    task('a1', { assignees: ['Ася'], title: 'А' }),
-    task('a2', { assignees: ['Ася'], title: 'Б' }),
+    task('v1', { assignees: ['vlad'], title: 'В' }),
+    task('a1', { assignees: ['asya'], title: 'А' }),
+    task('a2', { assignees: ['asya'], title: 'Б' }),
   ];
-  const after = applySortInSection(before, cut, 'Ася', 'alpha');
+  const after = applySortInSection(before, cut, assigneeSectionKey('asya'), 'alpha');
   assert.deepEqual(
     after.map((x) => x.title),
     ['В', 'А', 'Б'],
     'сортируются только задачи секции, остальные остаются на местах',
   );
-  assert.equal(applySortInSection(before, cut, 'Оля', 'alpha'), before, 'меньше двух задач — без изменений');
+  assert.equal(applySortInSection(before, cut, assigneeSectionKey('olya'), 'alpha'), before, 'меньше двух задач — без изменений');
 });
 
 test('команд-добавление: значение цели добавляется, существующие остаются, порядок не меняется', () => {
   const cut = 'assignee';
-  const target = section(cut, 'Оля', [
-    task('moving', { assignees: ['Ася'] }),
+  const target = section(cut, 'olya', [
+    task('moving', { assignees: ['asya'] }),
   ]);
   const before = [
-    task('a1', { assignees: ['Ася'] }),
-    task('moving', { assignees: ['Ася'] }),
+    task('a1', { assignees: ['asya'] }),
+    task('moving', { assignees: ['asya'] }),
   ];
   const after = applyCutAddValue(before, 'moving', cut, target);
   const moving = after.find((x) => x.id === 'moving');
-  assert.deepEqual(moving?.assignees, ['Ася', 'Оля'], 'источник сохранён, цель добавлена');
+  assert.deepEqual(moving?.assignees, ['asya', 'olya'], 'источник сохранён, цель добавлена');
   assert.deepEqual(
     after.map((x) => x.id),
     ['a1', 'moving'],
@@ -337,22 +388,22 @@ test('команд-добавление тэга: добавляется кан�
 
 test('команд-добавление значения, которое уже есть, — no-op (исходный массив)', () => {
   const cut = 'assignee';
-  const tasks = [task('moving', { assignees: ['Ася', 'Оля'] })];
-  const target = section(cut, 'Оля', tasks);
+  const tasks = [task('moving', { assignees: ['asya', 'olya'] })];
+  const target = section(cut, 'olya', tasks);
   assert.equal(applyCutAddValue(tasks, 'moving', cut, target), tasks);
 });
 
 test('команд-добавление на «Без …» — no-op', () => {
   const cut = 'assignee';
-  const tasks = [task('moving', { assignees: ['Ася'] })];
+  const tasks = [task('moving', { assignees: ['asya'] })];
   const target = section(cut, CUT_NONE_KEY, tasks);
   assert.equal(applyCutAddValue(tasks, 'moving', cut, target), tasks);
 });
 
 test('команд-добавление несуществующей задачи — no-op', () => {
   const cut = 'assignee';
-  const tasks = [task('a1', { assignees: ['Ася'] })];
-  const target = section(cut, 'Оля', tasks);
+  const tasks = [task('a1', { assignees: ['asya'] })];
+  const target = section(cut, 'olya', tasks);
   assert.equal(applyCutAddValue(tasks, 'ghost', cut, target), tasks);
 });
 
@@ -363,7 +414,7 @@ test('теги none и empty: имеют собственные секции б�
     task('namespace', { tags: ['empty:', 'tag:none'] }),
     task('empty'),
   ];
-  const sections = buildCutSections('tag', tracks, tasks, t,
+  const sections = buildCutSections('tag', tracks, t,
     [{ name: 'None' }, { name: 'empty:' }, { name: 'tag:none' }]);
   assert.equal(new Set(sections.map((section) => section.key)).size, sections.length);
   const instances = buildCutInstances('tag', sections, tasks);
@@ -394,25 +445,14 @@ test('legacy plain section keys и кодированные ключи дают 
   assert.equal(applyCutMove(tasks, 'a', 'tag', legacy[0], encoded[0]), tasks);
 });
 
-test('неизвестные исполнители сохраняются в дополнительных секциях и поддерживают перенос', () => {
-  const tasks = [
-    task('external', { assignees: ['Пётр', 'empty:', 'assignee:external'] }),
-    task('empty'),
-  ];
-  const sections = buildCutSections('assignee', tracks, tasks, t);
-  assert.deepEqual(sections.slice(1, 5).map((section) => section.key), ['Ася', 'Влад', 'Дима', 'Оля']);
-  assert.equal(new Set(sections.map((section) => section.key)).size, sections.length);
+test('задача с исполнителем вне справочника не попадает ни в одну секцию', () => {
+  // Codec гарантирует отсутствие сирот; на уровне проекции неизвестный id
+  // не матчится ни с сущностной секцией, ни с «Без исполнителя».
+  const tasks = [task('ghost', { assignees: ['unknown-id'] }), task('empty')];
+  const sections = buildCutSections('assignee', tracks, t, [], [], []);
   const instances = buildCutInstances('assignee', sections, tasks);
-  for (const name of tasks[0].assignees!) {
-    const key = assigneeSectionKey(name);
-    assert.equal(cutSectionValue('assignee', key), name);
-    assert.deepEqual(instances.get(key)?.map((item) => item.id), ['external']);
-  }
   assert.deepEqual(instances.get(CUT_NONE_KEY)?.map((item) => item.id), ['empty']);
-  const moved = applyCutMove(tasks, 'external', 'assignee',
-    { key: assigneeSectionKey('empty:'), title: 'empty:' },
-    { key: 'Оля', title: 'Оля' });
-  assert.deepEqual(moved.find((item) => item.id === 'external')?.assignees, ['Пётр', 'assignee:external', 'Оля']);
+  assert.equal(instances.get(assigneeSectionKey('unknown-id')), undefined);
 });
 
 test('сначала новые и сначала старые соответствуют датам, сортировка не мутирует задачи', () => {
@@ -424,31 +464,37 @@ test('сначала новые и сначала старые соответс�
   assert.deepEqual(before.map((item) => item.id), ['older', 'newer']);
 });
 
-test('пётр и Пётр — отдельные исполнители при показе, переносе и добавлении', () => {
-  const both = [task('moving', { assignees: ['пётр', 'Пётр'] })];
-  const lower = section('assignee', 'пётр', both);
-  const upper = section('assignee', 'Пётр', both);
-  const target = section('assignee', 'Оля', both);
-  const instances = buildCutInstances('assignee', buildCutSections('assignee', tracks, both, t), both);
-  assert.deepEqual(instances.get(lower.key), both);
-  assert.deepEqual(instances.get(upper.key), both);
+test('однофамильцы — две сущности: колонки различаются по id, перенос точечный', () => {
+  // Имена могут повторяться: identity — id, поэтому две «Аси» — две
+  // колонки, и перенос между ними меняет только свой id.
+  const asyaOne: IAssignee = { id: 'asya-1', name: 'Ася', color: 'pink' };
+  const asyaTwo: IAssignee = { id: 'asya-2', name: 'Ася' };
+  const both = [task('moving', { assignees: ['asya-1', 'asya-2'] })];
+  const first = section('assignee', 'asya-1', both, [], [asyaOne, asyaTwo]);
+  const second = section('assignee', 'asya-2', both, [], [asyaOne, asyaTwo]);
+  assert.notEqual(first.key, second.key, 'ключи разных сущностей с одним именем различны');
+  const instances = buildCutInstances('assignee', buildCutSections('assignee', tracks, t, [], [], [asyaOne, asyaTwo]), both);
+  assert.deepEqual(instances.get(first.key), both);
+  assert.deepEqual(instances.get(second.key), both);
 
-  const moved = applyCutMove(both, 'moving', 'assignee', lower, target);
-  assert.deepEqual(moved[0].assignees, ['Пётр', 'Оля'], 'удаляется только исполнитель исходного инстанса');
-  assert.deepEqual(both[0].assignees, ['пётр', 'Пётр'], 'исходный снимок неизменён');
+  const target = section('assignee', 'olya', both, [], [{ id: 'olya', name: 'Оля' }]);
+  const moved = applyCutMove(both, 'moving', 'assignee', first, target);
+  assert.deepEqual(moved[0].assignees, ['asya-2', 'olya'], 'удаляется только исполнитель исходного инстанса');
+  assert.deepEqual(both[0].assignees, ['asya-1', 'asya-2'], 'исходный снимок неизменён');
 
-  const joined = applyCutMove(both, 'moving', 'assignee', lower, upper);
-  assert.deepEqual(joined[0].assignees, ['Пётр'], 'дроп в уже существующую секцию сохраняет её значение');
+  // Дроп на колонку тёзки удаляет значение источника — id остаётся один.
+  const joined = applyCutMove(both, 'moving', 'assignee', first, second);
+  assert.deepEqual(joined[0].assignees, ['asya-2'], 'в колонке-цели значение уже есть');
 
-  const onlyUpper = [task('moving', { assignees: ['Пётр'] })];
-  const added = applyCutAddValue(onlyUpper, 'moving', 'assignee', lower);
-  assert.deepEqual(added[0].assignees, ['Пётр', 'пётр'], 'разный регистр не подавляет добавление');
+  const onlySecond = [task('moving', { assignees: ['asya-2'] })];
+  const added = applyCutAddValue(onlySecond, 'moving', 'assignee', first);
+  assert.deepEqual(added[0].assignees, ['asya-2', 'asya-1'], 'добавляется id цели');
 });
 
 test('любые UTF-16 теги получают обратимые уникальные ключи без изменения обычных ключей', () => {
   const tags = ['\ud800', '\udc00', 'A\ud800Z', '%ud800', '%udc00', '%u0061%ud800%u007a', 'tag:%ud800', '😀'];
   const tasks = tags.map((tag, index) => task(`utf-${index}`, { tags: [tag] }));
-  const sections = buildCutSections('tag', tracks, tasks, t, tags.map((name) => ({ name })));
+  const sections = buildCutSections('tag', tracks, t, tags.map((name) => ({ name })));
   const keys = tags.map(tagSectionKey);
   assert.equal(new Set(keys).size, tags.length);
   assert.equal(tagSectionKey('Релиз'), `tag:${encodeURIComponent('релиз')}`, 'обычный URI namespace сохранён');
@@ -471,31 +517,37 @@ test('любые UTF-16 теги получают обратимые уника�
   assert.deepEqual(added[0].tags, ['\ud800']);
 });
 
-test('UTF-16 исполнитель с namespace-префиксом сохраняется при проекции и изменении значения', () => {
-  const names = ['assignee:\ud800', 'assignee:%u0061%ud800', 'assignee:\udc00'];
-  const tasks = [task('utf-assignee', { assignees: names })];
-  const sections = buildCutSections('assignee', tracks, tasks, t);
-  const keys = names.map(assigneeSectionKey);
-  assert.equal(new Set(keys).size, names.length);
+test('любые id исполнителей получают обратимые ключи, включая namespace-подобные и UTF-16', () => {
+  // Id приходят из crypto.randomUUID, но модель допускает любые строки:
+  // ключи секций должны кодировать их обратимо, без коллизий с «Без …».
+  const ids = ['assignee:\ud800', 'assignee:%u0061%ud800', 'assignee:\udc00', 'empty:', '😀'];
+  const people = ids.map((id) => ({ id, name: id }));
+  const tasks = ids.map((id, index) => task(`utf-assignee-${index}`, { assignees: [id] }));
+  const sections = buildCutSections('assignee', tracks, t, [], [], people);
+  const keys = ids.map(assigneeSectionKey);
+  assert.equal(new Set(keys).size, ids.length);
   const instances = buildCutInstances('assignee', sections, tasks);
-  names.forEach((name, index) => {
-    assert.equal(cutSectionValue('assignee', keys[index]), name);
-    assert.ok(matchesCut(tasks[0], 'assignee', keys[index]));
-    assert.deepEqual(instances.get(keys[index])?.map((item) => item.id), ['utf-assignee']);
+  ids.forEach((id, index) => {
+    assert.equal(assigneeSectionValue(keys[index]), id);
+    assert.ok(matchesCut(tasks[index], 'assignee', keys[index]));
+    assert.deepEqual(instances.get(keys[index])?.map((item) => item.id), [`utf-assignee-${index}`]);
   });
   const source = sections.find((section) => section.key === keys[0])!;
-  const moved = applyCutMove(tasks, 'utf-assignee', 'assignee', source, { key: 'Оля', title: 'Оля' });
-  assert.deepEqual(moved[0].assignees, [names[1], names[2], 'Оля']);
+  const target = sections.find((section) => section.key === keys[2])!;
+  const moved = applyCutMove(tasks, 'utf-assignee-0', 'assignee', source, target);
+  assert.deepEqual(moved.find((item) => item.id === 'utf-assignee-0')?.assignees, ['assignee:\udc00']);
   const added = applyCutAddValue([task('empty')], 'empty', 'assignee', source);
-  assert.deepEqual(added[0].assignees, [names[0]]);
+  assert.deepEqual(added[0].assignees, ['assignee:\ud800']);
 });
 
 
 test('внутри своей секции можно менять порядок без изменения полей и дублей', () => {
+  const types = [{ name: 'Новый компонент' }];
   for (const cut of ['assignee', 'tag', 'type'] as const) {
-    const fields = { assignees: ['Ася', 'Влад'], tags: ['Релиз', 'Дизайн'], type: 'new-component' as const };
+    const fields = { assignees: ['asya', 'vlad'], tags: ['Релиз', 'Дизайн'], type: 'Новый компонент' as const };
     const before = [task('moving', fields), task('middle', fields), task('last', fields)];
-    const own = section(cut, cut === 'assignee' ? 'Ася' : cut === 'tag' ? 'Релиз' : 'new-component', before);
+    const own = section(cut, cut === 'assignee' ? 'asya' : cut === 'tag' ? 'Релиз' : 'Новый компонент',
+      before, types, [{ id: 'asya', name: 'Ася' }, { id: 'vlad', name: 'Влад' }]);
     const end = applyCutMove(before, 'moving', cut, own, own, 2);
     assert.deepEqual(end.map((item) => item.id), ['middle', 'last', 'moving']);
     assert.equal(end[2], before[0], 'поля и многозначные значения не переписываются');

@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Assignee, ITask, TaskStatus } from '../../types/task';
+import { ITask, TaskStatus } from '../../types/task';
 import { useTranslation } from '../../i18n/LangContext';
-import { taskTypeIcons } from '../Icons/taskTypeIcons';
 import { IconFireFill } from '../Icons';
-import { assigneeAvatars, assigneeColorClass, assigneeRotate } from '../../utils/assigneeAvatars';
+import { assigneePortrait, assigneeRotate, assigneeLetterColor } from '../../utils/assigneeAvatars';
 import { tagRotate } from '../../utils/tagRotate';
+import { useMiniAssigneeIndicators } from '../../hooks/useMiniAssigneeIndicators';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 
 interface TaskCardProps {
@@ -14,15 +16,24 @@ interface TaskCardProps {
   track?: ITrack;
   /** Сущности тегов: у чипов с иконкой она выводится перед именем. */
   tags?: ITag[];
+  /** Сущности типов: у чипа типа с иконкой она выводится перед именем. */
+  types?: IType[];
+  /** Сущности исполнителей: портрет, цвет и ротация бейджа по id. */
+  assignees?: IAssignee[];
   onToggleStatus?: (id: string) => void;
 }
 
-export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
+export function TaskCard({ task, track, tags, types, assignees, onToggleStatus }: TaskCardProps) {
   const { t } = useTranslation();
+  const { miniAssigneeIndicators } = useMiniAssigneeIndicators();
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || t('task.untitled');
-  const typeLabel = task.type ? t(`type.${task.type}`) : t('cut.withoutType');
-  const TypeIcon = task.type ? taskTypeIcons[task.type] : null;
+  const typeLabel = task.type ? task.type : t('cut.withoutType');
+  // Иконка чипа типа — у сущности; сопоставление без учёта регистра.
+  const typeEntity = task.type
+    ? types?.find((item) => !item.archived && item.name.toLowerCase() === task.type!.toLowerCase())
+    : undefined;
+  const TypeEntityIcon = typeEntity?.icon ? trackIconComponents[typeEntity.icon] : null;
   const TrackIcon = track ? trackIconComponents[track.icon ?? 'folder'] : null;
 
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -111,7 +122,7 @@ export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
         </h3>
 
         <div className="task__type">
-          {TypeIcon && <TypeIcon className="task__type-icon icon-12" />}
+          {TypeEntityIcon && <TypeEntityIcon className="task__type-icon icon-12" />}
           <span className="task__type-label">{typeLabel}</span>
           {track && TrackIcon && (
             <>
@@ -126,25 +137,39 @@ export function TaskCard({ task, track, tags, onToggleStatus }: TaskCardProps) {
         </div>
 
         {task.assignees && task.assignees.length > 0 && (
-          <div className="task__assignee">
-            {task.assignees.map((name) => (
-              <span
-                key={name}
-                className={`task__assignee-avatar${
-                  assigneeColorClass[name as Assignee]
-                    ? ` ${assigneeColorClass[name as Assignee]}`
-                    : ''
-                }`}
-                style={assigneeRotate(name)}
-                aria-hidden="true"
-              >
-                {assigneeAvatars[name as Assignee] ? (
-                  <img src={assigneeAvatars[name as Assignee]} alt="" />
-                ) : (
-                  name.charAt(0)
-                )}
-              </span>
-            ))}
+          <div
+            className={`task__assignee${miniAssigneeIndicators ? ' task__assignee--mini' : ''}${
+              task.priority === 'major' ? ' task__assignee--major' : ''
+            }`}
+          >
+            {task.assignees.map((id) => {
+              // Бейдж строится по сущности: цвет — на сущности, портрет —
+              // загруженная картинка или ассет сида; без сущности остаётся
+              // нейтральное пятно (ссылки на архивных не бывает).
+              const entity = assignees?.find((item) => item.id === id);
+              const portrait = entity ? assigneePortrait(entity) : undefined;
+              const letter = entity?.name.charAt(0);
+              return (
+                <span
+                  key={id}
+                  className="task__assignee-avatar"
+                  style={{
+                    ...(entity?.color ? { ['--assignee-color' as string]: `var(--track-${entity.color})` } : {}),
+                    ...assigneeRotate(entity),
+                    // Буква без фото — контраст по яркости фоновой плашки.
+                    color: assigneeLetterColor(entity?.color),
+                  }}
+                  aria-hidden="true"
+                >
+                  {miniAssigneeIndicators
+                    // Мини-индикаторы: картинка только у загруженных
+                    // портретов (data URL); сидовые ссылки и ассеты
+                    // остаются цветовыми пятнами.
+                    ? entity?.avatar?.startsWith('data:') ? <img src={entity.avatar} alt="" /> : null
+                    : portrait ? <img src={portrait} alt="" /> : letter}
+                </span>
+              );
+            })}
           </div>
         )}
       </div>

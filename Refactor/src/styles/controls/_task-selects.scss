@@ -31,6 +31,14 @@
     transition: none;
     background-color: var(--background-ghost);
   }
+
+  // Пока открыт дропдаун, селект держит зафокусированный фон: фокус может
+  // уйти в пункт списка (выбор снимает фокус с триггера), а фон фейда
+  // подписи синхронизирован с фоном поля — расхождения быть не должно.
+  &--open {
+    transition: none;
+    background-color: var(--background-ghost);
+  }
 }
 
 .task-type__trigger-icon {
@@ -425,6 +433,14 @@
     transition: none;
     background-color: var(--background-ghost);
   }
+
+  // Пока открыт дропдаун, селект держит зафокусированный фон: фокус может
+  // уйти в пункт списка (выбор снимает фокус с триггера), а фон фейда
+  // подписи синхронизирован с фоном поля — расхождения быть не должно.
+  &--open {
+    transition: none;
+    background-color: var(--background-ghost);
+  }
 }
 
 .assignee-select__avatar {
@@ -434,7 +450,9 @@
   flex-shrink: 0;
   width: 30px;
   height: 36px;
-  background-color: var(--assignee-color, var(--background-raised));
+  // Исполнитель без цвета — нейтральный #808080, как плашка на карточке
+  // задачи (эталон): в селекте и дропдауне подложка совпадает с карточкой.
+  background-color: var(--assignee-color, #808080);
   border-radius: 8px;
   rotate: var(--assignee-rotate, -5deg);
   font-size: 16px;
@@ -446,6 +464,12 @@
     height: 100%;
     object-fit: cover;
   }
+}
+
+// Пустой держатель портрета (исполнителей не выбрано) — не портрет
+// исполнителя: остаётся нейтральной плашкой на --background-raised.
+.assignee-select__avatar--empty {
+  background-color: var(--background-raised);
 }
 
 .assignee-select__trigger:hover .assignee-select__avatar,
@@ -502,7 +526,30 @@
   flex: 1;
   min-width: 0;
   white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+// Подпись триггера с затуханием справа: оверлей .field-fade оставляет
+// место шеврону (padding-right триггера 16px), длинный список имён
+// растворяется до него, а не под ним.
+.assignee-select__label-fade {
+  flex: 1;
+  min-width: 0;
+  --field-fade-right: 0px;
+  --field-fade-bg: var(--background-card);
+  --field-fade-bg-focus: var(--background-ghost);
+
+  .assignee-select__label {
+    display: block;
+    // Длинный список имён кропается обёрткой: фейд-оверлей растворяет
+    // срез у правого края, текст за пределы поля не уходит.
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+.assignee-select__trigger:hover .assignee-select__label-fade::after,
+.assignee-select__trigger--open .assignee-select__label-fade::after {
+  background-color: var(--background-ghost);
 }
 
 .assignee-select__label--empty {
@@ -567,13 +614,21 @@
 }
 
 .assignee-select__option-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   width: 30px;
   height: 36px;
-  background-color: var(--assignee-color, transparent);
+  // Исполнитель без цвета — нейтральный #808080, как плашка на карточке
+  // задачи (эталон), а не прозрачный вырез под фон строки.
+  background-color: var(--assignee-color, #808080);
   border-radius: 8px;
   rotate: var(--assignee-rotate, -4deg);
   overflow: hidden;
+  // Буква без фото — по центру плашки, тем же кеглем, что в триггере.
+  font-size: 16px;
+  @include md-weight(600);
 
   img {
     width: 100%;
@@ -582,12 +637,17 @@
   }
 }
 
+// Имя исполнителя в пункте дропдауна: длинное имя не обрезается
+// многоточием, а растворяется у правого края (фейд), как подпись
+// триггера и текст на карточке. Фейд — mask-image на самом тексте:
+// маска не зависит от фона строки (ghost/accent на ховере), поэтому
+// хвост имени тает, а не затирается подложкой.
 .assignee-select__option-name {
   flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
 
 // Чекбокс в пункте дропдауна: всегда видим (в отличие от чекбокса на
@@ -603,7 +663,138 @@
   filter: brightness(1.2) saturate(1.2);
 }
 
-.assignee--vlad { --assignee-color: var(--track-red); }
-.assignee--asya { --assignee-color: var(--track-pink); }
-.assignee--olya { --assignee-color: var(--track-cyan); }
-.assignee--dima { --assignee-color: var(--track-green); }
+// Загрузчик портрета исполнителя (узлы 540-11267 / 540-15196): превью
+// 80×100 слева, справа — подпись с ограничениями. Пустое превью —
+// кнопка с photoAdd; с картинкой — Clear сверху и Edit снизу справа
+// (колонка высотой 96px, space-between, отступ 2px от краёв превью).
+.assignee-upload {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.assignee-upload__preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 80px;
+  height: 100px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 10.417px;
+  // Подложка превью адаптивна под тему: в тёмной — тёмная карточка
+  // (--background-card #212121) и поднятая на ховере (--background-raised
+  // #333333), как раньше; в светлой — светлые поверхности. Превью лежит
+  // на --background-base модалки.
+  background-color: var(--background-card);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:hover {
+    background-color: var(--background-raised);
+  }
+}
+
+.assignee-upload__preview--filled {
+  border-radius: 12px;
+  cursor: default;
+  // Заполненное превью окрашено выбранным цветом сущности
+  // (--assignee-upload-color ставит загрузчик); без цвета — базовый фон.
+  background-color: var(--assignee-upload-color, var(--background-base));
+
+  &:hover {
+    background-color: var(--assignee-upload-color, var(--background-base));
+  }
+}
+
+.assignee-upload__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.assignee-upload__placeholder-icon {
+  width: 32px;
+  height: 32px;
+  // Приглушённый цвет макета (#404040) — токен --foreground-dim
+  // в тёмной теме; в светлой — тот же токен (#808080).
+  color: var(--foreground-dim);
+}
+
+.assignee-upload__actions {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 96px;
+}
+
+.assignee-upload__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transition: filter 0.3s var(--ease-out-quint);
+
+  &:hover {
+    filter: brightness(0.85);
+  }
+}
+
+.assignee-upload__action-icon {
+  width: 20px;
+  height: 20px;
+  // Кружок-подложка белый в обеих темах, чернила — константные тёмные
+  // (как у кейкапов ShortcutBadge): кнопка читается на любой картинке.
+  color: #ffffff;
+  --assignee-action-ink: #131313;
+}
+
+.assignee-upload__hint {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.assignee-upload__hint-title {
+  margin: 0;
+  color: var(--foreground-body);
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(600);
+}
+
+.assignee-upload__hint-text {
+  margin: 0;
+  color: var(--foreground-muted);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.assignee-upload__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

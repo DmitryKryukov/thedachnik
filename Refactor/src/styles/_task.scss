@@ -6,7 +6,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
+  overscroll-behavior: auto;
 
   &::-webkit-scrollbar {
     display: none;
@@ -239,8 +241,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 3px;
+  padding-top: 5px;
   color: #212121;
+  // Много исполнителей: ряд не выходит за карточку — хвост кропается
+  // и растворяется фейдом у правого края. Верхние 5px — запас под
+  // поворот плашек.
+  overflow: hidden;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--assignee-fade, 8px)), transparent);
+}
+
+// Область под иконку мажора: у задач с пламенем фейд заканчивается
+// до иконки, хвост исполнителей не заходит под неё.
+.task__assignee--major {
+  --assignee-fade: 34px;
 }
 
 // Портреты исполнителей идут в ряду с перекрытием: каждый следующий
@@ -269,6 +282,29 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+}
+
+// Мини-индикаторы исполнителей. Настройка заменяет прямоугольный портрет
+// карточки (картинка/буква на 24×30) на маленькие кружочки 12/12 цветов
+// исполнителей: только цветовое пятно (--assignee-color с сущности),
+// без буквы и поворота. Картинка выводится только у загруженных портретов
+// (data URL на сущности) — её рендерит TaskCard; у сидовых исполнителей
+// кружок остаётся цветовым пятном. Ряд — без перекрытия и с меньшим
+// зазором (портретный ряд держит -6px наложения, кружкам он не нужен).
+.task__assignee--mini {
+  gap: 4px;
+
+  .task__assignee-avatar + .task__assignee-avatar {
+    margin-left: 0;
+  }
+
+  .task__assignee-avatar {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    rotate: none;
+    overflow: hidden;
   }
 }
 
@@ -301,8 +337,24 @@
 // доске (multiply в светлой теме, screen в тёмной), и получают обводку
 // через box-shadow — полностью чёрную в тёмной теме и полностью белую
 // в светлой (identity в операции смешивания: в перекрытии рядов обводка
-// показывает под-бейдж чистым, а не умноженным с её цветом). Настройки
-// живут только в скоупе фокус-карточки.
+// показывает под-бейдж чистым, а не умноженным с её цветом). Ряд
+// .task__assignee смешивается с тинтованным фоном так же — тинт фона
+// фокус-карточки ведёт себя как цвет трека-колонки за бейджами.
+// Настройки живут только в скоупе фокус-карточки.
+.task-focus-card .task__assignee {
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme='dark'] .task-focus-card .task__assignee {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .task-focus-card .task__assignee {
+    mix-blend-mode: screen;
+  }
+}
+
 .task-focus-card .task__assignee-avatar {
   mix-blend-mode: multiply;
   box-shadow: 0 0 0 2px #ffffff;

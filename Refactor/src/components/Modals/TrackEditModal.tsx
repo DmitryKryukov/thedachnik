@@ -186,8 +186,8 @@ export function TrackEditModal({
           <button
             type="button"
             className="modal-footer__delete"
-            aria-label={t('track.archiveTrack')}
-            title={t('track.archiveTrack')}
+            aria-label={track?.separator ? t('separator.delete') : t('track.archiveTrack')}
+            title={track?.separator ? t('separator.delete') : t('track.archiveTrack')}
             onClick={handleArchive}
           >
             <IconTrash className="icon-24" />

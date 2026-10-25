@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, EMPTY_SECTION_KEY, tagSectionKey } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, EMPTY_SECTION_KEY, tagSectionKey, assigneeSectionKey, storedAssigneeNames } from './helpers/browser.mjs';
 
 const task = (id, trackId = 'A', fields = {}) => ({ id, title: id, trackId, description: '',
   status: 'Open', createdAt: '2026-10-20T00:00:00Z', ...fields });
@@ -9,7 +9,7 @@ const { setup } = createBrowserFixture({ tracks: [{ id: 'A', name: 'A' }, { id: 
 
 async function storedTask(page, id) { return (await readStoredBoard(page)).tasks.find((item) => item.id === id); }
 async function importFile(page, board) {
-  await page.locator('input[type="file"]').setInputFiles({ name: 'board.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)) });
+  await page.locator('input.user-menu__file-input').setInputFiles({ name: 'board.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)) });
 }
 async function drag(page, source, target, { focus = false, after, modifiers = [] } = {}) {
   const title = source.locator('.task__title');
@@ -72,10 +72,10 @@ test('archiving a track removes its tasks from alternative cuts and undo restore
   await page.locator('.track-context-menu button', { hasText: 'Архивировать трек' }).click();
   await page.locator('[data-track-id="A"]').waitFor({ state: 'detached' });
   await page.locator('.main-header__cut-set label:has-text("Исполнители")').click();
-  assert.equal(await page.locator('[data-section-id="Ася"] [data-task-id]').count(), 0);
+  assert.equal(await page.locator('[data-section-id="assignee:asya"] [data-task-id]').count(), 0);
   await page.locator('.main-content').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+KeyZ');
-  await page.locator('[data-section-id="Ася"] [data-task-id="assigned"]').waitFor();
+  await page.locator('[data-section-id="assignee:asya"] [data-task-id="assigned"]').waitFor();
 });
 
 test('context duplication reads the live checkbox status', async (t) => {
@@ -108,11 +108,11 @@ test('saving an unchanged imported task preserves data and does not create an un
 test('focus drag preserves its source instance and one undo restores both assignees', async (t) => {
   const page = await setup(t, { tasks: [task('multi', 'A', { assignees: ['Ася', 'Влад'] })] });
   await page.locator('.main-header__cut-set label:has-text("Исполнители")').click();
-  await page.locator('[data-section-id="Ася"] [data-task-id="multi"]').click({ button: 'right' });
-  await drag(page, page.locator('.task-focus-card'), page.locator('[data-section-id="Оля"]'), { focus: true });
-  assert.deepEqual((await storedTask(page, 'multi')).assignees, ['Влад', 'Оля']);
+  await page.locator('[data-section-id="assignee:asya"] [data-task-id="multi"]').click({ button: 'right' });
+  await drag(page, page.locator('.task-focus-card'), page.locator('[data-section-id="assignee:olya"]'), { focus: true });
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Влад', 'Оля']);
   await page.keyboard.press('Control+KeyZ');
-  assert.deepEqual((await storedTask(page, 'multi')).assignees, ['Ася', 'Влад']);
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася', 'Влад']);
 });
 
 test('entering completion track is atomic and goes to top under hidden completed', async (t) => {

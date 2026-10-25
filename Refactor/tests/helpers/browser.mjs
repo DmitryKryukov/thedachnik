@@ -2,9 +2,34 @@ import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-
 export const EMPTY_SECTION_KEY = 'empty:';
+
 export const tagSectionKey = (tag) => `tag:${encodeURIComponent(tag.toLowerCase())}`;
+
+export const typeSectionKey = (type) => `type:${encodeURIComponent(type.toLowerCase())}`;
+
+export const assigneeSectionKey = (id) => `assignee:${encodeURIComponent(id)}`;
+
+// Сидовые исполнители имеют фиксированные id — селекторы секций для них
+// детерминированы; прочие имена резолвятся по справочнику сохранённой доски.
+const SEED_ASSIGNEE_IDS = { ася: 'asya', влад: 'vlad', оля: 'olya', дима: 'dima' };
+
+export async function assigneeSectionKeyByName(page, name) {
+  const board = await readStoredBoard(page);
+  const entity = (board.assignees ?? []).find((item) => item.name.toLowerCase() === String(name).toLowerCase());
+  const id = entity?.id ?? SEED_ASSIGNEE_IDS[String(name).toLowerCase()];
+  if (id === undefined) throw new Error(`Неизвестный исполнитель: ${name}`);
+  return assigneeSectionKey(id);
+}
+
+// Значения задачи хранят id сущностей; для читаемости ассертов имена
+// восстанавливаются по справочнику. Отсутствие поля остаётся undefined.
+export async function storedAssigneeNames(page, taskId) {
+  const board = await readStoredBoard(page);
+  const task = board.tasks.find((item) => item.id === taskId);
+  if (task === undefined || task.assignees === undefined) return undefined;
+  return task.assignees.map((id) => board.assignees?.find((item) => item.id === id)?.name ?? id);
+}
 
 export async function beginServer() {
   const server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false } });
@@ -92,6 +117,9 @@ export async function writeStoredBoard(page, patch) {
 
 export async function sectionSelector(page, value) {
   const cut = await page.evaluate(() => localStorage.getItem('dk_cut') ?? 'track');
-  const key = value === 'none' ? EMPTY_SECTION_KEY : cut === 'tag' ? tagSectionKey(value) : value;
-  return `[data-section-id=${JSON.stringify(key)}]`;
+  if (value === 'none') return `[data-section-id=${JSON.stringify(EMPTY_SECTION_KEY)}]`;
+  if (cut === 'tag') return `[data-section-id=${JSON.stringify(tagSectionKey(value))}]`;
+  if (cut === 'type') return `[data-section-id=${JSON.stringify(typeSectionKey(value))}]`;
+  if (cut === 'assignee') return `[data-section-id=${JSON.stringify(await assigneeSectionKeyByName(page, value))}]`;
+  return `[data-section-id=${JSON.stringify(value)}]`;
 }

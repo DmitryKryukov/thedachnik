@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture } from './helpers/browser.mjs';
+import { createBrowserFixture, assigneeSectionKey } from './helpers/browser.mjs';
 
 const { setup: createPage } = createBrowserFixture({
   motion: true, tracks: [{ id: 'A', name: 'A' }],
@@ -120,6 +120,6 @@ test('reduced motion switches immediately and leaves the board interactive', asy
   await rendered(page, 'assignee');
   await aligned(page);
   assert.equal(await page.locator('.main-content').evaluate((el) => getComputedStyle(el).transitionDuration), '0s');
-  await page.locator('[data-section-id="Ася"] [data-task-id="task"]').click();
+  await page.locator(`[data-section-id="${assigneeSectionKey('asya')}"] [data-task-id="task"]`).click();
   await page.locator('.modal-wrapper--open .task-modal').waitFor();
 });

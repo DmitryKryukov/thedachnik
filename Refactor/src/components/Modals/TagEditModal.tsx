@@ -14,10 +14,10 @@ interface TagEditModalProps {
   tag?: ITag;
   onClose: () => void;
   /** Сохранение имени и внешнего вида; предыдущее имя — идентичность. */
-  onSave: (tagName: string, name: string, color?: ITag['color'], icon?: ITag['icon']) => void;
-  onArchive: (tagName: string) => void;
+  onSave: (tagName: string, name: string, color?: ITag['color'], icon?: ITag['icon'], tagId?: string) => void;
+  onArchive: (tagName: string, tagId?: string) => void;
   /** Свитч «Завершать задачу при добавлении тега» применяется сразу. */
-  onToggleCompleteOnAdd: (tagName: string, enabled: boolean) => void;
+  onToggleCompleteOnAdd: (tagName: string, enabled: boolean, tagId?: string) => void;
 }
 
 // Правка тега — зеркало модалки трека: имя/иконка/цвет по «Сохранить»,
@@ -55,7 +55,8 @@ export function TagEditModal({
   const handleCompleteOnAddChange = (next: boolean) => {
     if (!tag) return;
     setCompleteOnAdd(next);
-    onToggleCompleteOnAdd(tag.name, next);
+    // Идентичность линии — id: имена у сепараторов могут повторяться.
+    onToggleCompleteOnAdd(tag.name, next, tag.id);
   };
 
   const applySave = () => {
@@ -66,7 +67,7 @@ export function TagEditModal({
       nameInputRef.current?.focus({ preventScroll: true });
       return false;
     }
-    onSave(tag.name, nextName, color, icon);
+    onSave(tag.name, nextName, color, icon, tag.id);
     return true;
   };
 
@@ -80,7 +81,7 @@ export function TagEditModal({
 
   const handleArchive = () => {
     if (!tag) return;
-    onArchive(tag.name);
+    onArchive(tag.name, tag.id);
     onClose();
   };
 
@@ -149,8 +150,8 @@ export function TagEditModal({
           <button
             type="button"
             className="modal-footer__delete"
-            aria-label={t('tag.archiveTag')}
-            title={t('tag.archiveTag')}
+            aria-label={tag?.separator ? t('separator.delete') : t('tag.archiveTag')}
+            title={tag?.separator ? t('separator.delete') : t('tag.archiveTag')}
             onClick={handleArchive}
           >
             <IconTrash className="icon-24" />

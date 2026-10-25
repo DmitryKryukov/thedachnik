@@ -1,4 +1,4 @@
-import { ITask, TASK_PRIORITIES, TASK_TYPES, TaskStatus } from '../types/task';
+import { ITask, TASK_PRIORITIES, TaskStatus } from '../types/task';
 import { DEFAULT_TRACK_ID } from './trackCodec';
 import { normalizeTagList } from './tags';
 
@@ -19,15 +19,15 @@ export function isValidTask(task: unknown): boolean {
     (Object.values(TaskStatus) as string[]).includes(status);
   const isCreatedAtValid =
     typeof createdAt === 'string' && !isNaN(new Date(createdAt).getTime());
-  const isTypeValid =
-    type === undefined ||
-    (typeof type === 'string' &&
-      (TASK_TYPES as readonly string[]).includes(type));
+  // Тип — имя сущности (непустая строка); сущность гарантируют доменные
+  // команды и codec доски (авто-создание неизвестных значений).
+  const isTypeValid = type === undefined || (typeof type === 'string' && Boolean(type.trim()));
   const isPriorityValid =
     priority === undefined ||
     (typeof priority === 'string' &&
       (TASK_PRIORITIES as readonly string[]).includes(priority));
-  // `assignees` — новый формат (массив имён). `assignee` — legacy (одно имя);
+  // `assignees` — массив идентификаторов сущностей исполнителей.
+  // `assignee` — legacy (одно имя);
   // принимаем его для миграции задач, сохранённых до мультивыбора.
   const isAssigneesValid =
     assignees === undefined ||
@@ -57,14 +57,14 @@ export function isValidTask(task: unknown): boolean {
 }
 
 export function parseTask(data: Record<string, unknown>): ITask {
-  const names = Array.isArray(data.assignees)
+  const ids = Array.isArray(data.assignees)
     ? (data.assignees as unknown[]).filter(
-        (name): name is string => typeof name === 'string' && Boolean(name),
+        (id): id is string => typeof id === 'string' && Boolean(id),
       )
     : [];
   const legacyAssignee =
     typeof data.assignee === 'string' && data.assignee ? data.assignee : null;
-  const assignees = names.length ? names : legacyAssignee ? [legacyAssignee] : [];
+  const assignees = ids.length ? ids : legacyAssignee ? [legacyAssignee] : [];
   const tags = normalizeTagList(
     Array.isArray(data.tags)
       ? (data.tags as unknown[]).filter((tag): tag is string => typeof tag === 'string')
@@ -81,9 +81,8 @@ export function parseTask(data: Record<string, unknown>): ITask {
       typeof data.trackId === 'string' && data.trackId
         ? data.trackId
         : DEFAULT_TRACK_ID,
-    ...(typeof data.type === 'string' &&
-    (TASK_TYPES as readonly string[]).includes(data.type)
-      ? { type: data.type as ITask['type'] }
+    ...(typeof data.type === 'string' && data.type.trim()
+      ? { type: data.type }
       : {}),
     ...(typeof data.priority === 'string' &&
     (TASK_PRIORITIES as readonly string[]).includes(data.priority)

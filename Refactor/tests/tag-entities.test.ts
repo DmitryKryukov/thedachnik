@@ -17,7 +17,7 @@ function task(id: string, trackId = 'A', fields: Partial<ITask> = {}): ITask {
   return { id, trackId, title: id, description: '', status: TaskStatus.Open, createdAt: new Date('2026-10-20'), ...fields };
 }
 function board(tasks: ITask[] = [], tags: BoardState['tags'] = []): BoardState {
-  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags };
+  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags, types: [], assignees: [] };
 }
 
 test('имя тега — идентичность без регистра, числитель продолжает занятый номер', () => {
@@ -194,7 +194,7 @@ test('кодек читает версию 1: теги выводятся из �
     tasks: [{ id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', tags: ['zeta', 'alpha', 'ZETA'] }] });
   assert.equal(decoded.ok, true);
   if (!decoded.ok) return;
-  assert.equal(decoded.board.version, 2);
+  assert.equal(decoded.board.version, 4);
   assert.deepEqual(decoded.board.tags.map((tag) => tag.name), ['alpha', 'zeta']);
 });
 

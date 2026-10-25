@@ -4,6 +4,7 @@ import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { HotkeysProvider } from './hooks/useHotkeysProvider';
 import { MotionProvider } from './hooks/useMotionProvider';
+import { MiniAssigneeIndicatorsProvider } from './hooks/useMiniAssigneeIndicatorsProvider';
 import { LangProvider } from './i18n/LangContext';
 
 const TaskManager = lazy(() => import('./screens/TaskManager/TaskManager').then((module) => ({ default: module.TaskManager })));
@@ -26,26 +27,30 @@ export function App() {
       {!auth.isAuthenticated || !auth.user ? (
         <HotkeysProvider>
           <MotionProvider>
-            <AuthScreen
-              isRegistered={auth.user !== null}
-              onLogin={(code) => auth.login(auth.user?.name ?? '', code)}
-              onRegister={auth.register}
-            />
+            <MiniAssigneeIndicatorsProvider>
+              <AuthScreen
+                isRegistered={auth.user !== null}
+                onLogin={(code) => auth.login(auth.user?.name ?? '', code)}
+                onRegister={auth.register}
+              />
+            </MiniAssigneeIndicatorsProvider>
           </MotionProvider>
         </HotkeysProvider>
       ) : (
         <HotkeysProvider>
           <MotionProvider>
-            <Suspense fallback={<div role="status" aria-busy="true" />}>
-              <TaskManager
-                userName={auth.user.name}
-                onLogout={auth.logout}
-                onUpdateUser={auth.updateUser}
-                onDeleteAllData={handleDeleteAllData}
-                theme={theme}
-                onThemeChange={setTheme}
-              />
-            </Suspense>
+            <MiniAssigneeIndicatorsProvider>
+              <Suspense fallback={<div role="status" aria-busy="true" />}>
+                <TaskManager
+                  userName={auth.user.name}
+                  onLogout={auth.logout}
+                  onUpdateUser={auth.updateUser}
+                  onDeleteAllData={handleDeleteAllData}
+                  theme={theme}
+                  onThemeChange={setTheme}
+                />
+              </Suspense>
+            </MiniAssigneeIndicatorsProvider>
           </MotionProvider>
         </HotkeysProvider>
       )}

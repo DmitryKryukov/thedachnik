@@ -194,6 +194,23 @@ export function useSmartAnchor({
         return;
       }
 
+      // Горизонтальная раскладка (right/left — контекстные и каскадные меню):
+      // если предпочтительная сторона не влезла, остаёмся на перевёрнутой
+      // (боковой) стороне и прижимаем к краю, а не падаем на вертикальный
+      // флип, который поставил бы флайаут поверх базового меню.
+      if (placement.side === 'right' || placement.side === 'left') {
+        const clamped = clamp(
+          flipped.left,
+          flipped.top,
+          width,
+          height,
+          viewportWidth,
+          viewportHeight,
+        );
+        apply(clamped.left, clamped.top, flipHorizontal);
+        return;
+      }
+
       const vertical = positionFor(
         flipVertical,
         placement.align,

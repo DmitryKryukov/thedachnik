@@ -1,11 +1,15 @@
 import type { ITask } from '../../types/task';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 
 export interface BoardState {
   tasks: ITask[];
   tracks: ITrack[];
   tags: ITag[];
+  types: IType[];
+  assignees: IAssignee[];
 }
 
 export type BoardUpdate = (board: BoardState) => BoardState;
@@ -17,9 +21,16 @@ export type BoardOperation =
   | 'toggleStatus' | 'cutTask' | 'pasteTask' | 'cutTasks' | 'pasteTasks'
   | 'renameTrack' | 'excludeTrackFromCuts' | 'sortTasks'
   | 'archiveTrack' | 'archiveTasks' | 'archiveAll' | 'deleteArchive'
+  | 'deleteTrack' | 'deleteTag' | 'deleteType' | 'deleteAssignee'
   | 'createTag' | 'updateTag' | 'moveTag' | 'duplicateTag' | 'stripTag'
   | 'shortcutDuplicateTag'
-  | 'archiveTag' | 'archiveTagTasks' | 'cutTagTasks' | 'pasteTagTasks';
+  | 'archiveTag' | 'archiveTagTasks' | 'cutTagTasks' | 'pasteTagTasks'
+  | 'createType' | 'updateType' | 'moveType' | 'duplicateType' | 'stripType'
+  | 'archiveType' | 'archiveTypeTasks' | 'cutTypeTasks' | 'pasteTypeTasks'
+  | 'createAssignee' | 'updateAssignee' | 'moveAssignee' | 'duplicateAssignee'
+  | 'stripAssignee' | 'shortcutDuplicateAssignee'
+  | 'archiveAssignee' | 'archiveAssigneeTasks' | 'cutAssigneeTasks' | 'pasteAssigneeTasks'
+  | 'cutNoneTasks' | 'pasteNoneTasks' | 'archiveNoneTasks';
 
 // An anchor belongs to the visible instance, but identifies a real entity in
 // the full board. Hidden cards never change the meaning of before/after.

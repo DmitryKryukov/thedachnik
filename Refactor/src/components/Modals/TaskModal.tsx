@@ -13,6 +13,8 @@ import {
   TaskDraft,
 } from '../../types/task';
 import type { ITrack } from '../../types/track';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 import { Button } from '../Button/Button';
 import { FormField } from '../FormField/FormField';
 import { ModalShell } from '../ModalShell/ModalShell';
@@ -55,6 +57,10 @@ interface TaskModalProps {
   instantOverlay?: boolean;
   tracks: ITrack[];
   targetTrackId?: string;
+  /** Сущности типов для селекта поля «Тип». */
+  types: IType[];
+  /** Сущности исполнителей для селекта поля «Исполнитель». */
+  assigneeList: IAssignee[];
 }
 
 export function TaskModal({
@@ -69,6 +75,8 @@ export function TaskModal({
   instantOverlay,
   tracks,
   targetTrackId,
+  types,
+  assigneeList,
 }: TaskModalProps) {
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -291,17 +299,25 @@ export function TaskModal({
         </div>
 
         <div className="task-modal__row task-modal__row--track-type">
-          {tracks.some((track) => !track.archived) && (
+          {/* Линии в опциях не отдаются: задачу в сепаратор не дают.
+              Текущий трек задачи всегда остаётся в списке, даже линия. */}
+          {tracks.some((track) => (!track.archived && !track.separator) || track.id === trackId) && (
             <FormField as="div" label={t('taskModal.track')}>
               <TaskTrackSelect
                 value={trackId}
-                tracks={tracks.filter((track) => !track.archived || track.id === trackId)}
+                tracks={tracks.filter((track) => (!track.archived && !track.separator) || track.id === trackId)}
                 onChange={(trackId) => dispatch({ type: 'change', patch: { trackId } })}
               />
             </FormField>
           )}
           <FormField as="div" label={t('taskModal.type')}>
-            <TaskTypeSelect value={type} onChange={(type) => dispatch({ type: 'change', patch: { type } })} />
+            {/* Линии в опциях не отдаются: значением задачи сепаратор не
+                бывает; текущее значение всегда остаётся в списке. */}
+            <TaskTypeSelect
+              types={types.filter((item) => (!item.archived && !item.separator) || item.name === type)}
+              value={type}
+              onChange={(type) => dispatch({ type: 'change', patch: { type } })}
+            />
           </FormField>
         </div>
 
@@ -310,7 +326,14 @@ export function TaskModal({
             <TaskPrioritySelect value={priority} onChange={(priority) => dispatch({ type: 'change', patch: { priority } })} />
           </FormField>
           <FormField as="div" label={t('taskModal.assignee')}>
-            <TaskAssigneeSelect value={assignees} onChange={(assignees) => dispatch({ type: 'change', patch: { assignees } })} />
+            {/* Линии в опциях не отдаются: исполнителем сепаратор не
+                бывает; текущие значения всегда остаются в списке. */}
+            <TaskAssigneeSelect
+              assignees={assigneeList.filter((item) => (!item.archived && !item.separator) ||
+                assignees.includes(item.id))}
+              value={assignees}
+              onChange={(assignees) => dispatch({ type: 'change', patch: { assignees } })}
+            />
           </FormField>
         </div>
 

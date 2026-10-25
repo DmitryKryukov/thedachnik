@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { TASK_TYPES, TaskType } from '../../types/task';
+import type { IType } from '../../types/type';
 import { useTranslation } from '../../i18n/LangContext';
-import { taskTypeIcons } from '../Icons/taskTypeIcons';
+import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { IconChevronDown, IconTrackPlaceholder } from '../Icons';
 import { useDropdownAnchor } from '../../hooks/useDropdownAnchor';
 
 interface TaskTypeSelectProps {
-  value: TaskType | undefined;
-  onChange: (value: TaskType | undefined) => void;
+  types: IType[];
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
 }
 
-export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
+export function TaskTypeSelect({ types, value, onChange }: TaskTypeSelectProps) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -31,7 +32,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [isOpen]);
 
-  const handleSelect = (type: TaskType | undefined) => {
+  const handleSelect = (type: string | undefined) => {
     onChange(type);
     setIsOpen(false);
   };
@@ -43,7 +44,12 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
     }
   };
 
-  const SelectedIcon = value ? taskTypeIcons[value] : null;
+  // Опции — «Без типа» + неархивные в ручном порядке; текущее значение
+  // присутствует всегда, даже если оно архивное.
+  const selected = value ? types.find((type) => type.name === value) : undefined;
+  const options = selected && selected.archived ? [selected, ...types.filter((type) => !type.archived)]
+    : types.filter((type) => !type.archived);
+  const SelectedIcon = selected?.icon ? trackIconComponents[selected.icon] : null;
 
   return (
     <div className="task-type" ref={rootRef} onKeyDown={handleKeyDown}>
@@ -58,7 +64,7 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
           ? <SelectedIcon className="task-type__trigger-icon" />
           : <IconTrackPlaceholder className="task-type__trigger-icon task-type__trigger-icon--placeholder" />}
         <span className="task-type__trigger-label">
-          {value ? t(`type.${value}`) : t('cut.withoutType')}
+          {selected ? selected.name : t('cut.withoutType')}
         </span>
         <IconChevronDown className="task-type__chevron" />
       </button>
@@ -91,25 +97,27 @@ export function TaskTypeSelect({ value, onChange }: TaskTypeSelectProps) {
               </span>
             </button>
           </li>
-          {TASK_TYPES.map((type) => {
-            const Icon = taskTypeIcons[type];
+          {options.map((type) => {
+            const Icon = type.icon ? trackIconComponents[type.icon] : null;
             return (
               <li
-                key={type}
+                key={type.name}
                 className="task-type__item"
                 role="option"
-                aria-selected={type === value}
+                aria-selected={type.name === value}
               >
                 <button
                   type="button"
                   className={`task-type__option${
-                    type === value ? ' task-type__option--selected' : ''
+                    type.name === value ? ' task-type__option--selected' : ''
                   }`}
-                  onClick={() => handleSelect(type)}
+                  onClick={() => handleSelect(type.name)}
                 >
-                  <Icon className="task-type__option-icon" />
+                  {Icon
+                    ? <Icon className="task-type__option-icon" />
+                    : <span className="task-type__option-icon" />}
                   <span className="task-type__option-label">
-                    {t(`type.${type}`)}
+                    {type.name}
                   </span>
                 </button>
               </li>

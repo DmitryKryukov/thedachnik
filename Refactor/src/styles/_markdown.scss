@@ -32,6 +32,10 @@
   // Нижний паддинг резервирует место под накладной тулбар (_md-editor-toolbar-h
   // = 36px) + прежние 14px: последняя строка выскролливается над панелью.
   padding: 14px 16px calc(var(--md-editor-toolbar-h) + 14px);
+  // Прокрутка каретки/фокуса внутрь (при печати) резервирует тот же низ
+  // (scroll-padding-bottom), иначе браузер подводит последнюю строку к низу
+  // контейнера — она уезжает под накладной тулбар, как и при колесе.
+  scroll-padding-bottom: calc(var(--md-editor-toolbar-h) + 14px);
   box-sizing: border-box;
   outline: none;
   color: var(--foreground-body);
@@ -404,6 +408,8 @@
   max-height: 330px;
   // Нижний паддинг — место под накладной тулбар, как в визуальном режиме.
   padding: 14px 16px calc(var(--md-editor-toolbar-h) + 14px);
+  // Прокрутка каретки внутрь резервирует тот же низ (см. .md-editor__styled).
+  scroll-padding-bottom: calc(var(--md-editor-toolbar-h) + 14px);
   box-sizing: border-box;
   overflow-y: auto;
   // Простой текст исходника — Medium, как основной текст макета.

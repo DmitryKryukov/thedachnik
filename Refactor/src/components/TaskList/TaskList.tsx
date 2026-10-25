@@ -4,6 +4,8 @@ import { EmptyState } from './EmptyState';
 import { TaskItem } from './TaskItem';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 
 interface TaskListProps {
   tasks: ITask[];
@@ -11,6 +13,10 @@ interface TaskListProps {
   tracks?: ITrack[];
   /** Сущности тегов: иконки чипов в карточках задачи. */
   tags?: ITag[];
+  /** Сущности типов: иконка чипа типа в карточке задачи. */
+  types?: IType[];
+  /** Сущности исполнителей: бейджи в карточках задачи. */
+  assignees?: IAssignee[];
   emptyMessage?: string;
   draggingTaskId?: string | null;
   taskDropTarget?: { taskId: string; isEnd: boolean } | null;
@@ -24,6 +30,8 @@ export function TaskList({
   tasks,
   tracks,
   tags,
+  types,
+  assignees,
   emptyMessage,
   draggingTaskId,
   taskDropTarget = null,
@@ -50,6 +58,8 @@ export function TaskList({
             task={task}
             track={tracks?.find((track) => track.id === task.trackId)}
             tags={tags}
+            types={types}
+            assignees={assignees}
             draggingTaskId={draggingTaskId}
             dropGapClass={getDropGapClass(task.id)}
             onEdit={onEdit}

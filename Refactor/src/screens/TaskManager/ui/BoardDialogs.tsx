@@ -4,6 +4,10 @@ import { TrackModal } from '../../../components/Modals/TrackModal';
 import { TrackEditModal } from '../../../components/Modals/TrackEditModal';
 import { TagModal } from '../../../components/Modals/TagModal';
 import { TagEditModal } from '../../../components/Modals/TagEditModal';
+import { TypeModal } from '../../../components/Modals/TypeModal';
+import { TypeEditModal } from '../../../components/Modals/TypeEditModal';
+import { AssigneeModal } from '../../../components/Modals/AssigneeModal';
+import { AssigneeEditModal } from '../../../components/Modals/AssigneeEditModal';
 import { SettingsModal } from '../../../components/Modals/SettingsModal';
 import { AccountModal } from '../../../components/Modals/AccountModal';
 import { HotkeysModal } from '../../../components/Modals/HotkeysModal';
@@ -23,6 +27,10 @@ export function BoardDialogs({ dialogs, settings, account }: Props) {
     <TrackEditModal {...dialogs.trackEditProps} />
     <TagModal {...dialogs.tagProps} />
     <TagEditModal {...dialogs.tagEditProps} />
+    <TypeModal {...dialogs.typeProps} />
+    <TypeEditModal {...dialogs.typeEditProps} />
+    <AssigneeModal {...dialogs.assigneeProps} />
+    <AssigneeEditModal {...dialogs.assigneeEditProps} />
     <SettingsModal {...settings} open={dialogs.utility === 'settings'} onClose={dialogs.closeUtility} />
     <AccountModal {...account} open={dialogs.utility === 'account'} onClose={dialogs.closeUtility} />
     <HotkeysModal open={dialogs.utility === 'hotkeys'} onClose={dialogs.closeUtility} />

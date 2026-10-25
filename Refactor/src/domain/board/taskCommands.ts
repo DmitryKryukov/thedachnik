@@ -3,6 +3,7 @@ import type { TrackSort } from '../../types/track';
 import { normalizeTagList, mergeTagLists } from '../../utils/tags';
 import { applyCutMove, applyCutDuplicate, applyCutAddValue, matchesCut, trackSortComparators, type CutSection } from '../../utils/taskCuts';
 import { ensureTagEntities, completeAddedTag } from './tagCommands';
+import { ensureTypeEntities, completeAddedType } from './typeCommands';
 import { insertionIndex, type BoardState, type BoardUpdate, type TaskPosition } from './types';
 import { isSameTaskOrder } from './equality';
 
@@ -44,6 +45,11 @@ export function taskFromDraft(draft: TaskDraft, trackId: string, id: string, cre
 const mapTask = (board: BoardState, id: string, update: (task: ITask) => ITask): BoardState =>
   ({ ...board, tasks: board.tasks.map((task) => task.id === id ? update(task) : task) });
 
+// Сироты значений недопустимы ни у одного поля-сущности: теги и тип
+// гарантированно получают сущности во всех путях появления задачи.
+const ensureEntities = (board: BoardState, tags: readonly string[], type?: string): BoardState =>
+  ensureTypeEntities(ensureTagEntities(board, tags), type ? [type] : []);
+
 function sortMatching(board: BoardState, matches: (task: ITask) => boolean, sort: TrackSort): BoardState {
   const indices: number[] = [];
   const selected = board.tasks.filter((task, index) => {
@@ -63,8 +69,8 @@ function cutIndex(board: BoardState, cut: TaskCut, target: CutSection, position:
 
 export const taskCommands = {
   create: (task: ITask): BoardUpdate => (board) =>
-    ensureTagEntities(board.tracks.some((track) => track.id === task.trackId && !track.archived)
-      ? { ...board, tasks: [task, ...board.tasks] } : board, task.tags ?? []),
+    ensureEntities(board.tracks.some((track) => track.id === task.trackId && !track.archived)
+      ? { ...board, tasks: [task, ...board.tasks] } : board, task.tags ?? [], task.type),
   update: (id: string, draft: TaskDraft): BoardUpdate => (board) => {
     const current = board.tasks.find((task) => task.id === id);
     if (!current) return board;
@@ -83,9 +89,15 @@ export const taskCommands = {
     const completed = targetTrack?.completeOnMove
       ? moved.map((task) => task.id === id && task.status !== TaskStatus.Closed ? { ...task, status: TaskStatus.Closed } : task)
       : moved;
-    return ensureTagEntities({ ...updated, tasks: completed }, draft.tags ?? []);
+    return ensureEntities({ ...updated, tasks: completed }, draft.tags ?? [], draft.type);
   },
   archive: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task, archived: true })),
+  // Архивировать задачи по предикату — «Архивировать задачи» колонки
+  // «Без …» (задачи без значения разреза). Предикат — чистая функция
+  // домена (matchesCut), архивируются только неархив задачи.
+  archiveWhere: (matches: (task: ITask) => boolean): BoardUpdate => (board) =>
+    ({ ...board, tasks: board.tasks.map((task) =>
+      !task.archived && matches(task) ? { ...task, archived: true } : task) }),
   toggle: (id: string): BoardUpdate => (board) => mapTask(board, id, (task) => ({ ...task,
     status: task.status === TaskStatus.Closed ? TaskStatus.Open : TaskStatus.Closed })),
   move: (id: string, trackId: string, position?: TaskPosition): BoardUpdate => (board) => {
@@ -105,17 +117,19 @@ export const taskCommands = {
     if (!board.tracks.some((track) => track.id === trackId && !track.archived)) return board;
     const targets = board.tasks.filter((item) => item.trackId === trackId && !item.archived);
     const inserted = insertBefore(board.tasks, { ...task, trackId }, targets[insertionIndex(targets, position)]?.id);
-    return ensureTagEntities({ ...board, tasks: inserted }, task.tags ?? []);
+    return ensureEntities({ ...board, tasks: inserted }, task.tags ?? [], task.type);
   },
   insertAfter: (anchorId: string, task: ITask): BoardUpdate => (board) => {
     const index = board.tasks.findIndex((item) => item.id === anchorId);
     const tasks = [...board.tasks];
     tasks.splice(index < 0 ? tasks.length : index + 1, 0, task);
-    return ensureTagEntities({ ...board, tasks }, task.tags ?? []);
+    return ensureEntities({ ...board, tasks }, task.tags ?? [], task.type);
   },
   add: (tasks: ITask[]): BoardUpdate => (board) =>
-    ensureTagEntities({ ...board, tasks: [...tasks, ...board.tasks] },
-      tasks.flatMap((task) => task.tags ?? [])),
+    tasks.reduce(
+      (current, task) => ensureEntities(current, task.tags ?? [], task.type),
+      { ...board, tasks: [...tasks, ...board.tasks] },
+    ),
   archiveTrack: (trackId: string): BoardUpdate => (board) => ({ ...board,
     tasks: board.tasks.map((task) => task.trackId === trackId ? { ...task, archived: true } : task) }),
   sortTrack: (trackId: string, sort: TrackSort): BoardUpdate => (board) =>
@@ -126,13 +140,14 @@ export const taskCommands = {
   },
   cutMove: (id: string, cut: TaskCut, source: CutSection | null, target: CutSection, position?: TaskPosition): BoardUpdate => (board) => {
     const tasks = applyCutMove(board.tasks, id, cut, source, target, cutIndex(board, cut, target, position, id));
-    // Автозавершение тега — только на перенос в колонку (не на дубль по Alt).
-    return { ...board, tasks: cut === 'tag' ? completeAddedTag(board, tasks, id, target.title) : tasks };
+    // Автозавершение — только на перенос в колонку (не на дубль по Alt).
+    return { ...board, tasks: cut === 'tag' ? completeAddedTag(board, tasks, id, target.title)
+      : cut === 'type' ? completeAddedType(board, tasks, id, target.title) : tasks };
   },
   cutDuplicate: (task: ITask, cut: TaskCut, source: CutSection | null, target: CutSection, position?: TaskPosition): BoardUpdate => (board) =>
-    ensureTagEntities({ ...board,
+    ensureEntities({ ...board,
       tasks: applyCutDuplicate(board.tasks, task, cut, source, target, cutIndex(board, cut, target, position)) },
-    task.tags ?? []),
+    task.tags ?? [], task.type),
   cutAdd: (id: string, cut: TaskCut, target: CutSection): BoardUpdate => (board) => {
     const tasks = applyCutAddValue(board.tasks, id, cut, target);
     // Команд-добавление — вторая сценарная точка автоматики наряду с переносом.
@@ -149,6 +164,7 @@ export const taskCommands = {
     )];
     const merged = { ...target, title: `${target.title.trim()} / ${source.title.trim()}`,
       description: [target.description.trim(), source.description.trim()].filter(Boolean).join('\n\n———\n\n'),
+      // Исполнители объединяются по id: target-first, дубли исчезают.
       assignees: assignees.length ? assignees : undefined, priority,
       tags: mergeTagLists(target.tags ?? [], source.tags ?? []) };
     // Слияние не включает автоматизацию тегов, но обязано оставить доску

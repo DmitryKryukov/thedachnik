@@ -14,15 +14,14 @@ export const TASK_TYPES = [
 
 export type TaskType = (typeof TASK_TYPES)[number];
 
+// Базовые enum-значения остались только источником миграции: после v3
+// задачи хранят тип строкой-именем сущности (см. utils/typeSeed.ts).
+
 export const TASK_PRIORITIES = ['minor', 'normal', 'major'] as const;
 
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 export const DEFAULT_TASK_PRIORITY: TaskPriority = 'normal';
-
-export const ASSIGNEES = ['Ася', 'Влад', 'Дима', 'Оля'] as const;
-
-export type Assignee = (typeof ASSIGNEES)[number];
 
 // Разрезы списка задач: переключаемые виды группировки ленты. Дефолт —
 // «по трекам» (текущая лента), альтернативные раскладывают задачи теми же
@@ -39,8 +38,10 @@ export interface ITask {
   status: TaskStatus;
   createdAt: Date;
   trackId: string;
-  type?: TaskType;
+  /** Имя сущности типа (идентичность — без учёта регистра). */
+  type?: string;
   priority?: TaskPriority;
+  /** Идентификаторы сущностей исполнителей (имена могут совпадать). */
   assignees?: string[];
   tags?: string[];
   archived?: boolean;
@@ -49,7 +50,7 @@ export interface ITask {
 export interface TaskDraft {
   title: string;
   description: string;
-  type?: TaskType;
+  type?: string;
   priority?: TaskPriority;
   assignees?: string[];
   tags?: string[];

@@ -1,10 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { BoardState } from '../../../domain/board/types';
-import type { Assignee, TaskCut } from '../../../types/task';
+import type { TaskCut } from '../../../types/task';
 import { TaskCard } from '../../../components/TaskList/TaskCard';
 import { TaskContextMenu } from '../../../components/TaskList/TaskContextMenu';
-import { assigneeSectionColor } from '../../../utils/assigneeAvatars';
-import { tagSectionKey } from '../../../utils/taskCuts';
+import { tagSectionKey, typeSectionValue, assigneeSectionValue } from '../../../utils/taskCuts';
 import type { TaskFocusState } from '../model/useTaskFocus';
 import type { BoardDragApi } from '../model/useBoardDrag';
 
@@ -22,13 +21,18 @@ export function TaskFocusLayer({ state, focus, cut, drag, onToggleStatus, menu }
   const task = state.tasks.find((item) => item.id === focus.taskId && !item.archived);
   if (!task) return null;
   // Оттенок фокус-карточки — цвет колонки, где лежит инстанс: у треков —
-  // цвет трека, у исполнителей — палитра секции, у тегов — цвет сущности
-  // тега по ключу секции (без регистра); «Без …» остаётся на базовом фоне.
+  // цвет трека, у исполнителей — цвет сущности по id секции, у тегов и
+  // типов — цвет сущности по ключу секции (без регистра); «Без …»
+  // остаётся на базовом фоне.
   const color = cut === 'track' ? state.tracks.find((track) => track.id === task.trackId)?.color
-    : cut === 'assignee' && focus.sectionKey ? assigneeSectionColor[focus.sectionKey as Assignee]
-    : cut === 'tag' && focus.sectionKey
-      ? state.tags.find((item) => !item.archived && tagSectionKey(item.name) === focus.sectionKey)?.color
-      : undefined;
+    : cut === 'assignee' && focus.sectionKey
+      ? (state.assignees ?? []).find((item) => item.id === assigneeSectionValue(focus.sectionKey!))?.color
+      : cut === 'tag' && focus.sectionKey
+        ? state.tags.find((item) => !item.archived && tagSectionKey(item.name) === focus.sectionKey)?.color
+        : cut === 'type' && focus.sectionKey
+          ? state.types.find((item) => !item.archived &&
+              typeSectionValue(focus.sectionKey!).toLowerCase() === item.name.toLowerCase())?.color
+          : undefined;
   return <>
     <div className="task-focus-overlay" onPointerDown={menu.onClose}>
       <div className="task-focus-card" style={{ left: focus.rect.left, top: focus.rect.top, width: focus.rect.width,
@@ -40,6 +44,8 @@ export function TaskFocusLayer({ state, focus, cut, drag, onToggleStatus, menu }
         }}>
         <TaskCard task={task} track={cut !== 'track' ? state.tracks.find((track) => track.id === task.trackId) : undefined}
           tags={state.tags.filter((item) => !item.archived)}
+          types={state.types.filter((item) => !item.archived)}
+          assignees={(state.assignees ?? []).filter((item) => !item.archived)}
           onToggleStatus={onToggleStatus} />
       </div>
     </div>

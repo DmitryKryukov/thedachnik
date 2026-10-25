@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, tagSectionKey } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, tagSectionKey, typeSectionKey, assigneeSectionKey, storedAssigneeNames } from './helpers/browser.mjs';
 
 const source = { id: 'source', title: 'Source', trackId: 'A', description: 'Source text', status: 'Open',
-  createdAt: '2026-10-20T00:00:00Z', type: 'new-component', priority: 'major',
+  createdAt: '2026-10-20T00:00:00Z', type: 'Новый компонент', priority: 'major',
   assignees: ['Ася', 'Влад', 'Импортированный исполнитель'], tags: ['source', 'common'] };
 const target = { id: 'target', title: 'Target', trackId: 'B', description: 'Target text', status: 'Open',
-  createdAt: '2026-10-21T00:00:00Z', type: 'improvement', priority: 'minor',
+  createdAt: '2026-10-21T00:00:00Z', type: 'Доработка', priority: 'minor',
   assignees: ['Оля', 'Влад'], tags: ['target', 'common'] };
 const { setup } = createBrowserFixture({
   tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks: [source, target],
@@ -14,8 +14,8 @@ const { setup } = createBrowserFixture({
 
 const cases = [
   ['track', '[data-track-id="A"]', '[data-track-id="B"]'],
-  ['assignee', '[data-section-id="Ася"]', '[data-section-id="Оля"]'],
-  ['type', '[data-section-id="new-component"]', '[data-section-id="improvement"]'],
+  ['assignee', `[data-section-id="${assigneeSectionKey('asya')}"]`, `[data-section-id="${assigneeSectionKey('olya')}"]`],
+  ['type', `[data-section-id="${typeSectionKey('Новый компонент')}"]`, `[data-section-id="${typeSectionKey('Доработка')}"]`],
   ['tag', `[data-section-id="${tagSectionKey('source')}"]`, `[data-section-id="${tagSectionKey('target')}"]`],
 ];
 
@@ -46,15 +46,17 @@ for (const [cut, fromSelector, toSelector] of cases) {
     assert.equal(merged.length, 1);
     assert.equal(merged[0].id, 'target');
     assert.equal(merged[0].priority, 'major');
-    assert.deepEqual(merged[0].assignees, ['Оля', 'Влад', 'Ася', 'Импортированный исполнитель']);
+    assert.deepEqual(await storedAssigneeNames(page, 'target'), ['Оля', 'Влад', 'Ася', 'Импортированный исполнитель']);
     assert.deepEqual(merged[0].tags, ['target', 'common', 'source']);
-    assert.equal(merged[0].type, 'improvement');
+    assert.equal(merged[0].type, 'Доработка');
     assert.equal(merged[0].trackId, 'B');
     assert.equal(merged[0].title, 'Target / Source');
     assert.equal(merged[0].description, 'Target text\n\n———\n\nSource text');
     if (cut === 'assignee') {
-      for (const name of merged[0].assignees) {
-        assert.equal(await page.locator(`[data-section-id="${name}"] [data-task-id="target"]`).count(), 1);
+      const board = await readStoredBoard(page);
+      for (const name of await storedAssigneeNames(page, 'target')) {
+        const id = board.assignees.find((item) => item.name === name).id;
+        assert.equal(await page.locator(`[data-section-id="${assigneeSectionKey(id)}"] [data-task-id="target"]`).count(), 1);
       }
     }
     if (cut === 'tag') {
@@ -67,8 +69,8 @@ for (const [cut, fromSelector, toSelector] of cases) {
     assert.equal(undone.length, 2, 'one undo restores both original tasks');
     assert.equal(undone.find((task) => task.id === 'source').priority, 'major');
     assert.equal(undone.find((task) => task.id === 'target').priority, 'minor');
-    assert.deepEqual(undone.find((task) => task.id === 'source').assignees, source.assignees);
-    assert.deepEqual(undone.find((task) => task.id === 'target').assignees, target.assignees);
+    assert.deepEqual(await storedAssigneeNames(page, 'source'), source.assignees);
+    assert.deepEqual(await storedAssigneeNames(page, 'target'), target.assignees);
     await page.keyboard.press('Control+Shift+KeyZ');
     assert.deepEqual((await readStoredBoard(page)).tasks, merged);
     await page.reload({ waitUntil: 'domcontentloaded' });

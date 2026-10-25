@@ -47,6 +47,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     titleKey: 'help.board',
     items: [
+      { titleKey: 'help.separators.title', textKey: 'help.separators.text' },
       { titleKey: 'help.transfer.title', textKey: 'help.transfer.text' },
       { titleKey: 'help.history.title', textKey: 'help.history.text' },
     ],

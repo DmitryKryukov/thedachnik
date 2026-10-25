@@ -7,7 +7,8 @@ export function isValidTag(value: unknown): value is ITag {
     typeof tag.name === 'string' && Boolean(tag.name.trim()) &&
     (tag.color === undefined || (TAG_COLORS as readonly unknown[]).includes(tag.color)) &&
     (tag.icon === undefined || (TAG_ICONS as readonly unknown[]).includes(tag.icon)) &&
-    [tag.archived, tag.completeOnAdd].every(
+    (tag.id === undefined || (typeof tag.id === 'string' && Boolean(tag.id.trim()))) &&
+    [tag.archived, tag.completeOnAdd, tag.separator].every(
       (flag) => flag === undefined || typeof flag === 'boolean',
     )
   );
@@ -18,7 +19,12 @@ export function normalizeTag(tag: ITag): ITag {
     name: tag.name,
     ...(tag.color ? { color: tag.color } : {}),
     ...(tag.icon ? { icon: tag.icon } : {}),
+    ...(tag.id ? { id: tag.id } : {}),
     ...(tag.completeOnAdd ? { completeOnAdd: true } : {}),
     ...(tag.archived ? { archived: true } : {}),
+    // Булев флаг сохраняется как есть: false каноничен для derive-прохода
+    // кодека доски, а в снимок после normalize-прохода чистки ложных
+    // значений не попадают.
+    ...(typeof tag.separator === 'boolean' ? { separator: tag.separator } : {}),
   };
 }

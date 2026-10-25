@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD_STORAGE_KEY, loadBoard, saveBoard } from '../src/utils/boardRepository';
+import type { BoardState } from '../src/domain/board/types';
 
 function storage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -29,16 +30,20 @@ test('invalid raw data survives subsequent edits until explicit recovery', () =>
   const values = storage({ [BOARD_STORAGE_KEY]: raw });
   const result = loadBoard();
   assert.ok(result.error);
-  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] }).ok, false);
   assert.equal(values.get(BOARD_STORAGE_KEY), raw);
-  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }, true).ok, true);
-  assert.deepEqual(loadBoard().board, { version: 2, tracks: [], tasks: [], tags: [] });
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] }, true).ok, true);
+  const loaded = loadBoard().board as BoardState & { version: number };
+  assert.equal(loaded.version, 4);
+  assert.deepEqual(loaded.tracks, []);
+  assert.deepEqual(loaded.tasks, []);
+  assert.deepEqual(loaded.tags, []);
 });
 
 test('corrupt legacy data is preserved and cannot silently become an empty canonical board', () => {
   const values = storage({ tasks: 'not-json', dk_tracks: '[]' });
   assert.ok(loadBoard().error);
-  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] }).ok, false);
   assert.equal(values.get('tasks'), 'not-json');
   assert.equal(values.has(BOARD_STORAGE_KEY), false);
 });
@@ -48,7 +53,7 @@ test('a clean reload after deleting data clears prior write protection', () => {
   assert.ok(loadBoard().error);
   storage();
   assert.equal(loadBoard().error, undefined);
-  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }).ok, true);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] }).ok, true);
 });
 
 test('read and write access failures are surfaced to the controller', () => {
@@ -56,5 +61,5 @@ test('read and write access failures are surfaced to the controller', () => {
     getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('quota'); },
   } });
   assert.ok(loadBoard().error);
-  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [] }, true).ok, false);
+  assert.equal(saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] }, true).ok, false);
 });

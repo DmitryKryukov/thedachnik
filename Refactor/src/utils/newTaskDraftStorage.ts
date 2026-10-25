@@ -27,11 +27,12 @@ export function loadNewTaskDraft(): TaskDraft | null {
     if (typeof parsed !== 'object' || parsed === null) return null;
     const draft = parsed as Partial<TaskDraft> & { assignee?: unknown };
     if (typeof draft.title !== 'string') return null;
-    // `assignees` — новый формат (массив имён), `assignee` — legacy (одно имя);
-    // принимаем его, чтобы черновик, сохранённый до мультивыбора, не потерялся.
-    const names = Array.isArray(draft.assignees)
+    // `assignees` — массив идентификаторов сущностей исполнителей,
+    // `assignee` — legacy (одно имя); принимаем его, чтобы черновик,
+    // сохранённый до мультивыбора, не потерялся.
+    const ids = Array.isArray(draft.assignees)
       ? draft.assignees.filter(
-          (name): name is string => typeof name === 'string' && Boolean(name),
+          (id): id is string => typeof id === 'string' && Boolean(id),
         )
       : [];
     const legacyAssignee = typeof draft.assignee === 'string' ? draft.assignee : null;
@@ -45,7 +46,7 @@ export function loadNewTaskDraft(): TaskDraft | null {
       description: typeof draft.description === 'string' ? draft.description : '',
       type: isTaskType(draft.type) ? draft.type : undefined,
       priority: isTaskPriority(draft.priority) ? draft.priority : undefined,
-      assignees: names.length ? names : legacyAssignee ? [legacyAssignee] : [],
+      assignees: ids.length ? ids : legacyAssignee ? [legacyAssignee] : [],
       ...(tags.length ? { tags } : {}),
       ...(typeof draft.trackId === 'string' && draft.trackId ? { trackId: draft.trackId } : {}),
     };

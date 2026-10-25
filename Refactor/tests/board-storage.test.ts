@@ -10,10 +10,11 @@ const track = {
   id: 'A', name: 'Трек', color: 'red', icon: 'rocket', archived: true,
   excludedFromCuts: true, completeOnMove: true,
 } as const;
+const assignee = { id: 'p1', name: 'Пётр' } as const;
 const task: ITask = {
   id: 'task', title: 'Задача', description: '**Описание**', status: TaskStatus.Closed,
   createdAt: new Date('2026-10-24T12:00:00Z'), trackId: 'A', type: 'docs',
-  priority: 'major', assignees: ['Пётр'], tags: ['None', 'empty:'], archived: true,
+  priority: 'major', assignees: ['p1'], tags: ['None', 'empty:'], archived: true,
 };
 
 function mockStorage(initial: [string, string][] = []) {
@@ -38,24 +39,30 @@ function withoutExpectedErrorLog<T>(callback: () => T): T {
 }
 
 test('доска проходит полный roundtrip с полями автоматизации, архивом и датой', () => {
-  const result = parseBoardDetailed(serializeBoard([track], [task]));
+  const result = parseBoardDetailed(serializeBoard([track], [task], [], [], [assignee]));
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.deepEqual(result.board.tracks, [track]);
   assert.deepEqual(result.board.tasks, [task]);
+  assert.deepEqual(result.board.assignees, [assignee]);
   assert.ok(result.board.tasks[0].createdAt instanceof Date);
 });
 
 test('legacy файл без версии мигрирует одиночного исполнителя, не меняя исходный JSON', () => {
   const raw = JSON.stringify({ tracks: [track], tasks: [{ ...task, assignees: undefined, assignee: 'Пётр' }] });
   const board = parseBoard(raw);
-  assert.deepEqual(board?.tasks[0].assignees, ['Пётр']);
-  assert.equal(board?.version, 2);
+  // Имя legacy становится id сущности «Пётр», досозданной из задач;
+  // сидовые четверо добавляются к справочнику.
+  const migrated = board?.assignees.find((item) => item.name === 'Пётр');
+  assert.ok(migrated);
+  assert.deepEqual(board?.tasks[0].assignees, [migrated.id]);
+  assert.ok(board?.assignees.some((item) => item.id === 'asya'));
+  assert.equal(board?.version, 4);
   assert.equal(JSON.parse(raw).version, undefined);
 });
 
 test('будущая, строковая и null версия файла отклоняются явно', () => {
-  for (const version of [3, '1', null]) {
+  for (const version of [99, '1', null]) {
     const result = parseBoardDetailed(JSON.stringify({ version, tracks: [], tasks: [] }));
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.issues[0].code, 'version');
@@ -90,7 +97,23 @@ test('ошибки структуры, флагов и полей отклоня
     if (!result.ok) assert.ok(result.issues.every((issue) => issue.message));
   }
   assert.deepEqual(parseBoardDetailed('{"tracks":[],"tasks":[]}'), {
-    ok: true, board: { version: 2, tracks: [], tasks: [], tags: [] },
+    ok: true, board: {
+      version: 4, tracks: [], tasks: [], tags: [],
+      types: [
+        { icon: 'new-component', name: 'Новый компонент' },
+        { icon: 'improvement', name: 'Доработка' },
+        { icon: 'tokens', name: 'Токены' },
+        { icon: 'docs', name: 'Документация' },
+        { icon: 'epic', name: 'Эпик' },
+        { icon: 'other', name: 'Прочее' },
+      ],
+      assignees: [
+        { id: 'asya', name: 'Ася', color: 'pink' },
+        { id: 'vlad', name: 'Влад', color: 'red' },
+        { id: 'olya', name: 'Оля', color: 'cyan' },
+        { id: 'dima', name: 'Дима', color: 'green' },
+      ],
+    },
   });
 });
 

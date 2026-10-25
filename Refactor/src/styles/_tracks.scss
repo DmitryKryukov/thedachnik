@@ -1,6 +1,7 @@
 // Порядок модулей сохраняет исходный каскад.
 @use 'tracks/scroller';
 @use 'tracks/column';
+@use 'tracks/separator';
 @use 'tracks/menus';
 @use 'tracks/footer';
 @use 'tracks/new-track';

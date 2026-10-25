@@ -199,6 +199,28 @@ export function saveShowEmptyCutSections(value: boolean): void {
   }
 }
 
+export const SHOW_SEPARATORS_STORAGE_KEY = 'dk_show_separators';
+
+export function loadShowSeparators(): boolean {
+  try {
+    const value = localStorage.getItem(SHOW_SEPARATORS_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «показывать сепараторы» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveShowSeparators(value: boolean): void {
+  try {
+    localStorage.setItem(SHOW_SEPARATORS_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «показывать сепараторы» в localStorage:', error);
+  }
+}
+
 export const NOTIFICATIONS_ENABLED_STORAGE_KEY = 'dk_notifications_enabled';
 
 export function loadNotificationsEnabled(): boolean {
@@ -217,6 +239,26 @@ export function saveNotificationsEnabled(value: boolean): void {
   }
 }
 
+
+export const MINI_ASSIGNEE_INDICATORS_STORAGE_KEY = 'dk_mini_assignee_indicators';
+
+export function loadMiniAssigneeIndicators(): boolean {
+  try {
+    return localStorage.getItem(MINI_ASSIGNEE_INDICATORS_STORAGE_KEY) === 'true';
+  } catch (error) {
+    console.error('Ошибка чтения настройки «мини-индикаторы исполнителей» из localStorage:', error);
+  }
+
+  return false;
+}
+
+export function saveMiniAssigneeIndicators(value: boolean): void {
+  try {
+    localStorage.setItem(MINI_ASSIGNEE_INDICATORS_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «мини-индикаторы исполнителей» в localStorage:', error);
+  }
+}
 
 export const CMD_TOGGLE_EMPTY_CUTS_ENABLED_STORAGE_KEY = 'dk_cmd_toggle_empty_cuts_enabled';
 

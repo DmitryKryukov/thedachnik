@@ -1,4 +1,4 @@
-import type { ITask, TaskCut, TaskType } from '../../types/task';
+import type { ITask, TaskCut } from '../../types/task';
 import { CUT_NONE_KEY, cutSectionKeysEqual, cutSectionValue } from './keys';
 import { matchesCut } from './membership';
 import type { CutSection } from './types';
@@ -15,6 +15,9 @@ export function changeCutValue(
 ): ITask {
   switch (cut) {
     case 'assignee': {
+      // Исполнители — идентификаторы сущностей: значения сравниваются
+      // точно, по id. Многозначное поле: источник удаляется, цель
+      // добавляется, единственное значение чистит поле.
       const original = task.assignees ?? [];
       const sourceValue = sourceSection ? cutSectionValue(cut, sourceSection.key) : null;
       const rest = original.filter((name) => name !== sourceValue);
@@ -37,18 +40,19 @@ export function changeCutValue(
       };
     }
     case 'type': {
-      // Тип опционален: секции «Без типа» соответствует отсутствующее
-      // значение — дроп на неё стирает поле, дроп на типовую — замена
-      // идентификатора. targetSection = null приходит только в случае
-      // «задача уже есть в секции цели» — значение совпадает, no-op.
+      // Тип опционален и однозначен: секции «Без типа» соответствует
+      // отсутствующее значение — дроп на неё стирает поле, дроп на
+      // типовую — замена на каноническое написание сущности (сверка без
+      // регистра). targetSection = null приходит только в случае «задача
+      // уже есть в секции цели» — значение совпадает, no-op.
       if (!targetSection) return task;
       if (targetSection.key === CUT_NONE_KEY) {
         if (task.type === undefined) return task;
         return { ...task, type: undefined };
       }
-      const nextType = targetSection.key as TaskType;
-      if (nextType === task.type) return task;
-      return { ...task, type: nextType };
+      const nextType = cutSectionValue(cut, targetSection.key)!;
+      if (task.type?.toLowerCase() === nextType.toLowerCase()) return task;
+      return { ...task, type: targetSection.title };
     }
     case 'tag': {
       const original = task.tags ?? [];

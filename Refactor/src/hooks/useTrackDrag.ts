@@ -9,6 +9,10 @@ interface ColumnDragInfo<T> {
   // Расстояние от верха заголовка колонки до низа кнопки «Добавить задачу»,
   // измеренное на колонке доски: потолок высоты госта при перетягивании.
   maxHeight: number | null;
+  // Минимальная высота госта: только у линий-сепараторов — равна
+  // максимальному потолку высоты гост-колонок доски, чтобы высота линии
+  // сохранялась при переносе.
+  minHeight: number | null;
   x: number;
   y: number;
   offsetX: number;
@@ -46,7 +50,13 @@ interface UseColumnDragOptions<T> {
   addTaskSelector?: string;
 }
 
-export function useTrackDrag<T = ITrack>({
+/** Опции старта драга колонки: у линий-сепараторов шапки не требуется. */
+export interface ColumnDragStartOptions {
+  /** Граб из любой точки колонки: pointerdown ищет корень без шапки. */
+  fullColumn?: boolean;
+}
+
+export function useTrackDrag<T extends { separator?: boolean } = ITrack>({
   onMove,
   onDuplicate,
   allowAltDuplicate = true,
@@ -90,13 +100,14 @@ export function useTrackDrag<T = ITrack>({
   }, [columnSelector]);
 
   const startDrag = useCallback(
-    (event: ReactPointerEvent<HTMLElement>, entity: T) => {
+    (event: ReactPointerEvent<HTMLElement>, entity: T,
+      options: ColumnDragStartOptions = {}) => {
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
       if (target.closest('button, input, a')) return;
       const header = target.closest(headerSelector);
-      if (!header) return;
-      const columnEl = header.closest<HTMLElement>(rootSelector);
+      const columnEl = (options.fullColumn ? target : header)
+        ?.closest<HTMLElement>(rootSelector);
       if (!columnEl) return;
 
       const rect = columnEl.getBoundingClientRect();
@@ -140,12 +151,28 @@ export function useTrackDrag<T = ITrack>({
           const addTask = columnEl.querySelector<HTMLElement>(addTaskSelector);
           const maxHeight = addTask
             ? addTask.getBoundingClientRect().bottom -
-              header.getBoundingClientRect().top
+              (header?.getBoundingClientRect().top ?? 0)
+            : null;
+          // Линия-сепаратор: высота госта сохраняется — минимальная высота
+          // линии равна максимальному потолку высоты гост-колонок доски
+          // (те же замеры «верх заголовка — низ кнопки добавить задачу»).
+          const minHeight = entity.separator
+            ? Math.max(0, ...Array.from(
+                document.querySelectorAll<HTMLElement>(columnSelector),
+              )
+                .filter((col) => !col.matches('[data-separator-id]'))
+                .map((col) => {
+                  const btn = col.querySelector<HTMLElement>(addTaskSelector);
+                  return btn
+                    ? btn.getBoundingClientRect().bottom - col.getBoundingClientRect().top
+                    : 0;
+                }))
             : null;
           setDrag({
             entity,
             width: rect.width,
             maxHeight,
+            minHeight,
             x: e.clientX,
             y: e.clientY,
             offsetX: startX - rect.left,
@@ -159,9 +186,15 @@ export function useTrackDrag<T = ITrack>({
         if (ghostRef.current) {
           ghostRef.current.style.left = `${e.clientX - (startX - rect.left)}px`;
           ghostRef.current.style.top = `${e.clientY - (startY - rect.top)}px`;
-          ghostRef.current.style.transform = `rotate(${rotationAngle(
-            e.clientX - startX,
-          )}deg)`;
+          // Линия-сепаратор при переносе не поворачивается: вращение —
+          // семантика колонок с содержимым, у линии оно не играет.
+          if (!entity.separator) {
+            ghostRef.current.style.transform = `rotate(${rotationAngle(
+              e.clientX - startX,
+            )}deg)`;
+          } else {
+            ghostRef.current.style.transform = '';
+          }
         }
         updateTarget();
       };

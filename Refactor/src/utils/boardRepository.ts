@@ -2,10 +2,14 @@ import type { BoardState } from '../domain/board/types';
 import { parseBoardDetailed, serializeBoard } from './boardStorage';
 import { decodeBoardDocument } from './boardCodec';
 import { allowStorageWrites, protectStorageKey, readStorageValue, writeStorageValue } from './storageAdapter';
+import { seedTypes } from './typeSeed';
+import { seedAssignees } from './assigneeSeed';
 
 export const BOARD_STORAGE_KEY = 'dk_board';
 export interface BoardLoadResult { board: BoardState; error?: unknown; migrated: boolean }
-const emptyBoard = (): BoardState => ({ tracks: [], tasks: [], tags: [] });
+// Чистая доска стартует с базовым словарём типов (сид одноразовый:
+// применяется при создании снимка, а не при каждом запуске).
+const emptyBoard = (): BoardState => ({ tracks: [], tasks: [], tags: [], types: seedTypes(), assignees: seedAssignees() });
 
 function failed(error: unknown): BoardLoadResult {
   protectStorageKey(BOARD_STORAGE_KEY, error);
@@ -40,5 +44,5 @@ export function loadBoard(): BoardLoadResult {
 
 export function saveBoard(board: BoardState, recover = false) {
   if (recover) allowStorageWrites(BOARD_STORAGE_KEY);
-  return writeStorageValue(BOARD_STORAGE_KEY, serializeBoard(board.tracks, board.tasks, board.tags));
+  return writeStorageValue(BOARD_STORAGE_KEY, serializeBoard(board.tracks, board.tasks, board.tags, board.types, board.assignees));
 }

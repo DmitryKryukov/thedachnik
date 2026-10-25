@@ -17,6 +17,12 @@
   --foreground-dim: #808080;
   --track-placeholder: #d7d8d7;
   --track-placeholder-hover: #c9cac9;
+  // Линия-сепаратор: цвет черты в обеих темах. В светлой — #F2F2F2 из макета
+  // (подложка колонки = фону ленты), в тёмной — чёрная колонка.
+  --separator-line: #f2f2f2;
+  --separator-line-hover: #e3e4e3;
+  --separator-dot: #3e3e3e;
+  --separator-dot-hover: #808080;
   --foreground-inverted: #fff;
   // Чернила на акцентных поверхностях (кнопки в цвет интерфейса, кейкап-баджи
   // на них): константный тёмный в обеих темах — как --foreground-inverted
@@ -209,6 +215,10 @@
   --foreground-dim: #404040;
   --track-placeholder: #333333;
   --track-placeholder-hover: #515151;
+  --separator-line: #000;
+  --separator-line-hover: #212121;
+  --separator-dot: #3e3e3e;
+  --separator-dot-hover: #808080;
   --accent-primary: #c9ff00;
   --accent-primary: color(display-p3 0.8333 1 0);
   --accent-danger: #cc3d00;

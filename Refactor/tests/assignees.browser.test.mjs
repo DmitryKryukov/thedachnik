@@ -19,7 +19,9 @@ async function openEditor(page) {
 
 async function saveAndRead(page, modal) {
   await modal.locator('button[type="submit"]').click();
-  return (await readStoredBoard(page)).tasks.find(({ id }) => id === 'imported').assignees;
+  const board = await readStoredBoard(page);
+  const task = board.tasks.find(({ id }) => id === 'imported');
+  return task.assignees.map((id) => board.assignees?.find((item) => item.id === id)?.name ?? id);
 }
 
 for (const theme of ['light', 'dark']) {
@@ -58,5 +60,5 @@ test('a Shift range among known assignees preserves an imported selection outsid
   const modal = await openEditor(page);
   await modal.getByRole('button', { name: 'Ася', exact: true }).click();
   await modal.getByRole('button', { name: 'Дима', exact: true }).click({ modifiers: ['Shift'] });
-  assert.deepEqual(await saveAndRead(page, modal), ['Ася', 'Влад', 'Дима', 'Пётр']);
+  assert.deepEqual(await saveAndRead(page, modal), ['Ася', 'Влад', 'Оля', 'Дима', 'Пётр']);
 });

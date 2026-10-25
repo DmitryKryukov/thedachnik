@@ -2,9 +2,15 @@ import { useRef } from 'react';
 import type { ITask } from '../../../types/task';
 import type { ITrack } from '../../../types/track';
 import type { ITag } from '../../../types/tag';
+import type { IType } from '../../../types/type';
+import type { IAssignee } from '../../../types/assignee';
 import { taskCommands, cloneTask } from '../../../domain/board/taskCommands';
 import { trackCommands, cloneTrack } from '../../../domain/board/trackCommands';
 import { tagCommands, uniqueTagName } from '../../../domain/board/tagCommands';
+import { typeCommands, uniqueTypeName } from '../../../domain/board/typeCommands';
+import { assigneeCommands } from '../../../domain/board/assigneeCommands';
+import { isSeparatorName } from '../../../utils/separatorName';
+import { assigneeAvatarCopySource } from '../../../utils/assigneeAvatars';
 import { useTaskDrag } from '../../../hooks/useTaskDrag';
 import { useTrackDrag } from '../../../hooks/useTrackDrag';
 import { useTranslation } from '../../../i18n/LangContext';
@@ -19,28 +25,38 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
   const mergeGhostRef = useRef<HTMLDivElement>(null);
   const mergeLabelRef = useRef<HTMLDivElement>(null);
   const suffix = () => preferences.markCopyOnDuplicate ? t('toast.copySuffix') : '';
+  // Суффикс « (копия)» портит дефис-имя: паттерн перестаёт быть дефисом,
+  // поэтому имя любой сущности, совпадающей с паттерном, копируется как
+  // есть. Суффикс на заголовках задач — по общей настройке.
+  const nameSuffix = (name: string) => isSeparatorName(name) ? '' : suffix();
   const liveTask = (task: ITask) => board.read().tasks.find((item) => item.id === task.id) ?? task;
   const section = (key: string) => view.cutSections.find((item) => item.key === key) ?? { key, title: key };
   const duplicateTrack = (source: ITrack, targetIndex?: number, activeIndex = false) => {
     const current = board.read();
     const original = current.tracks.find((track) => track.id === source.id);
     if (!original) return;
-    const copy = cloneTrack(original, crypto.randomUUID(), suffix());
+    // Копия сепаратора — сепаратор: флаг и ноль задач переносятся клоном.
+    const copy = cloneTrack(original, crypto.randomUUID(), nameSuffix(original.name));
     const tasks = current.tasks.filter((task) => task.trackId === source.id && !task.archived)
       .map((task) => ({ ...cloneTask(task, crypto.randomUUID(), suffix()), trackId: copy.id }));
     const index = targetIndex ?? current.tracks.findIndex((track) => track.id === source.id) + 1;
-    if (board.execute(trackCommands.duplicate(copy, tasks, index, activeIndex), 'duplicateTrack')) showToast(t('toast.trackDuplicated'));
+    if (board.execute(trackCommands.duplicate(copy, tasks, index, activeIndex), 'duplicateTrack'))
+      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.trackDuplicated'));
   };
   // Дубль тега — сущность с числителем и копии всех его задач: новые id,
   // те же треки, тег заменён на имя копии. Автоматика копии не срабатывает;
   // задачи — полные копии, поэтому «(копия)» в заголовках подчиняется
-  // общей настройке дублирования, как у дубля трека.
+  // общей настройке дублирования, как у дубля трека. Копия сепаратора —
+  // сепаратор: оригинальные сравниваются по id, имя копируется без
+  // числителя (линии выведены из уникальности), задач у линий нет.
   const duplicateTag = (source: ITag, targetIndex?: number) => {
     const current = board.read();
-    const original = current.tags.find((tag) => tag.name === source.name && !tag.archived);
+    const original = current.tags.find((tag) => (source.id ? tag.id === source.id : tag.name === source.name) && !tag.archived);
     if (!original) return;
     const copy: ITag = { ...structuredClone(original),
       name: uniqueTagName(current.tags.filter((tag) => !tag.archived), original.name) };
+    // Сепараторные копии получают свежий id — идентичность линий.
+    if (copy.id) copy.id = crypto.randomUUID();
     const tasks = current.tasks.filter((task) =>
       !task.archived && (task.tags?.some((value) => value.toLowerCase() === original.name.toLowerCase()) ?? false))
       .map((task) => {
@@ -52,8 +68,9 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
         return next;
       });
     const index = targetIndex ?? current.tags.filter((tag) => !tag.archived)
-      .findIndex((tag) => tag.name === original.name) + 1;
-    if (board.execute(tagCommands.duplicate(copy, tasks, index), 'duplicateTag')) showToast(t('toast.tagDuplicated'));
+      .findIndex((tag) => (original.id ? tag.id === original.id : tag.name === original.name)) + 1;
+    if (board.execute(tagCommands.duplicate(copy, tasks, index), 'duplicateTag'))
+      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.tagDuplicated'));
   };
   // Дубль-ярлык: копия тега без копирования задач — каждая задача
   // оригинала получает дополнительный тег-копию и остаётся одной
@@ -61,7 +78,10 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
   // undo-точка. Жест универсальный: в будущем появится у всех разрезов,
   // поэтому отключается общим свитчем «Создать копию
   // разреза с ярлыками задач»; когда он выключен, Alt+Shift ведёт себя как Alt.
+  // У сепараторов ярлыков нет (задач не держат): жест падает в обычный
+  // альт-дубль линии.
   const shortcutDuplicateTag = (source: ITag, targetIndex?: number) => {
+    if (source.separator) return duplicateTag(source, targetIndex);
     const current = board.read();
     const original = current.tags.find((tag) => tag.name === source.name && !tag.archived);
     if (!original) return;
@@ -71,6 +91,72 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       .findIndex((tag) => tag.name === original.name) + 1;
     if (board.execute(tagCommands.shortcutDuplicate(copy, original.name, index), 'shortcutDuplicateTag')) {
       showToast(t('toast.tagShortcutsCreated'));
+    }
+  };
+  // Дубль типа — сущность с числителем и копии всех его задач: новые id,
+  // те же треки, тип заменён на имя копии. Автоматика копии не срабатывает;
+  // задачи — полные копии, «(копия)» в заголовках — по общей настройке.
+  // Ярлыков (Alt+Shift) у типов нет: тип однозначен, дополнительного
+  // значения на задаче не существует — жест падает в обычный альт-дубль.
+  // Копия сепаратора — сепаратор: id свежий, имя без числителя, задач нет.
+  const duplicateType = (source: IType, targetIndex?: number) => {
+    const current = board.read();
+    const original = current.types.find((type) => (source.id ? type.id === source.id : type.name === source.name) && !type.archived);
+    if (!original) return;
+    const copy: IType = { ...structuredClone(original),
+      name: uniqueTypeName(current.types.filter((type) => !type.archived), original.name) };
+    if (copy.id) copy.id = crypto.randomUUID();
+    const tasks = current.tasks.filter((task) =>
+      !task.archived && task.type?.toLowerCase() === original.name.toLowerCase())
+      .map((task) => {
+        const next = cloneTask(task, crypto.randomUUID(), suffix());
+        next.type = copy.name;
+        return next;
+      });
+    const index = targetIndex ?? current.types.filter((type) => !type.archived)
+      .findIndex((type) => (original.id ? type.id === original.id : type.name === original.name)) + 1;
+    if (board.execute(typeCommands.duplicate(copy, tasks, index), 'duplicateType'))
+      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.typeDuplicated'));
+  };
+  // Дубль исполнителя — сущность-копия (новый id, то же имя: имена могут
+  // повторяться) и копии всех его задач: новые id, те же треки, значение
+  // заменено на id копии. Автоматики у исполнителей нет; задачи — полные
+  // копии, «(копия)» в заголовках — по общей настройке.
+  const duplicateAssignee = (source: IAssignee, targetIndex?: number) => {
+    const current = board.read();
+    const original = (current.assignees ?? []).find((item) => item.id === source.id && !item.archived);
+    if (!original) return;
+    const copy: IAssignee = { ...structuredClone(original), id: crypto.randomUUID(), avatar: assigneeAvatarCopySource(original) };
+    const tasks = current.tasks.filter((task) =>
+      !task.archived && (task.assignees?.includes(original.id) ?? false))
+      .map((task) => {
+        const next = cloneTask(task, crypto.randomUUID(), suffix());
+        const list = (task.assignees ?? []).map((id) => id === original.id ? copy.id : id);
+        if (list.length) next.assignees = list;
+        else delete next.assignees;
+        return next;
+      });
+    const index = targetIndex ?? (current.assignees ?? []).filter((item) => !item.archived)
+      .findIndex((item) => item.id === original.id) + 1;
+    if (board.execute(assigneeCommands.duplicate(copy, tasks, index), 'duplicateAssignee'))
+      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.assigneeDuplicated'));
+  };
+  // Дубль-ярлык исполнителя: копия сущности без копирования задач —
+  // каждая задача оригинала получает дополнительного исполнителя-копию
+  // и остаётся одной сущностью. Жест универсальный (свитч «Создать
+  // копию разреза с ярлыками задач»); когда он выключен, Alt+Shift
+  // ведёт себя как обычный альт-дубль. У сепараторов ярлыков нет
+  // (задачи не держат): жест падает в обычный альт-дубль линии.
+  const shortcutDuplicateAssignee = (source: IAssignee, targetIndex?: number) => {
+    if (source.separator) return duplicateAssignee(source, targetIndex);
+    const current = board.read();
+    const original = (current.assignees ?? []).find((item) => item.id === source.id && !item.archived);
+    if (!original) return;
+    const copy: IAssignee = { ...structuredClone(original), id: crypto.randomUUID(), avatar: assigneeAvatarCopySource(original) };
+    const index = targetIndex ?? (current.assignees ?? []).filter((item) => !item.archived)
+      .findIndex((item) => item.id === original.id) + 1;
+    if (board.execute(assigneeCommands.shortcutDuplicate(copy, original.id, index), 'shortcutDuplicateAssignee')) {
+      showToast(t('toast.assigneeShortcutsCreated'));
     }
   };
   const duplicateTask = (source: ITask) => {
@@ -107,20 +193,41 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     onMove: (track, index) => { board.execute(trackCommands.move(track.id, index), 'moveTrack'); },
     onDuplicate: (track, index) => duplicateTrack(track, index, true),
     allowAltDuplicate: preferences.altDuplicateEnabled,
-    columnSelector: '.tracks > [data-track-id]',
+    // Сепараторы-линии — такие же цели раскладки, как треки: их середины
+    // считаются в общем порядке сущностей.
+    columnSelector: '.tracks > [data-track-id], .tracks > [data-separator-id]',
   });
   // Драг колонок тегов: цели — только колонки-сущности, «Без тегов» не
   // считается (её середина не участвует в расчёте индекса, бросок левее
-  // первой колонки тегов невозможен).
+  // первой колонки тегов невозможен). Сепараторы-линии — тоже цели.
   const tagDrag = useTrackDrag<ITag>({
-    onMove: (tag, index) => { board.execute(tagCommands.move(tag.name, index), 'moveTag'); },
+    onMove: (tag, index) => { board.execute(tagCommands.move(tag.name, index, tag.id), 'moveTag'); },
     onDuplicate: (tag, index) => duplicateTag(tag, index),
     onShortcutDuplicate: (tag, index) => shortcutDuplicateTag(tag, index),
     allowAltDuplicate: preferences.altDuplicateEnabled,
     allowShortcutDuplicate: preferences.shortcutDuplicateEnabled,
-    columnSelector: '.tracks > [data-section-id]:not([data-section-id="empty:"])',
+    columnSelector: '.tracks > [data-section-id]:not([data-section-id="empty:"]), .tracks > [data-separator-id]',
   });
-  return { taskDrag, trackDrag, tagDrag, mergeGhostRef, mergeLabelRef, duplicateTask, duplicateTrack, duplicateTag, shortcutDuplicateTag };
+  // Драг колонок типов: те же цели-сущности, «Без типа» не считается.
+  // Ярлыка нет (тип однозначен): Alt+Shift ведёт себя как обычный
+  // альт-дубль, поэтому allowShortcutDuplicate не передаётся вовсе.
+  const typeDrag = useTrackDrag<IType>({
+    onMove: (type, index) => { board.execute(typeCommands.move(type.name, index, type.id), 'moveType'); },
+    onDuplicate: (type, index) => duplicateType(type, index),
+    allowAltDuplicate: preferences.altDuplicateEnabled,
+    columnSelector: '.tracks > [data-section-id]:not([data-section-id="empty:"]), .tracks > [data-separator-id]',
+  });
+  // Драг колонок исполнителей: цели-сущности по id, «Без исполнителя»
+  // не считается; ярлык (Alt+Shift) поддерживается.
+  const assigneeDrag = useTrackDrag<IAssignee>({
+    onMove: (assignee, index) => { board.execute(assigneeCommands.move(assignee.id, index), 'moveAssignee'); },
+    onDuplicate: (assignee, index) => duplicateAssignee(assignee, index),
+    onShortcutDuplicate: (assignee, index) => shortcutDuplicateAssignee(assignee, index),
+    allowAltDuplicate: preferences.altDuplicateEnabled,
+    allowShortcutDuplicate: preferences.shortcutDuplicateEnabled,
+    columnSelector: '.tracks > [data-section-id]:not([data-section-id="empty:"]), .tracks > [data-separator-id]',
+  });
+  return { taskDrag, trackDrag, tagDrag, typeDrag, assigneeDrag, mergeGhostRef, mergeLabelRef, duplicateTask, duplicateTrack, duplicateTag, shortcutDuplicateTag, duplicateType, duplicateAssignee, shortcutDuplicateAssignee };
 }
 
 export type BoardDragApi = ReturnType<typeof useBoardDrag>;
@@ -154,4 +261,12 @@ export function trackDropGap(activeTracks: ITrack[], state: BoardDragApi['trackD
 
 export function tagDropGap(activeTags: ITag[], state: BoardDragApi['tagDrag'], tag: ITag): string {
   return columnDropGap(activeTags, (tag) => tag.name, state, tag);
+}
+
+export function typeDropGap(activeTypes: IType[], state: BoardDragApi['typeDrag'], type: IType): string {
+  return columnDropGap(activeTypes, (type) => type.name, state, type);
+}
+
+export function assigneeDropGap(activeAssignees: IAssignee[], state: BoardDragApi['assigneeDrag'], assignee: IAssignee): string {
+  return columnDropGap(activeAssignees, (assignee) => assignee.id, state, assignee);
 }

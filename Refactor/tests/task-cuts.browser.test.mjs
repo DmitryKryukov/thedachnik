@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, writeStoredBoard, sectionSelector, tagSectionKey } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, writeStoredBoard, sectionSelector, tagSectionKey, storedAssigneeNames } from './helpers/browser.mjs';
 
 function task(id, fields = {}) {
   return { id, title: id, trackId: 'A', description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', ...fields };
@@ -77,12 +77,12 @@ test('дубли выводятся в каждой секции, перенос
   assert.deepEqual(await sectionOrder(page, 'Ася'), [], 'инстанс источника исчезает');
   assert.deepEqual(await sectionOrder(page, 'Влад'), ['multi'], 'дубль живёт как одна задача');
   const data = await stored(page, 'multi');
-  assert.deepEqual(data.assignees, ['Влад', 'Оля']);
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Влад', 'Оля']);
   assert.equal(data.trackId, 'A', 'trackId не трогается');
 
   await page.keyboard.press('Control+KeyZ');
   assert.deepEqual(await sectionOrder(page, 'Ася'), ['multi']);
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Ася', 'Влад']);
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася', 'Влад']);
 });
 
 test('бросок на прежнюю позицию в своей секции не создаёт undo-точку', async (t) => {
@@ -93,8 +93,8 @@ test('бросок на прежнюю позицию в своей секции
   await dragToSection(page, 'multi', 'Ася', 'Ася');
   await dragToSection(page, 'single', 'Оля', 'Ася'); // Реальное изменение.
   await page.keyboard.press('Control+KeyZ');
-  assert.deepEqual((await stored(page, 'single')).assignees, ['Оля'], 'undo откатывает реальное изменение, а не no-op');
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Ася', 'Влад']);
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Оля'], 'undo откатывает реальное изменение, а не no-op');
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася', 'Влад']);
 });
 
 test('бросок на «Без …»: единственное значение чистит поле целиком', async (t) => {
@@ -103,11 +103,11 @@ test('бросок на «Без …»: единственное значени�
   await page.locator('[data-section-id]').first().waitFor();
 
   await dragToSection(page, 'single', 'Оля', 'none');
-  assert.equal((await stored(page, 'single')).assignees, undefined);
+  assert.equal(await storedAssigneeNames(page, 'single'), undefined);
   assert.deepEqual(await sectionOrder(page, 'none'), ['none', 'single']);
 
   await dragToSection(page, 'multi', 'Влад', 'none');
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Ася'], 'при нескольких значениях удаляется только инстанс');
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася'], 'при нескольких значениях удаляется только инстанс');
   assert.deepEqual(await sectionOrder(page, 'none'), ['none', 'single']);
 });
 
@@ -117,18 +117,18 @@ test('бросок на секцию, где задача уже есть, то�
   await page.locator('[data-section-id]').first().waitFor();
 
   await dragToSection(page, 'multi', 'Ася', 'Влад');
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Влад']);
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Влад']);
   assert.deepEqual(await sectionOrder(page, 'Влад'), ['multi'], 'оставшийся инстанс не двигается');
 
   await page.keyboard.press('Control+KeyZ');
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Ася', 'Влад']);
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася', 'Влад']);
 });
 
 test('чипы применяют разрез сразу, персистятся и не создают undo; Shift+C циклит разрезы', async (t) => {
   const page = await setup(t);
   await switchCut(page, 'Исполнители');
   assert.equal(await page.evaluate(() => localStorage.getItem('dk_cut')), 'assignee');
-  assert.ok(await page.locator('[data-section-id="Ася"]').count());
+  assert.ok(await page.locator('[data-section-id="assignee:asya"]').count());
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-section-id]').first().waitFor();
@@ -202,13 +202,13 @@ test('команд-драг в разрезе исполнителей: пилю
   await page.locator('[data-section-id]').first().waitFor();
 
   await cmdDragToSection(page, 'single', 'Оля', 'Дима', { pillText: 'Добавить исполнителя: Дима' });
-  assert.deepEqual((await stored(page, 'single')).assignees, ['Оля', 'Дима'], 'существующее значение сохранено, цель добавлена');
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Оля', 'Дима'], 'существующее значение сохранено, цель добавлена');
   assert.deepEqual(await sectionOrder(page, 'Оля'), ['single'], 'задача остаётся в своей секции');
   assert.deepEqual(await sectionOrder(page, 'Дима'), ['single'], 'и появляется в секции цели');
   assert.deepEqual(await sectionOrder(page, 'none'), ['none'], 'физического переноса нет');
 
   await page.keyboard.press('Control+KeyZ');
-  assert.deepEqual((await stored(page, 'single')).assignees, ['Оля'], 'undo откатывает добавление');
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Оля'], 'undo откатывает добавление');
 });
 
 test('команд-драг над «Без …»: пилюля скрыта, бросок — no-op', async (t) => {
@@ -217,7 +217,7 @@ test('команд-драг над «Без …»: пилюля скрыта, б
   await page.locator('[data-section-id]').first().waitFor();
 
   await cmdDragToSection(page, 'single', 'Оля', 'none', { expectPill: false });
-  assert.deepEqual((await stored(page, 'single')).assignees, ['Оля'], 'поле не меняется');
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Оля'], 'поле не меняется');
 });
 
 test('команд-драг значения, которое уже есть, — no-op без undo-точки', async (t) => {
@@ -226,11 +226,11 @@ test('команд-драг значения, которое уже есть, �
   await page.locator('[data-section-id]').first().waitFor();
 
   await cmdDragToSection(page, 'multi', 'Ася', 'Ася', {});
-  assert.deepEqual((await stored(page, 'multi')).assignees, ['Ася', 'Влад'], 'поле не меняется');
+  assert.deepEqual(await storedAssigneeNames(page, 'multi'), ['Ася', 'Влад'], 'поле не меняется');
 
   await cmdDragToSection(page, 'single', 'Оля', 'Ася', {}); // Реальное добавление.
   await page.keyboard.press('Control+KeyZ');
-  assert.deepEqual((await stored(page, 'single')).assignees, ['Оля'], 'undo откатывает реальное добавление, а не предшествующий no-op');
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Оля'], 'undo откатывает реальное добавление, а не предшествующий no-op');
 });
 
 test('команд-драг в разрезе тегов: пилюля «Добавить тэг», каноническое написание', async (t) => {
@@ -251,7 +251,7 @@ test('выключенный свитч «Добавлять с зажатым �
 
   await cmdDragToSection(page, 'single', 'Оля', 'Дима', { expectPill: false });
   const data = await stored(page, 'single');
-  assert.deepEqual(data.assignees, ['Дима'], 'обычная смена значения: источник удалён');
+  assert.deepEqual(await storedAssigneeNames(page, 'single'), ['Дима'], 'обычная смена значения: источник удалён');
   assert.deepEqual(await sectionOrder(page, 'Оля'), [], 'физический перенос случился');
 });
 
@@ -290,7 +290,7 @@ test('создание из секции предустанавливает ис
   await switchCut(page, 'Исполнители');
   await page.locator('[data-section-id]').first().waitFor();
 
-  await page.locator('[data-section-id="Оля"] .track__add-task').click();
+  await page.locator('[data-section-id="assignee:olya"] .track__add-task').click();
   const modal = page.locator('.modal-wrapper--open');
   await modal.waitFor();
   const label = (await modal.locator('.assignee-select__label').allTextContents()).join('');
@@ -299,7 +299,7 @@ test('создание из секции предустанавливает ис
   await modal.locator('button[type="submit"]').click();
   await modal.waitFor({ state: 'detached' });
   const created = (await readStoredBoard(page)).tasks.find((task) => task.title === 'от Оли');
-  assert.deepEqual(created.assignees, ['Оля']);
+  assert.deepEqual(await storedAssigneeNames(page, created.id), ['Оля']);
   assert.equal(created.trackId, 'A', 'трек-приёмник — первый активный трек');
 });
 
@@ -319,19 +319,30 @@ test('создание из секции тегов предустанавлив
   assert.deepEqual(created.tags, ['Релиз'], 'каноническое написание из заголовка секции');
 });
 
-test('меню шапки секции (три точки и ПКМ): добавление задачи и сортировка, без буфера обмена', async (t) => {
+test('меню шапки секции исполнителя — зеркало трекового: буфер, правка, дубль, архив', async (t) => {
   const page = await setup(t, { tasks: tintTasks });
   await switchCut(page, 'Исполнители');
   await page.locator('[data-section-id]').first().waitFor();
 
-  // Ховер открывает меню с двумя пунктами.
-  await page.locator('[data-section-id="Ася"] .track-header__menu-btn').hover();
-  const popover = page.locator('[data-section-id="Ася"] .track-menu__popover');
+  // Ховер открывает меню сущности: у секции с двумя задачами есть сортировка.
+  await page.locator('[data-section-id="assignee:asya"] .track-header__menu-btn').hover();
+  const popover = page.locator('[data-section-id="assignee:asya"] .track-menu__popover');
   await popover.waitFor();
   const labels = await popover.locator('.track-menu__item-label').allTextContents();
-  assert.deepEqual(labels, ['Добавить задачу', 'Сортировать'], 'пункты секционного меню');
-  const popoverText = await popover.textContent();
-  assert.equal(popoverText.includes('Вырезать'), false, 'буфера обмена в меню секции нет');
+  assert.deepEqual(labels, [
+    'Добавить задачу',
+    'Вырезать задачи',
+    'Копировать задачи',
+    'Вставить задачи',
+    'Редактировать',
+    'Дублировать',
+    'Снять исполнителя',
+    'Сортировать',
+    'Архивировать задачи',
+    'Архивировать исполнителя',
+  ], 'пункты меню секции-сущности');
+  // Буфер пуст — вставка задизейблена.
+  assert.equal(await popover.locator('.track-menu__item:has-text("Вставить задачи")').isDisabled(), true, 'вставка без буфера задизейблена');
 
   // Пункт сортировки раскрывает флайаут.
   await popover.locator('.track-menu__item:has-text("Сортировать")').hover();
@@ -339,11 +350,21 @@ test('меню шапки секции (три точки и ПКМ): добав
   await page.keyboard.press('Escape');
 
   // ПКМ по шапке секции открывает то же меню около курсора.
-  await page.locator('[data-section-id="Влад"] .track__name').click({ button: 'right' });
+  await page.locator('[data-section-id="assignee:vlad"] .track__name').click({ button: 'right' });
   const ctx = page.locator('.track-context-menu');
   await ctx.waitFor();
   const ctxLabels = await ctx.locator('.track-menu__item-label').allTextContents();
-  assert.deepEqual(ctxLabels, ['Добавить задачу'], 'у секции с одной задачей сортировки нет');
+  assert.deepEqual(ctxLabels, [
+    'Добавить задачу',
+    'Вырезать задачи',
+    'Копировать задачи',
+    'Вставить задачи',
+    'Редактировать',
+    'Дублировать',
+    'Снять исполнителя',
+    'Архивировать задачи',
+    'Архивировать исполнителя',
+  ], 'у секции с одной задачей сортировки нет');
   await page.keyboard.press('Escape');
 });
 
@@ -445,7 +466,7 @@ test('исключение трека из разрезов: свитч в мо�
   assert.deepEqual(await sectionOrder(page, 'Ася'), [], 'задачи исключённого трека не выводятся');
   assert.deepEqual(await sectionOrder(page, 'Оля'), ['e2'], 'задачи остальных треков на месте');
   assert.deepEqual(
-    await page.locator('[data-section-id="Ася"] .track-header__count').allTextContents(),
+    await page.locator('[data-section-id="assignee:asya"] .track-header__count').allTextContents(),
     [],
     'счётчик секции пуст',
   );
@@ -533,7 +554,7 @@ test('настройка «Показывать пустые треки в ра�
   await switchCut(page, 'Исполнители');
   await page.locator('[data-section-id]').first().waitFor();
   // По умолчанию настройка включена: пустая секция Димы видна.
-  assert.ok(await page.locator('[data-section-id="Дима"]').count(), 'пустая секция видна по умолчанию');
+  assert.ok(await page.locator('[data-section-id="assignee:dima"]').count(), 'пустая секция видна по умолчанию');
 
   // Выключаем настройку в модалке — применяется сразу, без перезагрузки.
   await page.locator('button[aria-label="Меню пользователя"]').click();
@@ -542,8 +563,8 @@ test('настройка «Показывать пустые треки в ра�
   await page.keyboard.press('Escape');
   await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
 
-  assert.equal(await page.locator('[data-section-id="Дима"]').count(), 0, 'пустая секция скрыта');
-  assert.ok(await page.locator('[data-section-id="Ася"]').count(), 'секция с задачами видна');
+  assert.equal(await page.locator('[data-section-id="assignee:dima"]').count(), 0, 'пустая секция скрыта');
+  assert.ok(await page.locator('[data-section-id="assignee:asya"]').count(), 'секция с задачами видна');
   assert.deepEqual(await sectionOrder(page, 'none'), ['none'], '«Без …» видима, пока в ней есть задачи');
   assert.equal(
     await page.evaluate(() => localStorage.getItem('dk_show_empty_cut_sections')),
@@ -562,7 +583,7 @@ test('настройка «Показывать пустые треки в ра�
   await page.locator('#js-checkbox-show-empty-cuts').click();
   await page.keyboard.press('Escape');
   await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
-  assert.ok(await page.locator('[data-section-id="Дима"]').count(), 'пустая секция возвращается');
+  assert.ok(await page.locator('[data-section-id="assignee:dima"]').count(), 'пустая секция возвращается');
 });
 
 test('наложенный скроллбар: высота треков не прыгает при появлении и пропадании переполнения', async (t) => {

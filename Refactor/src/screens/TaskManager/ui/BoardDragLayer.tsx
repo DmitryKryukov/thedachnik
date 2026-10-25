@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Track } from '../../../components/Track/Track';
+import { Separator } from '../../../components/Column/Separator';
 import { TaskCard } from '../../../components/TaskList/TaskCard';
 import { TaskSection } from '../../../components/TaskList/TaskSection';
 import { syncMergeGhost } from '../../../hooks/useTaskDrag';
-import type { Assignee } from '../../../types/task';
-import { assigneeSectionColor } from '../../../utils/assigneeAvatars';
-import { CUT_NONE_KEY, tagSectionKey } from '../../../utils/taskCuts';
+import { CUT_NONE_KEY, assigneeSectionKey, tagSectionKey, typeSectionKey, assigneeSectionValue,
+  tagSectionValue, typeSectionValue, isSeparatorSectionKey, separatorSectionKey } from '../../../utils/taskCuts';
 import { useTranslation } from '../../../i18n/LangContext';
 import type { BoardState } from '../../../domain/board/types';
 import type { BoardView } from '../model/useBoardView';
 import type { BoardDragApi } from '../model/useBoardDrag';
+import type { TaskCut } from '../../../types/task';
 
 interface Props { state: BoardState; view: BoardView; dragApi: BoardDragApi }
 
@@ -23,6 +24,8 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
     cmdAddSectionId: cmdAddSectionIdRaw } = dragApi.taskDrag;
   const { drag: trackDrag, ghostRef: trackGhostRef } = dragApi.trackDrag;
   const { drag: tagDrag, ghostRef: tagGhostRef } = dragApi.tagDrag;
+  const { drag: typeDrag, ghostRef: typeGhostRef } = dragApi.typeDrag;
+  const { drag: assigneeDrag, ghostRef: assigneeGhostRef } = dragApi.assigneeDrag;
   const taskSourceTrack = drag
     ? tracks.find((track) => track.id === drag.task.trackId)
     : undefined;
@@ -31,22 +34,47 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
     : undefined;
   // Тинт госта повторяет оттенок колонки под курсором — как в разрезе
   // «по трекам» (цвет трека-цели с фолбэком на трек-источник), так и в
-  // альтернативных: цветной считается секция под курсором (именованные
-  // секции исполнителей), вне её гост красится цветом секции-источника
-  // инстанса; нейтральные значения остаются на базовом фоне.
+  // альтернативных: цветной считается сущность под курсором (секция-
+  // цель), вне её гост красится цветом секции-источника инстанса;
+  // нейтральные значения остаются на базовом фоне.
+  // Цвет сущности секции в альтернативном разрезе: у исполнителей ключ
+  // кодирует id, у тегов и типов — имя (сверка без учёта регистра,
+  // написание в ключе сложено по lowercase). Линии значений не имеют:
+  // sep:-ключи цвета не находят — дроп на линию остаётся нейтральным.
+  const sectionEntityColor = (sectionCut: TaskCut, sectionKey: string | null | undefined) => {
+    if (!sectionKey || sectionKey === CUT_NONE_KEY || isSeparatorSectionKey(sectionKey)) return undefined;
+    if (sectionCut === 'assignee') {
+      const id = assigneeSectionValue(sectionKey);
+      return state.assignees?.find((assignee) => assignee.id === id)?.color;
+    }
+    if (sectionCut === 'tag') {
+      const folded = tagSectionValue(sectionKey).toLowerCase();
+      return state.tags.find((tag) => !tag.separator && tag.name.toLowerCase() === folded)?.color;
+    }
+    if (sectionCut === 'type') {
+      const folded = typeSectionValue(sectionKey).toLowerCase();
+      return state.types.find((type) => !type.separator && type.name.toLowerCase() === folded)?.color;
+    }
+    return undefined;
+  };
   const taskGhostTrackId =
     cut === 'track'
       ? taskTargetTrack
         ? taskTargetTrack.color
         : taskSourceTrack?.color
       : undefined;
+  // Тинт в альтернативном разрезе: цветной считается сущность под
+  // курсором (секция-цель), вне её гост красится цветом секции-источника
+  // инстанса; дефолтные значения красят гост дефолтным серым — так же,
+  // как в ленте треков. Как и в треках (targetTrack ? color : source),
+  // если секция-цель есть, её цвет используется напрямую — даже когда он
+  // дефолтный (undefined → placeholder); на цвет источника падаем только
+  // вне какой-либо секции (под курсором пустота/межколонье).
   const taskGhostSectionColor =
-    cut === 'assignee' && drag
-      ? (targetSectionId && targetSectionId in assigneeSectionColor
-          ? assigneeSectionColor[targetSectionId as Assignee]
-          : drag.sourceSectionKey && drag.sourceSectionKey in assigneeSectionColor
-            ? assigneeSectionColor[drag.sourceSectionKey as Assignee]
-            : undefined)
+    cut !== 'track' && drag
+      ? (targetSectionId != null
+          ? sectionEntityColor(cut, targetSectionId)
+          : sectionEntityColor(cut, drag.sourceSectionKey))
       : undefined;
   const taskGhostColor = taskGhostTrackId ?? taskGhostSectionColor;
 
@@ -152,14 +180,12 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             className="drag-task-backdrop"
             style={
               taskGhostColor
-                ? {
-                    ['--track-color' as string]: `var(--track-${taskGhostColor})`,
-                  }
-                : undefined
+                ? { ['--track-color' as string]: `var(--track-${taskGhostColor})` }
+                : { ['--track-color' as string]: 'var(--track-placeholder)' }
             }
           >
             <div className="task task--drag-source">
-              <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} tags={view.tags} />
+              <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} tags={view.tags} types={view.types} assignees={view.assignees} />
             </div>
           </div>
         </div>
@@ -184,16 +210,14 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
                 className={`drag-task-backdrop ${mergeStackClass}`}
                 style={
                   taskGhostColor
-                    ? {
-                        ['--track-color' as string]: `var(--track-${taskGhostColor})`,
-                      }
-                    : undefined
+                    ? { ['--track-color' as string]: `var(--track-${taskGhostColor})` }
+                    : { ['--track-color' as string]: 'var(--track-placeholder)' }
                 }
               >
                 <div className="task">
                   <TaskCard task={mergeTargetTask}
                     track={cut !== 'track' ? tracks.find((track) => track.id === mergeTargetTask.trackId) : undefined}
-                    tags={view.tags} />
+                    tags={view.tags} types={view.types} assignees={view.assignees} />
                 </div>
               </div>
             </div>,
@@ -236,12 +260,27 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
               trackDrag.maxHeight != null
                 ? `${trackDrag.maxHeight}px`
                 : undefined,
+            ['--track-ghost-min-height' as string]:
+              trackDrag.minHeight != null
+                ? `${trackDrag.minHeight}px`
+                : undefined,
           }}
         >
+          {trackDrag.entity.separator ? (
+            // Гост линии — копия как есть: интерактивности нет, точки
+            // скрывает их ховер-семантика (без ховера их не видно).
+            <Separator
+              id={trackDrag.entity.id}
+              name={trackDrag.entity.name}
+              onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
+              onPointerDown={() => {}}
+            />
+          ) : (
           <Track
             track={trackDrag.entity}
             tasks={tasksByTrack.get(trackDrag.entity.id) ?? []}
             taskCount={totalTasksByTrack.get(trackDrag.entity.id) ?? 0}
+            tags={view.tags} types={view.types} assignees={view.assignees}
             emptyMessage={emptyMessage}
             isDropTarget={false}
             isDragSource={false}
@@ -261,13 +300,45 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             onArchiveTrack={() => {}}
             onArchiveTasks={() => {}}
           />
+          )}
         </div>
       )}
       {tagDrag && (() => {
         // Гост колонки тега — бокс-копия секции: те же задачи и счётчик,
-        // никакой интерактивности. Ключ секции кодирует имя тега.
-        const key = tagSectionKey(tagDrag.entity.name);
+        // никакой интерактивности. Ключ секции кодирует имя тега; ключ
+        // линии кодирует её id.
+        const key = tagDrag.entity.separator
+          ? separatorSectionKey(tagDrag.entity.id!)
+          : tagSectionKey(tagDrag.entity.name);
         const section = cutSections.find((item) => item.key === key);
+        if (tagDrag.entity.separator) {
+          return (
+            <div
+              ref={tagGhostRef}
+              className="drag-ghost drag-ghost--track"
+              style={{
+                width: tagDrag.width,
+                left: tagDrag.x - tagDrag.offsetX,
+                top: tagDrag.y - tagDrag.offsetY,
+                ['--track-ghost-max-height' as string]:
+                  tagDrag.maxHeight != null
+                    ? `${tagDrag.maxHeight}px`
+                    : undefined,
+                ['--track-ghost-min-height' as string]:
+                  tagDrag.minHeight != null
+                    ? `${tagDrag.minHeight}px`
+                    : undefined,
+              }}
+            >
+              <Separator
+                id={tagDrag.entity.id!}
+                name={tagDrag.entity.name}
+                onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
+                onPointerDown={() => {}}
+              />
+            </div>
+          );
+        }
         if (!section) return null;
         return (
           <div
@@ -281,12 +352,166 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
                 tagDrag.maxHeight != null
                   ? `${tagDrag.maxHeight}px`
                   : undefined,
+              ['--track-ghost-min-height' as string]:
+                tagDrag.minHeight != null
+                  ? `${tagDrag.minHeight}px`
+                  : undefined,
             }}
           >
             <TaskSection
               cut="tag"
               section={section}
               tag={tagDrag.entity}
+              types={view.types} assignees={view.assignees}
+              tracks={view.activeTracks}
+              tasks={cutInstances.get(key) ?? []}
+              taskCount={cutTotals.get(key) ?? 0}
+              emptyMessage={emptyMessage}
+              isDropTarget={false}
+              draggingTaskId={null}
+              onAddTask={() => {}}
+              onSortSection={() => {}}
+              onEdit={() => {}}
+              onToggleStatus={() => {}}
+              onCardPointerDown={() => {}}
+              onTaskContextMenu={() => {}}
+            />
+          </div>
+        );
+      })()}
+      {typeDrag && (() => {
+        // Гост колонки типа — бокс-копия секции: те же задачи и счётчик,
+        // никакой интерактивности. Ключ секции кодирует имя типа; ключ
+        // линии кодирует её id.
+        const key = typeDrag.entity.separator
+          ? separatorSectionKey(typeDrag.entity.id!)
+          : typeSectionKey(typeDrag.entity.name);
+        const section = cutSections.find((item) => item.key === key);
+        if (typeDrag.entity.separator) {
+          return (
+            <div
+              ref={typeGhostRef}
+              className="drag-ghost drag-ghost--track"
+              style={{
+                width: typeDrag.width,
+                left: typeDrag.x - typeDrag.offsetX,
+                top: typeDrag.y - typeDrag.offsetY,
+                ['--track-ghost-max-height' as string]:
+                  typeDrag.maxHeight != null
+                    ? `${typeDrag.maxHeight}px`
+                    : undefined,
+                ['--track-ghost-min-height' as string]:
+                  typeDrag.minHeight != null
+                    ? `${typeDrag.minHeight}px`
+                    : undefined,
+              }}
+            >
+              <Separator
+                id={typeDrag.entity.id!}
+                name={typeDrag.entity.name}
+                onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
+                onPointerDown={() => {}}
+              />
+            </div>
+          );
+        }
+        if (!section) return null;
+        return (
+          <div
+            ref={typeGhostRef}
+            className="drag-ghost drag-ghost--track"
+            style={{
+              width: typeDrag.width,
+              left: typeDrag.x - typeDrag.offsetX,
+              top: typeDrag.y - typeDrag.offsetY,
+              ['--track-ghost-max-height' as string]:
+                typeDrag.maxHeight != null
+                  ? `${typeDrag.maxHeight}px`
+                  : undefined,
+              ['--track-ghost-min-height' as string]:
+                typeDrag.minHeight != null
+                  ? `${typeDrag.minHeight}px`
+                  : undefined,
+            }}
+          >
+            <TaskSection
+              cut="type"
+              section={section}
+              type={typeDrag.entity}
+              types={view.types} assignees={view.assignees}
+              tracks={view.activeTracks}
+              tasks={cutInstances.get(key) ?? []}
+              taskCount={cutTotals.get(key) ?? 0}
+              emptyMessage={emptyMessage}
+              isDropTarget={false}
+              draggingTaskId={null}
+              onAddTask={() => {}}
+              onSortSection={() => {}}
+              onEdit={() => {}}
+              onToggleStatus={() => {}}
+              onCardPointerDown={() => {}}
+              onTaskContextMenu={() => {}}
+            />
+          </div>
+        );
+      })()}
+      {assigneeDrag && (() => {
+        // Гост колонки исполнителя — бокс-копия секции: те же задачи и
+        // счётчик, никакой интерактивности. Ключ секции кодирует id.
+        const key = assigneeSectionKey(assigneeDrag.entity.id);
+        const section = cutSections.find((item) => item.key === key);
+        if (assigneeDrag.entity.separator) {
+          return (
+            <div
+              ref={assigneeGhostRef}
+              className="drag-ghost drag-ghost--track"
+              style={{
+                width: assigneeDrag.width,
+                left: assigneeDrag.x - assigneeDrag.offsetX,
+                top: assigneeDrag.y - assigneeDrag.offsetY,
+                ['--track-ghost-max-height' as string]:
+                  assigneeDrag.maxHeight != null
+                    ? `${assigneeDrag.maxHeight}px`
+                    : undefined,
+                ['--track-ghost-min-height' as string]:
+                  assigneeDrag.minHeight != null
+                    ? `${assigneeDrag.minHeight}px`
+                    : undefined,
+              }}
+            >
+              <Separator
+                id={assigneeDrag.entity.id}
+                name={assigneeDrag.entity.name}
+                onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
+                onPointerDown={() => {}}
+              />
+            </div>
+          );
+        }
+        if (!section) return null;
+        return (
+          <div
+            ref={assigneeGhostRef}
+            className="drag-ghost drag-ghost--track"
+            style={{
+              width: assigneeDrag.width,
+              left: assigneeDrag.x - assigneeDrag.offsetX,
+              top: assigneeDrag.y - assigneeDrag.offsetY,
+              ['--track-ghost-max-height' as string]:
+                assigneeDrag.maxHeight != null
+                  ? `${assigneeDrag.maxHeight}px`
+                  : undefined,
+              ['--track-ghost-min-height' as string]:
+                assigneeDrag.minHeight != null
+                  ? `${assigneeDrag.minHeight}px`
+                  : undefined,
+            }}
+          >
+            <TaskSection
+              cut="assignee"
+              section={section}
+              assignee={assigneeDrag.entity}
+              types={view.types} assignees={view.assignees}
               tracks={view.activeTracks}
               tasks={cutInstances.get(key) ?? []}
               taskCount={cutTotals.get(key) ?? 0}

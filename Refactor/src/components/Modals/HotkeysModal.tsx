@@ -44,8 +44,6 @@ const HOTKEY_SECTIONS: HotkeySection[] = [
   {
     titleKey: 'hotkeys.board',
     items: [
-      { type: 'row', labelKey: 'hotkeys.newTrack', keys: ['shift', 't'] },
-      { type: 'divider' },
       { type: 'row', labelKey: 'hotkeys.newTask', keys: ['shift', 'n'] },
       { type: 'divider' },
       { type: 'row', labelKey: 'hotkeys.search', keys: ['/'] },
@@ -66,11 +64,14 @@ const HOTKEY_SECTIONS: HotkeySection[] = [
     ],
   },
   {
-    // Разрезы: переключение видов, скрытие завершённых и команд-драг,
-    // добавляющий значение секции к задаче в разрезах исполнителей/тегов.
+    // Разрезы: переключение видов, скрытие завершённых, команд-драг,
+    // добавляющий значение секции к задаче в разрезах исполнителей/тегов,
+    // и контекстный Shift+T — новая колонка активного разреза.
     titleKey: 'hotkeys.cuts',
     items: [
       { type: 'row', labelKey: 'hotkeys.cutCycle', keys: ['shift', 'c'] },
+      { type: 'divider' },
+      { type: 'row', labelKey: 'hotkeys.newCutColumn', keys: ['shift', 't'] },
       { type: 'divider' },
       { type: 'row', labelKey: 'hotkeys.hideCompleted', keys: ['shift', 'h'] },
       { type: 'divider' },

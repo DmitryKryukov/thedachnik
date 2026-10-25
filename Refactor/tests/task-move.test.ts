@@ -15,7 +15,7 @@ function ids(tasks: ITask[], trackId: string) {
 }
 
 function board(tasks: ITask[], tracks = [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }]): BoardState {
-  return { tracks, tasks, tags: [] };
+  return { tracks, tasks, tags: [], types: [], assignees: [] };
 }
 
 function draft(fields: Partial<TaskDraft> = {}): TaskDraft {

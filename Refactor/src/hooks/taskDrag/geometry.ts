@@ -30,11 +30,13 @@ export function rotationAngle(dx: number): number {
 
 
 // Колонка ленты под курсором: трек (data-track-id) в разрезе «по трекам»
-// или секция альтернативного разреза (data-section-id). Если точка между
-// колонками — ближайшая по горизонтали.
+// или секция альтернативного разреза (data-section-id). Линия-сепаратор
+// (data-separator-id) тоже колонка: у неё нет ни trackId, ни sectionId,
+// поэтому дроп задач на линию честно даёт no-op, а не проваливается в
+// ближайшую колонку. Если точка между колонками — ближайшая по горизонтали.
 export function findColumnElementAtPoint(x: number, y: number): HTMLElement | null {
   const elements = document.querySelector('[data-board-columns]')?.querySelectorAll<HTMLElement>(
-    '[data-track-id], [data-section-id]',
+    '[data-track-id], [data-section-id], [data-separator-id]',
   ) ?? [];
   let best: HTMLElement | null = null;
   let bestDistance = Infinity;

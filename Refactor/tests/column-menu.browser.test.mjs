@@ -80,14 +80,26 @@ for (const theme of ['light', 'dark']) {
     await menu.waitFor({ state: 'detached' });
   });
 
-  test(`sections reuse dismissal without acquiring track clipboard actions: ${theme}`, async (t) => {
+  test(`sections reuse dismissal and sort flyout like track menus: ${theme}`, async (t) => {
     const page = await setup(t, { theme });
     await page.locator('.main-header__cut-set label:has-text("Исполнители")').click();
     const section = page.locator('[data-section-id]').filter({ has: page.locator('.track__name', { hasText: 'Ася' }) });
     await section.locator('.track__name').click({ button: 'right' });
     const menu = section.locator('.track-context-menu');
     await menu.waitFor();
-    assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), ['Добавить задачу', 'Сортировать']);
+    // Секция исполнителя — сущность: меню зеркалит трековое целиком.
+    assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), [
+      'Добавить задачу',
+      'Вырезать задачи',
+      'Копировать задачи',
+      'Вставить задачи',
+      'Редактировать',
+      'Дублировать',
+      'Снять исполнителя',
+      'Сортировать',
+      'Архивировать задачи',
+      'Архивировать исполнителя',
+    ]);
     await menu.locator('button:has-text("Сортировать")').hover();
     await page.locator('.track-sort-menu').waitFor();
     await page.mouse.move(1400, 950);

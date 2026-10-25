@@ -1,6 +1,8 @@
 import { DEFAULT_TASK_PRIORITY, type ITask } from '../../types/task';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
+import type { IType } from '../../types/type';
+import type { IAssignee } from '../../types/assignee';
 import type { BoardState } from './types';
 
 // Persisted entity data consists of primitives, records, arrays and Dates.
@@ -41,12 +43,30 @@ function sameTag(a: ITag, b: ITag): boolean {
   return a === b || sameData(normalized(a), normalized(b));
 }
 
+function sameType(a: IType, b: IType): boolean {
+  const normalized = (type: IType) => ({ ...type, completeOnAdd: !!type.completeOnAdd, archived: !!type.archived });
+  return a === b || sameData(normalized(a), normalized(b));
+}
+
+function sameAssignee(a: IAssignee, b: IAssignee): boolean {
+  const normalized = (assignee: IAssignee) => ({ ...assignee, archived: !!assignee.archived });
+  return a === b || sameData(normalized(a), normalized(b));
+}
+
 export function sameBoard(a: BoardState, b: BoardState): boolean {
+  // Дефолтные прочтения справочников: доскам без справочников из старых
+  // путей соответствуют пустые.
+  const aTags = a.tags ?? [], bTags = b.tags ?? [];
+  const aTypes = a.types ?? [], bTypes = b.types ?? [];
+  const aAssignees = a.assignees ?? [], bAssignees = b.assignees ?? [];
   return a === b || (a.tasks.length === b.tasks.length && a.tracks.length === b.tracks.length &&
-    a.tags.length === b.tags.length &&
+    aTags.length === bTags.length && aTypes.length === bTypes.length &&
+    aAssignees.length === bAssignees.length &&
     a.tasks.every((task, index) => sameTask(task, b.tasks[index])) &&
     a.tracks.every((track, index) => sameTrack(track, b.tracks[index])) &&
-    a.tags.every((tag, index) => sameTag(tag, b.tags[index])));
+    aTags.every((tag, index) => sameTag(tag, bTags[index])) &&
+    aTypes.every((type, index) => sameType(type, bTypes[index])) &&
+    aAssignees.every((assignee, index) => sameAssignee(assignee, bAssignees[index])));
 }
 
 export function isSameTaskOrder(a: ITask[], b: ITask[]): boolean {
