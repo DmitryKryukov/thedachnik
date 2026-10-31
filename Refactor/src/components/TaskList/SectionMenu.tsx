@@ -33,7 +33,7 @@ export function SectionMenu({
       <button
         type="button"
         className="track-menu__item"
-        onMouseEnter={onOpenEditTasks}
+        onMouseEnter={onOpenEditTasks} data-menu-cascade="edit"
         onClick={onOpenEditTasks}
       >
         <span className="track-menu__item-label">{t('menu.editTasks')}</span>
@@ -43,7 +43,7 @@ export function SectionMenu({
         <button
           type="button"
           className="track-menu__item"
-          onMouseEnter={onOpenMoveTasks}
+          onMouseEnter={onOpenMoveTasks} data-menu-cascade="move"
           onClick={onOpenMoveTasks}
         >
           <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
@@ -68,7 +68,7 @@ export function SectionMenu({
       {!isEmpty && taskCount > 1 && (
         <>
           <div className="track-menu__divider" aria-hidden="true" />
-          <button type="button" className="track-menu__item" onMouseEnter={onOpenSort} onClick={onOpenSort}>
+          <button type="button" className="track-menu__item" onMouseEnter={onOpenSort} data-menu-cascade="sort" onClick={onOpenSort}>
             <span className="track-menu__item-label">{t('track.sort')}</span>
             <IconChevronRight className="track-menu__item-icon icon-16" />
           </button>

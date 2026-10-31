@@ -113,20 +113,64 @@ test('«Перенести задачи» скрыт у пустой колон�
 });
 
 for (const theme of ['light', 'dark']) {
-  test(`sort child survives mouseleave, closes with its parent: ${theme}`, async (t) => {
+  test(`каскад сортировки: клин прицеливания держит, увод закрывает мгновенно: ${theme}`, async (t) => {
     const page = await setup(t, { theme });
     await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
-    await page.locator('.track-menu__item:has-text("Сортировать")').hover();
+    const sortItem = page.locator('.track-menu__item:has-text("Сортировать")');
+    await sortItem.hover();
     const child = page.locator('.track-sort-menu');
     await child.waitFor();
-    await page.mouse.move(1400, 950);
-    // Longer than the removed 150 ms close timer; this is the regression itself.
-    await page.waitForTimeout(300);
-    assert.equal(await child.count(), 1);
-    assert.equal(await page.locator('.track-menu__popover').count(), 1);
+    const item = await sortItem.boundingBox();
+    const box = await child.boundingBox();
+    // Ведём курсор из пункта в подменю через «треугольник прицеливания».
+    await page.mouse.move(item.x + item.width - 6, item.y + item.height / 2);
+    await page.mouse.move(box.x + 24, box.y + 24, { steps: 8 });
+    assert.equal(await child.count(), 1, 'клин прицеливания держит подменю открытым');
+    // Возвращаемся на пункт и ведём курсор по диагонали к нижней части
+    // подменю: путь соскользывает на соседние пункты, но треугольник
+    // (вершина — текущая позиция курсора) держит подменю открытым.
+    await sortItem.hover();
+    await page.mouse.move(box.x + 30, box.y + box.height - 40, { steps: 12 });
+    assert.equal(await child.count(), 1, 'диагональ к подменю не закрывает его');
+    // Возвращаемся на пункт и переводим на другой пункт первого уровня.
+    await sortItem.hover();
+    await page.locator('.track-menu__item:has-text("Архивировать задачи")').hover();
+    await page.waitForTimeout(50); // меньше любого таймера — закрытие мгновенное
+    assert.equal(await child.count(), 0, 'другой пункт первого уровня закрывает подменю');
+    // Снова открываем и уводим курсор строго вниз.
+    await sortItem.hover();
+    await child.waitFor();
+    await page.mouse.move(item.x + item.width / 2, item.y + item.height + 24, { steps: 4 });
+    await page.waitForTimeout(50);
+    assert.equal(await child.count(), 0, 'уход строго вниз закрывает подменю мгновенно');
+    assert.equal(await page.locator('.track-menu__popover').count(), 1, 'родительское меню остаётся открытым');
     await page.keyboard.press('Escape');
-    await child.waitFor({ state: 'detached' });
-    assert.equal(await page.locator('.track-menu__popover').count(), 0);
+    await page.locator('.track-menu__popover').waitFor({ state: 'detached' });
+  });
+
+  test(`каскад «Правка задач»: диагональ через соседний пункт не перехватывает подменю: ${theme}`, async (t) => {
+    const page = await setup(t, { theme });
+    await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
+    const editItem = page.locator('.track-menu__item:has-text("Правка задач")');
+    await editItem.hover();
+    const editMenu = page.locator('.track-edit-menu');
+    await editMenu.waitFor();
+    const item = await editItem.boundingBox();
+    const box = await editMenu.boundingBox();
+    // Диагональ из пункта к нижней части подменю проходит по соседнему
+    // пункту «Перенести задачи»: пока курсор внутри треугольника
+    // прицеливания, соседний пункт не перехватывает подменю.
+    await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+    await page.mouse.move(box.x + 30, box.y + box.height - 30, { steps: 12 });
+    assert.equal(await editMenu.count(), 1, 'диагональ к подменю не закрывает его');
+    assert.equal(await page.locator('.track-move-menu').count(), 0, 'соседний пункт не перехватывает подменю');
+    // Выход из треугольника строго вниз мгновенно закрывает подменю; если под
+    // курсором оказался соседний каскадный пункт, меню переключается на него.
+    await editItem.hover();
+    await page.mouse.move(item.x + item.width / 2, item.y + item.height + 24, { steps: 4 });
+    await page.waitForTimeout(50);
+    assert.equal(await editMenu.count(), 0, 'уход строго вниз закрывает подменю мгновенно');
+    assert.equal(await page.locator('.track-move-menu').count(), 1, 'меню переключилось на пункт под курсором');
   });
 
   test(`context and hover roots are mutually exclusive, including user menu: ${theme}`, async (t) => {
@@ -187,8 +231,9 @@ for (const theme of ['light', 'dark']) {
     await menu.locator('button:has-text("Сортировать")').hover();
     await page.locator('.track-sort-menu').waitFor();
     await page.mouse.move(1400, 950);
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator('.track-sort-menu').count(), 1);
+    await page.waitForTimeout(50); // меньше любого таймера — закрытие мгновенное
+    assert.equal(await page.locator('.track-sort-menu').count(), 0, 'увод мыши закрывает подменю');
+    assert.equal(await menu.count(), 1, 'контекстное меню остаётся открытым');
     await page.mouse.click(1400, 950);
     await menu.waitFor({ state: 'detached' });
     assert.equal(await page.locator('.track-sort-menu').count(), 0);

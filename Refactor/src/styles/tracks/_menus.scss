@@ -73,6 +73,10 @@
   display: flex;
 }
 
+// Каскадные подменю второго уровня (сортировка, «Правка задач»,
+// «Перенести задачи») появляются и исчезают мгновенно, без анимации —
+// намеренное исключение из единого изинга: переключение каскада должно
+// быть мгновенным, пока курсор движется по треугольнику прицеливания.
 .track-sort-menu__box {
   width: 240px;
   display: flex;
@@ -81,7 +85,6 @@
   border-radius: 16px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
   overflow-x: hidden;
-  animation: popover-in var(--ease-out-quint) 0.2s both;
 }
 
 .track-sort-menu__bridge {
@@ -118,7 +121,6 @@
   border-radius: 16px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
   overflow-x: hidden;
-  animation: popover-in var(--ease-out-quint) 0.2s both;
 }
 
 .track-edit-menu__bridge {
@@ -155,7 +157,6 @@
   border-radius: 16px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
   overflow-x: hidden;
-  animation: popover-in var(--ease-out-quint) 0.2s both;
 }
 
 .track-move-menu__bridge {

@@ -41,7 +41,7 @@ export function TrackMenu({
       <button
         type="button"
         className="track-menu__item"
-        onMouseEnter={onOpenEditTasks}
+        onMouseEnter={onOpenEditTasks} data-menu-cascade="edit"
         onClick={onOpenEditTasks}
       >
         <span className="track-menu__item-label">{t('menu.editTasks')}</span>
@@ -51,7 +51,7 @@ export function TrackMenu({
         <button
           type="button"
           className="track-menu__item"
-          onMouseEnter={onOpenMoveTasks}
+          onMouseEnter={onOpenMoveTasks} data-menu-cascade="move"
           onClick={onOpenMoveTasks}
         >
           <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
@@ -114,7 +114,7 @@ export function TrackMenu({
               <button
                 type="button"
                 className="track-menu__item"
-                onMouseEnter={onOpenSort}
+                onMouseEnter={onOpenSort} data-menu-cascade="sort"
                 onClick={onOpenSort}
               >
                 <span className="track-menu__item-label">{t('track.sort')}</span>
