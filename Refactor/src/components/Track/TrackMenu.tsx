@@ -13,13 +13,14 @@ interface TrackMenuProps {
   onAddTask: () => void;
   onEditTrack: (track: ITrack) => void;
   onDuplicateTrack: (track: ITrack) => void;
+  onExportColumn: (track: ITrack) => void;
   onArchiveTrack: (trackId: string) => void;
   onArchiveTasks: (trackId: string) => void;
 }
 
 export function TrackMenu({
   track, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditTrack,
-  onDuplicateTrack, onArchiveTrack, onArchiveTasks,
+  onDuplicateTrack, onExportColumn, onArchiveTrack, onArchiveTasks,
 }: TrackMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -79,6 +80,17 @@ export function TrackMenu({
         }}
       >
         <span className="track-menu__item-label">{t('track.duplicateTrack')}</span>
+      </button>
+      <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+      <button
+        type="button"
+        className="track-menu__item"
+        onClick={() => {
+          onClose();
+          onExportColumn(track);
+        }}
+      >
+        <span className="track-menu__item-label">{t('menu.exportColumn')}</span>
       </button>
       {isEmpty ? (
         <>

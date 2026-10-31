@@ -35,6 +35,7 @@ interface TrackProps {
   onHeaderPointerDown: (event: PointerEvent<HTMLElement>) => void;
   onEditTrack: (track: ITrack) => void;
   onDuplicateTrack: (track: ITrack) => void;
+  onExportColumn: (track: ITrack) => void;
   onCutTrackTasks: (track: ITrack) => void;
   onCopyTrackTasks: (track: ITrack) => void;
   onPasteTrackTasks: (track: ITrack) => void;
@@ -67,6 +68,7 @@ export function Track({
   onHeaderPointerDown,
   onEditTrack,
   onDuplicateTrack,
+  onExportColumn,
   onCutTrackTasks,
   onCopyTrackTasks,
   onPasteTrackTasks,
@@ -134,6 +136,7 @@ export function Track({
             onAddTask={onAddTask}
             onEditTrack={onEditTrack}
             onDuplicateTrack={onDuplicateTrack}
+            onExportColumn={onExportColumn}
             onArchiveTrack={onArchiveTrack}
             onArchiveTasks={onArchiveTasks}
           />

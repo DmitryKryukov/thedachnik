@@ -13,6 +13,7 @@ interface TagMenuProps {
   onAddTask: () => void;
   onEditTag: (tag: ITag) => void;
   onDuplicateTag: (tag: ITag) => void;
+  onExportColumn: (tag: ITag) => void;
   onStripTagTasks: (tag: ITag) => void;
   onArchiveTag: (tagName: string) => void;
   onArchiveTagTasks: (tagName: string) => void;
@@ -24,7 +25,7 @@ interface TagMenuProps {
 // весь тег.
 export function TagMenu({
   tag, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditTag,
-  onDuplicateTag, onStripTagTasks, onArchiveTag, onArchiveTagTasks,
+  onDuplicateTag, onExportColumn, onStripTagTasks, onArchiveTag, onArchiveTagTasks,
 }: TagMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -94,6 +95,17 @@ export function TagMenu({
         }}
       >
         <span className="track-menu__item-label">{t('tag.duplicateTag')}</span>
+      </button>
+      <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+      <button
+        type="button"
+        className="track-menu__item"
+        onClick={() => {
+          onClose();
+          onExportColumn(tag);
+        }}
+      >
+        <span className="track-menu__item-label">{t('menu.exportColumn')}</span>
       </button>
       {isEmpty ? (
         <>

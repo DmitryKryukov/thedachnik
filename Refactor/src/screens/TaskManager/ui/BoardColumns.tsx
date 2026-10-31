@@ -43,6 +43,10 @@ interface Props {
   onArchiveAssigneeTasks: (id: string) => void;
   onStripAssigneeTasks: (id: string) => void;
   onArchiveNoneTasks: (cut: TaskCut) => void;
+  /** Экспорт колонки: трек в ленте или сущность альтернативного разреза. */
+  onExportColumn: (kind: 'track' | 'tag' | 'type' | 'assignee', entityId: string) => void;
+  /** Экспорт колонки «Без …» альтернативного разреза (у трека её нет). */
+  onExportNone: (cut: TaskCut) => void;
   /** «Перенести задачи» колонки: перенос всех задач секции-источника в цель. */
   onMoveColumnTasks: (cut: TaskCut, source: CutSection, target: CutSection) => void;
 }
@@ -50,7 +54,8 @@ interface Props {
 export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, onContextMenu,
   onSortTrack, onSortSection, onArchiveTrack, onArchiveTasks, onArchiveTag, onArchiveTagTasks, onStripTagTasks,
   onArchiveType, onArchiveTypeTasks, onStripTypeTasks,
-  onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks, onMoveColumnTasks }: Props) {
+  onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks, onExportColumn, onExportNone,
+  onMoveColumnTasks }: Props) {
   const { t } = useTranslation();
   const scroller = useGrabScroll<HTMLDivElement>();
   const scrollbar = useTracksScrollbar(scroller.ref);
@@ -152,7 +157,8 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                 drag.trackDrag.startDrag(event, track);
               }}
               onEditTrack={(track) => { if (!drag.trackDrag.wasDragging()) dialogs.editTrack(track); }}
-              onDuplicateTrack={drag.duplicateTrack} onCutTrackTasks={clipboard.cutTrack}
+              onDuplicateTrack={drag.duplicateTrack} onExportColumn={(track) => onExportColumn('track', track.id)}
+              onCutTrackTasks={clipboard.cutTrack}
               onCopyTrackTasks={clipboard.copyTrack} onPasteTrackTasks={clipboard.pasteTrack} canPaste={clipboard.canPaste}
               onSortTrack={onSortTrack} onArchiveTrack={onArchiveTrack} onArchiveTasks={onArchiveTasks}
               moveTasks={buildMoveTasks({ key: track.id, title: track.name })}
@@ -197,14 +203,16 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
               const assignee = view.cut === 'assignee' && section.key !== CUT_NONE_KEY
                 ? view.assignees.find((item) => item.id === assigneeSectionValue(section.key))
                 : undefined;
-              // Колонка «Без …» в альтернативных разрезах получает буфер
-              // и архив задач: операции действуют на задачи без значения.
+              // Колонка «Без …» в альтернативных разрезах получает буфер,
+              // архив задач и экспорт колонки: операции действуют на
+              // задачи без значения.
               const noneMenu = view.cut === 'track' ? undefined : {
                 canPaste: clipboard.canPaste,
                 onCut: () => clipboard.cutNone(view.cut),
                 onCopy: () => clipboard.copyNone(view.cut),
                 onPaste: () => clipboard.pasteNone(view.cut),
                 onArchiveTasks: () => onArchiveNoneTasks(view.cut),
+                onExport: () => onExportNone(view.cut),
               };
               const isTypeDragSource = type ? drag.typeDrag.drag?.entity.name === type.name : false;
               const isAssigneeDragSource = assignee ? drag.assigneeDrag.drag?.entity.id === assignee.id : false;
@@ -266,6 +274,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                     onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditTag={dialogs.editTag} onDuplicateTag={drag.duplicateTag}
+                    onExportColumn={(item) => onExportColumn('tag', item.id ?? item.name)}
                     onStripTagTasks={(item) => onStripTagTasks(item.name)}
                     onArchiveTag={onArchiveTag} onArchiveTagTasks={onArchiveTagTasks} />
                 ) : type ? (controller) => (
@@ -275,6 +284,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                     onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditType={dialogs.editType} onDuplicateType={drag.duplicateType}
+                    onExportColumn={(item) => onExportColumn('type', item.id ?? item.name)}
                     onStripTypeTasks={(item) => onStripTypeTasks(item.name)}
                     onArchiveType={onArchiveType} onArchiveTypeTasks={onArchiveTypeTasks} />
                 ) : assignee ? (controller) => (
@@ -284,6 +294,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                     onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditAssignee={dialogs.editAssignee} onDuplicateAssignee={drag.duplicateAssignee}
+                    onExportColumn={(item) => onExportColumn('assignee', item.id)}
                     onStripAssigneeTasks={(item) => onStripAssigneeTasks(item.id)}
                     onArchiveAssignee={onArchiveAssignee} onArchiveAssigneeTasks={onArchiveAssigneeTasks} />
                 ) : undefined}

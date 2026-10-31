@@ -16,7 +16,7 @@ export type BoardUpdate = (board: BoardState) => BoardState;
 
 export type BoardOperation =
   | 'moveTask' | 'completeOnMove' | 'moveTrack' | 'duplicateTask'
-  | 'mergeTasks' | 'duplicateTrack' | 'importBoard' | 'createTask'
+  | 'mergeTasks' | 'duplicateTrack' | 'importBoard' | 'importTask' | 'importColumn' | 'createTask'
   | 'updateTask' | 'cutValue' | 'createTrack' | 'archiveTask'
   | 'toggleStatus' | 'cutTask' | 'pasteTask' | 'cutTasks' | 'pasteTasks'
   | 'renameTrack' | 'excludeTrackFromCuts' | 'sortTasks'

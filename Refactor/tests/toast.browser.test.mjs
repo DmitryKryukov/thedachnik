@@ -99,7 +99,7 @@ test('страница /notifications: все тосты в дизайне Figma
   await page.goto(new URL('notifications', page.url()).href, { waitUntil: 'domcontentloaded' });
   const items = page.locator('.notifications__item');
   await items.first().waitFor();
-  assert.equal(await items.count(), 48, 'в справочнике 48 тостов');
+  assert.equal(await items.count(), 50, 'в справочнике 50 тостов');
 
   const first = items.first();
   const num = first.locator('.notifications__num');
@@ -112,11 +112,11 @@ test('страница /notifications: все тосты в дизайне Figma
   assert.equal(await first.locator('.toast .notifications__num').count(), 0, 'номер не внутри тоста');
 
   const danger = [
-    [11, 'Не удалось импортировать доску', null],
-    [12, 'Не удалось импортировать доску', 'Версия файла не поддерживается'],
-    [13, 'Не удалось импортировать доску', 'В файле повторяются айдишники'],
-    [14, 'Не удалось импортировать доску', 'Задача ссылается на отсутствующий трек'],
-    [20, 'Что-то пошло не так', 'Изменения могут потеряться: экспортируйте их перед закрытием'],
+    [12, 'Не удалось импортировать доску', null],
+    [13, 'Не удалось импортировать доску', 'Версия файла не поддерживается'],
+    [14, 'Не удалось импортировать доску', 'В файле повторяются айдишники'],
+    [15, 'Не удалось импортировать доску', 'Задача ссылается на отсутствующий трек'],
+    [21, 'Что-то пошло не так', 'Изменения могут потеряться: экспортируйте их перед закрытием'],
   ];
   for (const [position, title, detail] of danger) {
     const item = items.nth(position - 1);

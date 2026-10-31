@@ -26,7 +26,7 @@ const EXCLUDED = new Set<TranslationKey>([
 ]);
 
 function kindFor(key: string): ToastKind {
-  if (key === 'toast.boardImported') return 'imported';
+  if (key === 'toast.boardImported' || key === 'toast.taskImported' || key === 'toast.columnImported') return 'imported';
   if (key === 'toast.archiveDeleted') return 'info';
   if (key === 'toast.tagShortcutsCreated' || key === 'toast.assigneeShortcutsCreated') return 'shortcut';
   if (/error|failed|goneWrong|noTasks/i.test(key)) return 'error';

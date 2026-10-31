@@ -126,6 +126,8 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
         }
       }}
       onStripAssigneeTasks={(id) => { if (board.execute(assigneeCommands.strip(id), 'stripAssignee')) showToast(t('toast.assigneeStripped'), { kind: 'stripped' }); }}
+      onExportColumn={transfer.exportColumn}
+      onExportNone={transfer.exportNone}
       onMoveColumnTasks={(cut, source, target) => {
         if (board.execute(taskCommands.moveColumn(cut, source, target), 'moveColumnTasks')) {
           showToast(t('toast.tasksMoved', { name: target.title }), { kind: 'moved' });
@@ -151,6 +153,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut !== 'type', onClose: focus.close,
         onEdit: withFocus((task) => dialogs.editTask(task, true)), onCopy: withFocus(clipboard.copyTask),
         onCut: withFocus(clipboard.cutTask), onPaste: withFocus(clipboard.pasteTask), onDuplicate: withFocus(drag.duplicateTask),
+        onExport: withFocus((task) => transfer.exportTask(task)),
         onArchive: withFocus((task) => {
           if (board.execute(taskCommands.archive(task.id), 'archiveTask')) { clipboard.remove(task.id); showToast(t('toast.taskArchived', { name: task.title }), { kind: 'archived' }); }
         }),

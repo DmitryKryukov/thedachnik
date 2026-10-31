@@ -292,6 +292,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             onHeaderPointerDown={() => {}}
             onEditTrack={() => {}}
             onDuplicateTrack={() => {}}
+            onExportColumn={() => {}}
             onCutTrackTasks={() => {}}
             onCopyTrackTasks={() => {}}
             onPasteTrackTasks={() => {}}

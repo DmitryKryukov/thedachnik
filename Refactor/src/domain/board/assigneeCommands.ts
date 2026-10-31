@@ -33,6 +33,25 @@ export function insertAssigneeAt(assignees: IAssignee[], assignee: IAssignee, in
   return next;
 }
 
+/**
+ * Гарантия «у исполнителя есть сущность»: ссылки задач идут по id, поэтому
+ * существующий переиспользуется, а отсутствующий создаётся копией
+ * источника (имя/цвет/портрет; идентичность — id, имена могут
+ * повторяться, числителя нет). Архивные и сепараторные источники
+ * не переносятся.
+ */
+export function ensureAssigneeEntities(board: BoardState, sources: readonly IAssignee[]): BoardState {
+  const existing = board.assignees ?? [];
+  const known = new Set(existing.map((item) => item.id));
+  const missing: IAssignee[] = [];
+  for (const source of sources) {
+    if (source.archived || source.separator || known.has(source.id)) continue;
+    known.add(source.id);
+    missing.push({ ...structuredClone(source) });
+  }
+  return missing.length ? { ...board, assignees: [...existing, ...missing] } : board;
+}
+
 export const assigneeCommands = {
   // Новый исполнитель задач не держит: дефис-имя делает его сепаратором.
   create: (assignee: IAssignee): BoardUpdate => (board) => {

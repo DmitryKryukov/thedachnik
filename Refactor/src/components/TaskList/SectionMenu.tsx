@@ -9,6 +9,7 @@ interface SectionMenuProps {
   onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
   onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
   onAddTask: () => void;
+  onExportColumn?: () => void;
   onArchiveTasks: () => void;
 }
 
@@ -18,7 +19,7 @@ interface SectionMenuProps {
 // кладёт копии без значения разреза. Архив сущности здесь невозможен —
 // последним пунктом стоит «Архивировать задачи».
 export function SectionMenu({
-  taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onArchiveTasks,
+  taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onExportColumn, onArchiveTasks,
 }: SectionMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -48,6 +49,21 @@ export function SectionMenu({
           <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
           <IconChevronRight className="track-menu__item-icon icon-16" />
         </button>
+      )}
+      {!isEmpty && onExportColumn && (
+        <>
+          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+          <button
+            type="button"
+            className="track-menu__item"
+            onClick={() => {
+              onClose();
+              onExportColumn();
+            }}
+          >
+            <span className="track-menu__item-label">{t('menu.exportColumn')}</span>
+          </button>
+        </>
       )}
       {!isEmpty && taskCount > 1 && (
         <>

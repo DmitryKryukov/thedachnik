@@ -43,9 +43,11 @@ export function uniqueTypeName(existing: readonly IType[], name: string): string
  * Гарантия «у типа есть сущность»: дополняет доску активными типами
  * с дефолтным оформлением для имён, которых ещё нет (буфер, импорт,
  * снимки посторонних файлов). Порядок и написание новых сущностей —
- * как в переданных именах.
+ * как в переданных именах. Необязательные `sources` несут оформление
+ * импортируемых сущностей: недостающий тип создаётся копией
+ * файла-источника, а не дефолтным.
  */
-export function ensureTypeEntities(board: BoardState, names: readonly string[]): BoardState {
+export function ensureTypeEntities(board: BoardState, names: readonly string[], sources?: readonly IType[]): BoardState {
   // Дефолтное прочтение справочника: доска без типов из старых путей —
   // пустой справочник. Сепараторы имя регулярной сущности не заменяют:
   // типы задач требуют обычную сущность, сепаратор задач не держит.
@@ -56,7 +58,8 @@ export function ensureTypeEntities(board: BoardState, names: readonly string[]):
     const folded = name.toLowerCase();
     if (!known.has(folded)) {
       known.add(folded);
-      missing.push({ name });
+      const source = sources?.find((item) => !item.archived && !item.separator && sameName(item.name, name));
+      missing.push(source ? { ...structuredClone(source) } : { name });
     }
   }
   return missing.length ? { ...board, types: [...existing, ...missing] } : board;

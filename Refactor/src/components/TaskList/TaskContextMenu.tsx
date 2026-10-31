@@ -21,6 +21,7 @@ interface TaskContextMenuProps {
   onCopy?: () => void;
   onPaste?: () => void;
   onDuplicate: () => void;
+  onExport: () => void;
   onArchive: () => void;
 }
 
@@ -34,6 +35,7 @@ export function TaskContextMenu({
   onCopy,
   onPaste,
   onDuplicate,
+  onExport,
   onArchive,
 }: TaskContextMenuProps) {
   const { t } = useTranslation();
@@ -72,6 +74,10 @@ export function TaskContextMenu({
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onEdit)}>
         <span className="task-context-menu__item-label">{t('taskMenu.edit')}</span>
         <IconPencilFill className="task-context-menu__item-icon icon-16" />
+      </button>
+      <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
+      <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onExport)}>
+        <span className="task-context-menu__item-label">{t('taskMenu.export')}</span>
       </button>
 
       <div className="task-context-menu__divider" aria-hidden="true" />

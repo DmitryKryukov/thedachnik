@@ -13,6 +13,16 @@ import { LEGACY_TYPE_NAMES, seedTypes } from './typeSeed';
 import { seedAssignees } from './assigneeSeed';
 export const BOARD_VERSION = 4;
 
+/**
+ * Вид фрагмента в файле: файл — тот же v4-снимок, но поле `fragment`
+ * задаёт семантику импорта. Отсутствие поля (и `board`) — замена доски
+ * целиком; остальные — добавление куска в текущую доску. Значение
+ * нормализуется при декоде и в состояние доски не попадает.
+ */
+export const BOARD_FRAGMENTS = ['board', 'track', 'tag', 'type', 'assignee', 'task', 'none'] as const;
+
+export type BoardFragment = (typeof BOARD_FRAGMENTS)[number];
+
 export interface BoardData {
   version: number;
   tracks: ITrack[];
@@ -20,6 +30,7 @@ export interface BoardData {
   tags: ITag[];
   types: IType[];
   assignees: IAssignee[];
+  fragment?: BoardFragment;
 }
 
 export interface BoardIssue {
@@ -30,7 +41,7 @@ export interface BoardIssue {
 }
 
 export type BoardParseResult =
-  | { ok: true; board: BoardData }
+  | { ok: true; board: BoardData; fragment: BoardFragment }
   | { ok: false; issues: BoardIssue[] };
 
 // Сущности тегов появились в версии 2. Файл версии 1 (и хранилище до
@@ -119,6 +130,13 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
   if (value.version !== undefined && value.version !== BOARD_VERSION &&
     value.version !== 1 && value.version !== 2 && value.version !== 3) {
     return { ok: false, issues: [{ code: 'version', path: 'version', message: 'Версия доски не поддерживается' }] };
+  }
+  // Вид фрагмента строгий: неизвестное значение — ошибка всего файла
+  // (all-or-nothing), а не молчаливая замена доски.
+  const rawFragment = value.fragment;
+  if (rawFragment !== undefined &&
+    (typeof rawFragment !== 'string' || !BOARD_FRAGMENTS.includes(rawFragment as BoardFragment))) {
+    return { ok: false, issues: [{ code: 'structure', path: 'fragment', message: 'Неизвестный вид фрагмента доски' }] };
   }
   const hasTagList = Array.isArray(value.tags);
   const hasTypeList = Array.isArray(value.types);
@@ -301,6 +319,7 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
   }
   return {
     ok: true,
+    fragment: (rawFragment as BoardFragment) ?? 'board',
     board: {
       version: BOARD_VERSION,
       tracks,

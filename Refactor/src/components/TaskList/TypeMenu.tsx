@@ -13,6 +13,7 @@ interface TypeMenuProps {
   onAddTask: () => void;
   onEditType: (type: IType) => void;
   onDuplicateType: (type: IType) => void;
+  onExportColumn: (type: IType) => void;
   onStripTypeTasks: (type: IType) => void;
   onArchiveType: (typeName: string) => void;
   onArchiveTypeTasks: (typeName: string) => void;
@@ -24,7 +25,7 @@ interface TypeMenuProps {
 // весь тип.
 export function TypeMenu({
   type, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditType,
-  onDuplicateType, onStripTypeTasks, onArchiveType, onArchiveTypeTasks,
+  onDuplicateType, onExportColumn, onStripTypeTasks, onArchiveType, onArchiveTypeTasks,
 }: TypeMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -94,6 +95,17 @@ export function TypeMenu({
         }}
       >
         <span className="track-menu__item-label">{t('type.duplicateType')}</span>
+      </button>
+      <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+      <button
+        type="button"
+        className="track-menu__item"
+        onClick={() => {
+          onClose();
+          onExportColumn(type);
+        }}
+      >
+        <span className="track-menu__item-label">{t('menu.exportColumn')}</span>
       </button>
       {isEmpty ? (
         <>

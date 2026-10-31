@@ -62,13 +62,15 @@ interface TaskSectionProps {
   /** Каскад «Перенести задачи»: список колонок-целей для текущей секции. */
   moveTasks?: MoveTasks;
   /** Буфер и архив для секции «Без …»: меню получает пункты вырезать/
-      копировать/вставить/архивировать задачи по аналогии с сущностями. */
+      копировать/вставить/архивировать задачи по аналогии с сущностями.
+      Экспорт колонки возможен, пока в ней есть задачи. */
   noneMenu?: {
     canPaste: boolean;
     onCut: () => void;
     onCopy: () => void;
     onPaste: () => void;
     onArchiveTasks: () => void;
+    onExport?: () => void;
   };
   /** Третий аргумент — ключ секции: фокус-мод тинтуется цветом колонки разреза. */
   onTaskContextMenu: (
@@ -223,6 +225,7 @@ export function TaskSection({
               onOpenSort={menuController.openSortMenu}
               onOpenEditTasks={menuController.openEditMenu}
               onOpenMoveTasks={menuController.openMoveMenu}
+              onExportColumn={noneMenu.onExport}
               onArchiveTasks={noneMenu.onArchiveTasks}
             />
           ) : (

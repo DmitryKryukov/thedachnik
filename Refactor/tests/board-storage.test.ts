@@ -97,7 +97,7 @@ test('ошибки структуры, флагов и полей отклоня
     if (!result.ok) assert.ok(result.issues.every((issue) => issue.message));
   }
   assert.deepEqual(parseBoardDetailed('{"tracks":[],"tasks":[]}'), {
-    ok: true, board: {
+    ok: true, fragment: 'board', board: {
       version: 4, tracks: [], tasks: [], tags: [],
       types: [
         { icon: 'new-component', name: 'Новый компонент' },

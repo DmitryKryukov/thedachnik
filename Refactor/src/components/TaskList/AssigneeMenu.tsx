@@ -13,6 +13,7 @@ interface AssigneeMenuProps {
   onAddTask: () => void;
   onEditAssignee: (assignee: IAssignee) => void;
   onDuplicateAssignee: (assignee: IAssignee) => void;
+  onExportColumn: (assignee: IAssignee) => void;
   onStripAssigneeTasks: (assignee: IAssignee) => void;
   onArchiveAssignee: (id: string) => void;
   onArchiveAssigneeTasks: (id: string) => void;
@@ -24,7 +25,7 @@ interface AssigneeMenuProps {
 // инстансов, а действуют на всю сущность (по id).
 export function AssigneeMenu({
   assignee, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditAssignee,
-  onDuplicateAssignee, onStripAssigneeTasks, onArchiveAssignee, onArchiveAssigneeTasks,
+  onDuplicateAssignee, onExportColumn, onStripAssigneeTasks, onArchiveAssignee, onArchiveAssigneeTasks,
 }: AssigneeMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -94,6 +95,17 @@ export function AssigneeMenu({
         }}
       >
         <span className="track-menu__item-label">{t('assignee.duplicateAssignee')}</span>
+      </button>
+      <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
+      <button
+        type="button"
+        className="track-menu__item"
+        onClick={() => {
+          onClose();
+          onExportColumn(assignee);
+        }}
+      >
+        <span className="track-menu__item-label">{t('menu.exportColumn')}</span>
       </button>
       {isEmpty ? (
         <>

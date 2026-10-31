@@ -44,9 +44,11 @@ export function uniqueTagName(existing: readonly ITag[], name: string): string {
 /**
  * Гарантия «у тега есть сущность»: дополняет доску активными тегами
  * с дефолтным оформлением для имён, которых ещё нет. Порядок и написание
- * новых сущностей — как в переданных именах.
+ * новых сущностей — как в переданных именах. Необязательные `sources`
+ * несут оформление импортируемых сущностей: недостающий тег создаётся
+ * копией файла-источника, а не дефолтным.
  */
-export function ensureTagEntities(board: BoardState, names: readonly string[]): BoardState {
+export function ensureTagEntities(board: BoardState, names: readonly string[], sources?: readonly ITag[]): BoardState {
   // Дефолтное прочтение справочника: доска без тегов из старых путей —
   // пустой справочник. Сепараторы имя регулярной сущности не заменяют:
   // теги задач требуют обычную сущность, сепаратор задач не держит.
@@ -57,7 +59,8 @@ export function ensureTagEntities(board: BoardState, names: readonly string[]): 
     const folded = name.toLowerCase();
     if (!known.has(folded)) {
       known.add(folded);
-      missing.push({ name });
+      const source = sources?.find((item) => !item.archived && !item.separator && sameName(item.name, name));
+      missing.push(source ? { ...structuredClone(source) } : { name });
     }
   }
   return missing.length ? { ...board, tags: [...existing, ...missing] } : board;
