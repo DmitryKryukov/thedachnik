@@ -19,19 +19,6 @@ export type ToastKind =
   | 'undo'
   | 'redo';
 
-export interface ToastItemData {
-  id: number;
-  message: string;
-  kind: ToastKind;
-  /** Вторая строка (подробность) — как у ошибок «Не удалось импортировать доску». */
-  detail?: string;
-  /** Число в пилюле «Задачи вырезаны: N» (у счётчиков буфера обмена). */
-  count?: number;
-  /** Стартовый угол поворота (градусы) для анимации появления. */
-  rotate: number;
-  leaving: boolean;
-}
-
 export interface ToastOptions {
   kind?: ToastKind;
   /** Вторая строка (подробность) тоста. */
@@ -44,7 +31,7 @@ export interface ToastApi {
   notificationsEnabled: boolean;
   setNotificationsEnabled: (enabled: boolean) => void;
   showToast: (message: string, options?: ToastOptions) => void;
-  dismissToast: (id: number) => void;
+  dismissToast: (id: string) => void;
 }
 
 export const ToastContext = createContext<ToastApi | null>(null);

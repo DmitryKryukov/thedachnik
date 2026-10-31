@@ -1,44 +1,12 @@
 @use 'fonts' as *;
 
-// Контейнер тостов: прижат к правому нижнему углу, 24×24 от границ экрана.
-// Новые тосты встают в конец колонки (у самого низа).
-.toast-container {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 1000;
-  pointer-events: none;
-}
-
-// Слот тоста — ячейка стопки. При уходе слота его высота схлопывается
-// (grid-template-rows: 1fr → 0fr), и соседи снизу плавно поднимаются
-// синхронно с появлением/удалением, а не рывком после анимации выхода.
+// Слот тоста — ячейка стопки react-hot-toast. Внешний слой (пакетный
+// absolute-близнец с transform: translateY) сам двигает соседей при
+// появлении/удалении, поэтому слоту остаётся прижать карточку к правому краю.
 .toast-slot {
-  display: grid;
-  grid-template-rows: 1fr;
-  min-height: 0;
-  pointer-events: auto;
-  transition: grid-template-rows 0.3s var(--ease-out-quint);
-}
-
-// Тосты держат собственную высоту (не плющатся при схлопывании слота);
-// их нижняя часть уходит под поднимающихся соседей, пока слот съезжается.
-.toast-slot > .toast {
-  align-self: start;
-  min-height: 0;
-}
-
-.toast-slot--leaving {
-  grid-template-rows: 0fr;
-  overflow: hidden;
-
-  > .toast {
-    opacity: 0;
-    transition: opacity 0.3s var(--ease-out-quint);
-  }
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
 }
 
 // Справочный тост (страница /notifications) — без анимации появления.

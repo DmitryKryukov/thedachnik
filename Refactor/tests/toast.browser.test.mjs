@@ -67,6 +67,33 @@ test('крестик закрывает тост', async (t) => {
   await toast.waitFor({ state: 'detached' });
 });
 
+test('react-hot-toast: контейнер смонтирован, стопка и синхронный сдвиг соседа при закрытии', async (t) => {
+  const page = await setup(t);
+  await addNewTask(page, 'Первая');
+  const first = page.locator('.toast', { hasText: '«Первая» создана' });
+  await first.waitFor();
+  assert.equal(await page.locator('[data-rht-toaster]').count(), 1, 'контейнер react-hot-toast на странице');
+
+  await addNewTask(page, 'Вторая');
+  const second = page.locator('.toast', { hasText: '«Вторая» создана' });
+  await second.waitFor();
+  await page.waitForTimeout(400); // даём пакетной анимации стакинга закончиться
+  assert.equal(await page.locator('.toast').count(), 2, 'два тоста в одной стопке');
+
+  const firstTop = (await first.boundingBox()).y;
+  const secondTop = (await second.boundingBox()).y;
+  assert.ok(secondTop > firstTop, 'новейший тост ниже (стопка снизу вверх)');
+
+  // Закрываем нижний (новейший) — верхний съезжает вниз, к нижнему краю.
+  const before = firstTop;
+  await second.locator('.toast__close').click();
+  await second.waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  const after = (await first.boundingBox()).y;
+  assert.ok(after > before, `сосед сдвигается синхронно при закрытии (было ${before}, стало ${after})`);
+  assert.equal(await page.locator('.toast').count(), 1, 'после закрытия остался один тост');
+});
+
 test('страница /notifications: все тосты в дизайне Figma, номер снаружи', async (t) => {
   const page = await setup(t);
   await page.goto(new URL('notifications', page.url()).href, { waitUntil: 'domcontentloaded' });
