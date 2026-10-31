@@ -6,8 +6,6 @@ import { IconDotsVertical, IconPencilFill } from '../Icons';
 interface SeparatorProps {
   /** Id линии: у сепараторов может повторяться имя, идентичность — id. */
   id: string;
-  /** Имя как введено; на линию не рендерится — доступно в title. */
-  name: string;
   isDragSource?: boolean;
   dropGapClass?: string;
   onEdit: () => void;
@@ -25,7 +23,7 @@ interface SeparatorProps {
  * плавно растворяются при уходе (и остаются, пока меню открыто).
  */
 export function Separator({
-  id, name, isDragSource = false, dropGapClass = '',
+  id, isDragSource = false, dropGapClass = '',
   onEdit, onDuplicate, onDelete, onPointerDown,
 }: SeparatorProps) {
   const { t } = useTranslation();
@@ -49,7 +47,6 @@ export function Separator({
     <section
       className={className}
       data-separator-id={id}
-      title={name}
       onClick={handleHeaderClick}
       onContextMenu={handleContextMenu}
       onPointerDown={onPointerDown}

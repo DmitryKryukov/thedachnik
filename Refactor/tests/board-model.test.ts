@@ -58,6 +58,41 @@ test('move and automatic completion form one atomic history entry', () => {
   assert.equal(before.tasks[0].status, TaskStatus.Open);
 });
 
+test('moveColumn relocates every source task and forms one history entry', () => {
+  const before = board([task('one', 'A'), task('two', 'A'), task('three', 'B')]);
+  const moved = taskCommands.moveColumn('track', { key: 'A', title: 'A' }, { key: 'B', title: 'B' })(before);
+  assert.deepEqual(moved.tasks.filter((item) => item.trackId === 'B').map((item) => item.id), ['one', 'two', 'three']);
+  const changed = commitBoard(createHistory(before), taskCommands.moveColumn('track', { key: 'A', title: 'A' }, { key: 'B', title: 'B' }), 'moveColumnTasks');
+  assert.equal(changed.past.length, 1);
+  const undone = undoBoard(changed)!.history;
+  assert.deepEqual(undone.board.tasks.map((item) => item.trackId), ['A', 'A', 'B']);
+  assert.deepEqual(redoBoard(undone)!.history.board.tasks.filter((item) => item.trackId === 'B').map((item) => item.id), ['one', 'two', 'three']);
+});
+
+test('moveColumn between value columns clears the source side of the field', () => {
+  const before = board([task('multi', 'A', { assignees: ['Ася', 'Влад'], tags: ['alpha', 'beta'] })]);
+  const moved = taskCommands.moveColumn('assignee', { key: 'Ася', title: 'Ася' }, { key: 'Оля', title: 'Оля' })(before);
+  assert.deepEqual(moved.tasks[0].assignees, ['Влад', 'Оля']);
+});
+
+test('moveColumn from «Без …» adds the value, into «Без …» clears it', () => {
+  const alpha = { key: tagSectionKey('alpha'), title: 'alpha' };
+  const none = { key: CUT_NONE_KEY, title: 'Без тегов' };
+  const before = board([task('empty', 'A'), task('one', 'A', { tags: ['alpha'] })]);
+  const intoAlpha = taskCommands.moveColumn('tag', none, alpha)(before);
+  assert.deepEqual(intoAlpha.tasks.find((item) => item.id === 'empty')!.tags, ['alpha']);
+  const cleared = taskCommands.moveColumn('tag', alpha, none)(before);
+  assert.equal(cleared.tasks.find((item) => item.id === 'one')!.tags, undefined);
+});
+
+test('moveColumn is a no-op without source tasks or a target column', () => {
+  const before = board([task('one', 'A')]);
+  assert.equal(taskCommands.moveColumn('track', { key: 'B', title: 'B' }, { key: 'A', title: 'A' })(before), before);
+  const alpha = { key: tagSectionKey('alpha'), title: 'alpha' };
+  const beta = { key: tagSectionKey('beta'), title: 'beta' };
+  assert.equal(taskCommands.moveColumn('tag', alpha, beta)(before), before);
+});
+
 test('same-track reorder and no-op do not trigger completion', () => {
   const before = board([task('first'), task('second')]);
   before.tracks[0].completeOnMove = true;

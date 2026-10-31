@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark']) {
   });
 
   test(`включение мини-индикаторов превращает портреты в кружочки 12/12 — ${theme}`, async (t) => {
-    const page = await setup(t, { theme, settings: { dk_mini_assignee_indicators: 'true' } });
+    const page = await setup(t, { theme, settings: { dk_big_assignee_indicators: 'false' } });
     const box = avatarBox(page);
     assert.equal(await box.evaluate((node) => node.classList.contains('task__assignee--mini')), true);
     assert.equal(await avatarStyle(page, 'width'), '12px');
@@ -62,11 +62,14 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('переключатель «Мини-индикаторы исполнителей» применяется сразу', async (t) => {
+test('переключатель «Большие индикаторы исполнителей» применяется сразу', async (t) => {
   const page = await setup(t);
   await openSettings(page);
-  const checkbox = page.locator('#js-checkbox-mini-assignees');
-  await checkbox.check();
+  const checkbox = page.locator('#js-checkbox-big-assignees');
+  // По умолчанию большие индикаторы включены — чекбокс отмечен.
+  assert.equal(await checkbox.isChecked(), true);
+  // Выключение больших переключает на мини-индикаторы.
+  await checkbox.uncheck();
   // Настройка применяется при переключении; закрытие её не откатывает.
   await page.keyboard.press('Escape');
   await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
@@ -76,7 +79,7 @@ test('переключатель «Мини-индикаторы исполни�
 
   // Обратное переключение возвращает портреты.
   await openSettings(page);
-  await checkbox.uncheck();
+  await checkbox.check();
   await page.keyboard.press('Escape');
   await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
   const reverted = avatarBox(page);

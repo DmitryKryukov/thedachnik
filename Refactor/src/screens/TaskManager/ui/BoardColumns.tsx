@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Track } from '../../../components/Track/Track';
 import { Separator } from '../../../components/Column/Separator';
 import { TaskSection } from '../../../components/TaskList/TaskSection';
@@ -8,7 +8,9 @@ import { AssigneeMenu } from '../../../components/TaskList/AssigneeMenu';
 import { IconTagAdd, IconTrackAdd } from '../../../components/Icons';
 import { IconConstructorPlus } from '../../../components/Icons';
 import { IconCourierBackpackPlus } from '../../../components/Icons';
-import { typeSectionKey, assigneeSectionValue, separatorSectionValue } from '../../../utils/taskCuts';
+import type { MoveTasks, MoveEntry } from '../../../components/TaskList/SectionMoveMenu';
+import { trackIconComponents } from '../../../components/Icons/trackIconRegistry';
+import { typeSectionKey, assigneeSectionValue, separatorSectionValue, cutSectionKeysEqual, type CutSection } from '../../../utils/taskCuts';
 import { useGrabScroll } from '../../../hooks/useGrabScroll';
 import { useTracksScrollbar } from '../../../hooks/useTracksScrollbar';
 import { useTranslation } from '../../../i18n/LangContext';
@@ -41,17 +43,80 @@ interface Props {
   onArchiveAssigneeTasks: (id: string) => void;
   onStripAssigneeTasks: (id: string) => void;
   onArchiveNoneTasks: (cut: TaskCut) => void;
+  /** «Перенести задачи» колонки: перенос всех задач секции-источника в цель. */
+  onMoveColumnTasks: (cut: TaskCut, source: CutSection, target: CutSection) => void;
 }
 
 export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, onContextMenu,
   onSortTrack, onSortSection, onArchiveTrack, onArchiveTasks, onArchiveTag, onArchiveTagTasks, onStripTagTasks,
   onArchiveType, onArchiveTypeTasks, onStripTypeTasks,
-  onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks }: Props) {
+  onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks, onMoveColumnTasks }: Props) {
   const { t } = useTranslation();
   const scroller = useGrabScroll<HTMLDivElement>();
   const scrollbar = useTracksScrollbar(scroller.ref);
   const taskDrag = drag.taskDrag;
   const onEdit = (task: ITask) => { if (!taskDrag.wasDragging()) dialogs.editTask(task); };
+  // Иконка/мини-индикатор колонки-цели каскада «Перенести задачи»: у секций
+  // тегов и типов — иконка сущности, у исполнителей — цветовой кружок 14×14
+  // (мини-индикатор, без фотографии), у «Без …» — нет.
+  const moveSectionIcon = (section: CutSection): ReactNode => {
+    if (view.cut === 'track') {
+      const track = view.activeTracks.find((item) => item.id === section.key);
+      const Icon = track?.icon ? trackIconComponents[track.icon] : null;
+      return Icon ? <Icon className="track-menu__item-icon icon-16" /> : null;
+    }
+    if (view.cut === 'tag') {
+      const tag = view.tags.find((item) => item.name === section.title);
+      const Icon = tag?.icon ? trackIconComponents[tag.icon] : null;
+      return Icon ? <Icon className="track-menu__item-icon icon-16" /> : null;
+    }
+    if (view.cut === 'type') {
+      const type = view.types.find((item) => typeSectionKey(item.name) === section.key);
+      const Icon = type?.icon ? trackIconComponents[type.icon] : null;
+      return Icon ? <Icon className="track-menu__item-icon icon-16" /> : null;
+    }
+    if (view.cut === 'assignee') {
+      const assignee = view.assignees.find((item) => item.id === assigneeSectionValue(section.key));
+      if (!assignee) return null;
+      const style = assignee.color
+        ? { ['--assignee-color' as string]: `var(--track-${assignee.color})` } : undefined;
+      return <span className="track-move-menu__avatar" style={style} aria-hidden="true" />;
+    }
+    return null;
+  };
+  // Цвет колонки-цели для тинта текста пункта «Перенести задачи».
+  const moveSectionColor = (section: CutSection): string | undefined => {
+    if (view.cut === 'track') return view.activeTracks.find((item) => item.id === section.key)?.color;
+    if (view.cut === 'tag') return view.tags.find((item) => item.name === section.title)?.color;
+    if (view.cut === 'type') return view.types.find((item) => typeSectionKey(item.name) === section.key)?.color;
+    if (view.cut === 'assignee') return view.assignees.find((item) => item.id === assigneeSectionValue(section.key))?.color;
+    return undefined;
+  };
+  // Все колонки разреза, кроме текущей: каждая цель переносит все задачи
+  // текущей секции в себя одной undo-точкой. Линии-сепараторы не
+  // кликабельны, но отражаются линейкой-дивайдером в своей позиции.
+  const buildMoveTasks = (source: CutSection): MoveTasks => {
+    const entries: MoveEntry[] = [];
+    for (const section of view.cutSections) {
+      if (section.separator) {
+        const hasPrev = entries.length > 0 && entries[entries.length - 1].kind === 'column';
+        if (hasPrev) entries.push({ kind: 'divider', key: `move-div-${section.key}` });
+        continue;
+      }
+      if (cutSectionKeysEqual(view.cut, source.key, section.key)) continue;
+      entries.push({
+        kind: 'column',
+        column: {
+          key: section.key,
+          title: section.title,
+          icon: moveSectionIcon(section),
+          color: moveSectionColor(section),
+          onMove: () => onMoveColumnTasks(view.cut, source, section),
+        },
+      });
+    }
+    return { entries };
+  };
   return <main className="main-content-wrapper">
     <div className="main-content" data-board-cut={view.cut}>
       <div className="tracks-scrollbar-host">
@@ -59,7 +124,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
           onPointerCancel={scroller.onPointerCancel} data-grab={scroller.isGrabMode} data-grabbing={scroller.isGrabbing}>
           <div className="tracks" data-board-columns>
             {view.cut === 'track' ? view.renderTracks.map((track) => track.separator ? (
-              <Separator key={track.id} id={track.id} name={track.name}
+              <Separator key={track.id} id={track.id}
                 isDragSource={drag.trackDrag.drag?.entity.id === track.id}
                 dropGapClass={trackDropGap(view.renderTracks, drag.trackDrag, track)}
                 onEdit={() => { if (!drag.trackDrag.wasDragging()) dialogs.editTrack(track); }}
@@ -88,6 +153,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
               onDuplicateTrack={drag.duplicateTrack} onCutTrackTasks={clipboard.cutTrack}
               onCopyTrackTasks={clipboard.copyTrack} onPasteTrackTasks={clipboard.pasteTrack} canPaste={clipboard.canPaste}
               onSortTrack={onSortTrack} onArchiveTrack={onArchiveTrack} onArchiveTasks={onArchiveTasks}
+              moveTasks={buildMoveTasks({ key: track.id, title: track.name })}
             />            ) : view.visibleCutSections.map((section) => {
               // Линия-сепаратор в альтернативном разрезе: та же колонка без
               // задач — цели драга колонок; модалка и меню берутся из
@@ -100,7 +166,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                 const assignee = view.cut === 'assignee'
                   ? view.assignees.find((item) => item.id === separatorSectionValue(section.key)) : undefined;
                 const id = separatorSectionValue(section.key);
-                return <Separator key={section.key} id={id} name={section.title}
+                return <Separator key={section.key} id={id}
                   isDragSource={tag ? drag.tagDrag.drag?.entity.id === tag.id
                     : type ? drag.typeDrag.drag?.entity.id === type.id
                     : drag.assigneeDrag.drag?.entity.id === assignee?.id}
@@ -140,6 +206,27 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
               };
               const isTypeDragSource = type ? drag.typeDrag.drag?.entity.name === type.name : false;
               const isAssigneeDragSource = assignee ? drag.assigneeDrag.drag?.entity.id === assignee.id : false;
+              // Каскад «Правка задач» секции-сущности: вырезать/копировать/
+              // вставить действуют на весь тег/тип/исполнителя по сущности.
+              const entityEditTasks = tag ? {
+                canPaste: clipboard.canPaste,
+                isEmpty: (view.cutInstances.get(section.key)?.length ?? 0) === 0,
+                onCut: () => clipboard.cutTag(tag),
+                onCopy: () => clipboard.copyTag(tag),
+                onPaste: () => clipboard.pasteTag(tag),
+              } : type ? {
+                canPaste: clipboard.canPaste,
+                isEmpty: (view.cutInstances.get(section.key)?.length ?? 0) === 0,
+                onCut: () => clipboard.cutType(type),
+                onCopy: () => clipboard.copyType(type),
+                onPaste: () => clipboard.pasteType(type),
+              } : assignee ? {
+                canPaste: clipboard.canPaste,
+                isEmpty: (view.cutInstances.get(section.key)?.length ?? 0) === 0,
+                onCut: () => clipboard.cutAssignee(assignee),
+                onCopy: () => clipboard.copyAssignee(assignee),
+                onPaste: () => clipboard.pasteAssignee(assignee),
+              } : undefined;
               return <TaskSection key={section.key} cut={view.cut} section={section}
                 tracks={view.activeTracks} tags={view.tags} types={view.types} assignees={view.assignees}
                 tag={tag} type={type} assignee={assignee}
@@ -165,35 +252,37 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                   else if (assignee) drag.assigneeDrag.startDrag(event, assignee);
                 } : undefined}
                 noneMenu={noneMenu}
+                editTasks={entityEditTasks}
+                moveTasks={buildMoveTasks(section)}
                 onEditTag={tag ? (item) => { if (!drag.tagDrag.wasDragging()) dialogs.editTag(item); } : undefined}
                 onEditType={type ? (item) => { if (!drag.typeDrag.wasDragging()) dialogs.editType(item); } : undefined}
                 onEditAssignee={assignee ? (item) => { if (!drag.assigneeDrag.wasDragging()) dialogs.editAssignee(item); } : undefined}
                 menu={tag ? (controller) => (
                   <TagMenu tag={tag} taskCount={view.cutInstances.get(section.key)?.length ?? 0}
-                    canPaste={clipboard.canPaste} onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onOpenEditTasks={controller.openEditMenu}
+                    onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditTag={dialogs.editTag} onDuplicateTag={drag.duplicateTag}
                     onStripTagTasks={(item) => onStripTagTasks(item.name)}
-                    onCutTagTasks={clipboard.cutTag} onCopyTagTasks={clipboard.copyTag}
-                    onPasteTagTasks={clipboard.pasteTag}
                     onArchiveTag={onArchiveTag} onArchiveTagTasks={onArchiveTagTasks} />
                 ) : type ? (controller) => (
                   <TypeMenu type={type} taskCount={view.cutInstances.get(section.key)?.length ?? 0}
-                    canPaste={clipboard.canPaste} onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onOpenEditTasks={controller.openEditMenu}
+                    onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditType={dialogs.editType} onDuplicateType={drag.duplicateType}
                     onStripTypeTasks={(item) => onStripTypeTasks(item.name)}
-                    onCutTypeTasks={clipboard.cutType} onCopyTypeTasks={clipboard.copyType}
-                    onPasteTypeTasks={clipboard.pasteType}
                     onArchiveType={onArchiveType} onArchiveTypeTasks={onArchiveTypeTasks} />
                 ) : assignee ? (controller) => (
                   <AssigneeMenu assignee={assignee} taskCount={view.cutInstances.get(section.key)?.length ?? 0}
-                    canPaste={clipboard.canPaste} onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onClose={controller.close} onOpenSort={controller.openSortMenu}
+                    onOpenEditTasks={controller.openEditMenu}
+                    onOpenMoveTasks={controller.openMoveMenu}
                     onAddTask={() => dialogs.openTaskInSection(section, view.cut)}
                     onEditAssignee={dialogs.editAssignee} onDuplicateAssignee={drag.duplicateAssignee}
                     onStripAssigneeTasks={(item) => onStripAssigneeTasks(item.id)}
-                    onCutAssigneeTasks={clipboard.cutAssignee} onCopyAssigneeTasks={clipboard.copyAssignee}
-                    onPasteAssigneeTasks={clipboard.pasteAssignee}
                     onArchiveAssignee={onArchiveAssignee} onArchiveAssigneeTasks={onArchiveAssigneeTasks} />
                 ) : undefined}
               />;

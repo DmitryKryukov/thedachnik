@@ -6,28 +6,25 @@ import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 interface AssigneeMenuProps {
   assignee: IAssignee;
   taskCount: number;
-  canPaste: boolean;
   onClose: () => void;
   onOpenSort: (event: MouseEvent<HTMLElement>) => void;
+  onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
+  onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
   onAddTask: () => void;
   onEditAssignee: (assignee: IAssignee) => void;
   onDuplicateAssignee: (assignee: IAssignee) => void;
   onStripAssigneeTasks: (assignee: IAssignee) => void;
-  onCutAssigneeTasks: (assignee: IAssignee) => void;
-  onCopyAssigneeTasks: (assignee: IAssignee) => void;
-  onPasteAssigneeTasks: (assignee: IAssignee) => void;
   onArchiveAssignee: (id: string) => void;
   onArchiveAssigneeTasks: (id: string) => void;
 }
 
 // Меню шапки колонки исполнителя — зеркало меню тега и трека: буфер
-// обмена, правка, дубль, сортировка и архив. Операции «все задачи
+// обмена, перенос, правка, дубль, сортировка и архив. Операции «все задачи
 // исполнителя» глобальны, поэтому пункты зависят от счётчика видимых
 // инстансов, а действуют на всю сущность (по id).
 export function AssigneeMenu({
-  assignee, taskCount, canPaste, onClose, onOpenSort, onAddTask, onEditAssignee,
-  onDuplicateAssignee, onStripAssigneeTasks, onCutAssigneeTasks, onCopyAssigneeTasks, onPasteAssigneeTasks,
-  onArchiveAssignee, onArchiveAssigneeTasks,
+  assignee, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditAssignee,
+  onDuplicateAssignee, onStripAssigneeTasks, onArchiveAssignee, onArchiveAssigneeTasks,
 }: AssigneeMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -45,43 +42,36 @@ export function AssigneeMenu({
         <IconPlusBold className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
-      {!isEmpty && (
-        <>
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCutAssigneeTasks(assignee);
-            }}
-          >
-            <span className="track-menu__item-label">{t('assignee.cutTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCopyAssigneeTasks(assignee);
-            }}
-          >
-            <span className="track-menu__item-label">{t('assignee.copyTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-        </>
-      )}
       <button
         type="button"
         className="track-menu__item"
-        onClick={() => {
-          onClose();
-          onPasteAssigneeTasks(assignee);
-        }}
-        disabled={!canPaste}
+        onMouseEnter={onOpenEditTasks}
+        onClick={onOpenEditTasks}
       >
-        <span className="track-menu__item-label">{t('assignee.pasteTasks')}</span>
+        <span className="track-menu__item-label">{t('menu.editTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
+      <button
+        type="button"
+        className="track-menu__item"
+        onMouseEnter={onOpenMoveTasks}
+        onClick={onOpenMoveTasks}
+      >
+        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
+      </button>
+      {!isEmpty && (
+        <button
+          type="button"
+          className="track-menu__item"
+          onClick={() => {
+            onClose();
+            onStripAssigneeTasks(assignee);
+          }}
+        >
+          <span className="track-menu__item-label">{t('assignee.stripTasks')}</span>
+        </button>
+      )}
       <div className="track-menu__divider" aria-hidden="true" />
       <button
         type="button"
@@ -105,21 +95,6 @@ export function AssigneeMenu({
       >
         <span className="track-menu__item-label">{t('assignee.duplicateAssignee')}</span>
       </button>
-      {!isEmpty && (
-        <>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onStripAssigneeTasks(assignee);
-            }}
-          >
-            <span className="track-menu__item-label">{t('assignee.stripTasks')}</span>
-          </button>
-        </>
-      )}
       {isEmpty ? (
         <>
           <div className="track-menu__divider" aria-hidden="true" />

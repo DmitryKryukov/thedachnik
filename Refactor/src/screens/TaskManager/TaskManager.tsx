@@ -58,7 +58,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   const { avatarEmotion, setAvatarEmotion } = useAvatarEmotion();
 
   useEffect(() => {
-    if (board.storageError) showToast(t('toast.storageError'));
+    if (board.storageError) showToast(t('toast.somethingWentWrong'), { kind: 'error', detail: t('toast.changesMayBeLost') });
   }, [board.storageError, showToast, t]);
   useEffect(() => {
     if (dialogs.isOpen) activatePopupOwner(modalPopupOwner);
@@ -87,8 +87,8 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     onCut: selectCut, onHideCompleted: (next) => preferences.set('hideCompleted', next),
     onNewTask: () => dialogs.openTask(), onNewTrack: dialogs.openTrack, onNewTag: dialogs.openTag,
     onNewType: dialogs.openType,
-    onUndo: () => { const operation = board.undo(); if (operation) showToast(t(`undo.${operation}`)); },
-    onRedo: () => { const operation = board.redo(); if (operation) showToast(t(`redo.${operation}`)); },
+    onUndo: () => { const operation = board.undo(); if (operation) showToast(t(`undo.${operation}`), { kind: 'undo' }); },
+    onRedo: () => { const operation = board.redo(); if (operation) showToast(t(`redo.${operation}`), { kind: 'redo' }); },
   });
 
   const withFocus = (action: (task: ITask) => void) => () => {
@@ -110,22 +110,27 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onContextMenu={focus.open}
       onSortTrack={(id, sort) => { board.execute(taskCommands.sortTrack(id, sort), 'sortTasks'); }}
       onSortSection={(key, sort) => { board.execute(taskCommands.sortSection(view.cut, key, sort), 'sortTasks'); }}
-      onArchiveTrack={(id) => { if (board.execute(trackCommands.archive(id), 'archiveTrack')) showToast(t('toast.trackArchived')); }}
-      onArchiveTasks={(id) => { if (board.execute(taskCommands.archiveTrack(id), 'archiveTasks')) showToast(t('toast.tasksArchived')); }}
-      onArchiveTag={(name) => { if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived')); }}
-      onArchiveTagTasks={(name) => { if (board.execute(tagCommands.archiveTasks(name), 'archiveTagTasks')) showToast(t('toast.tasksArchived')); }}
-      onStripTagTasks={(name) => { if (board.execute(tagCommands.strip(name), 'stripTag')) showToast(t('toast.tagStripped')); }}
-      onArchiveType={(name) => { if (board.execute(typeCommands.archive(name), 'archiveType')) showToast(t('toast.typeArchived')); }}
-      onArchiveTypeTasks={(name) => { if (board.execute(typeCommands.archiveTasks(name), 'archiveTypeTasks')) showToast(t('toast.tasksArchived')); }}
-      onStripTypeTasks={(name) => { if (board.execute(typeCommands.strip(name), 'stripType')) showToast(t('toast.typeStripped')); }}
-      onArchiveAssignee={(id) => { if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived')); }}
-      onArchiveAssigneeTasks={(id) => { if (board.execute(assigneeCommands.archiveTasks(id), 'archiveAssigneeTasks')) showToast(t('toast.tasksArchived')); }}
+      onArchiveTrack={(id) => { if (board.execute(trackCommands.archive(id), 'archiveTrack')) showToast(t('toast.trackArchived', { name: board.read().tracks.find((track) => track.id === id)?.name ?? '' }), { kind: 'archived' }); }}
+      onArchiveTasks={(id) => { if (board.execute(taskCommands.archiveTrack(id), 'archiveTasks')) showToast(t('toast.tasksArchived'), { kind: 'archived' }); }}
+      onArchiveTag={(name) => { if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived', { name }), { kind: 'archived' }); }}
+      onArchiveTagTasks={(name) => { if (board.execute(tagCommands.archiveTasks(name), 'archiveTagTasks')) showToast(t('toast.tasksArchived'), { kind: 'archived' }); }}
+      onStripTagTasks={(name) => { if (board.execute(tagCommands.strip(name), 'stripTag')) showToast(t('toast.tagStripped', { name }), { kind: 'stripped' }); }}
+      onArchiveType={(name) => { if (board.execute(typeCommands.archive(name), 'archiveType')) showToast(t('toast.typeArchived', { name }), { kind: 'archived' }); }}
+      onArchiveTypeTasks={(name) => { if (board.execute(typeCommands.archiveTasks(name), 'archiveTypeTasks')) showToast(t('toast.tasksArchived'), { kind: 'archived' }); }}
+      onStripTypeTasks={(name) => { if (board.execute(typeCommands.strip(name), 'stripType')) showToast(t('toast.typeStripped', { name }), { kind: 'stripped' }); }}
+      onArchiveAssignee={(id) => { if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived'), { kind: 'archived' }); }}
+      onArchiveAssigneeTasks={(id) => { if (board.execute(assigneeCommands.archiveTasks(id), 'archiveAssigneeTasks')) showToast(t('toast.tasksArchived'), { kind: 'archived' }); }}
       onArchiveNoneTasks={(cut) => {
         if (board.execute(taskCommands.archiveWhere((task) => matchesCut(task, cut, CUT_NONE_KEY)), 'archiveNoneTasks')) {
-          showToast(t('toast.tasksArchived'));
+          showToast(t('toast.tasksArchived'), { kind: 'archived' });
         }
       }}
-      onStripAssigneeTasks={(id) => { if (board.execute(assigneeCommands.strip(id), 'stripAssignee')) showToast(t('toast.assigneeStripped')); }} />
+      onStripAssigneeTasks={(id) => { if (board.execute(assigneeCommands.strip(id), 'stripAssignee')) showToast(t('toast.assigneeStripped'), { kind: 'stripped' }); }}
+      onMoveColumnTasks={(cut, source, target) => {
+        if (board.execute(taskCommands.moveColumn(cut, source, target), 'moveColumnTasks')) {
+          showToast(t('toast.tasksMoved', { name: target.title }), { kind: 'moved' });
+        }
+      }} />
     <BoardDialogs dialogs={dialogs} settings={{ theme, ...prefs, onThemeChange,
       onMarkCopyOnDuplicateChange: (next) => preferences.set('markCopyOnDuplicate', next),
       onSaveTaskDraftOnCloseChange: (next) => preferences.set('saveTaskDraftOnClose', next),
@@ -136,8 +141,8 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onCmdToggleEmptyCutsEnabledChange: (next) => preferences.set('cmdToggleEmptyCutsEnabled', next),
       onShowEmptyCutSectionsChange: (next) => preferences.set('showEmptyCutSections', next),
       onShowSeparatorsChange: (next) => preferences.set('showSeparators', next),
-      onDeleteArchive: () => { if (board.execute(boardCommands.deleteArchive(), 'deleteArchive')) showToast(t('toast.archiveDeleted')); },
-      onArchiveAll: () => { if (board.execute(boardCommands.archiveAll(), 'archiveAll')) showToast(t('toast.archiveAll')); },
+      onDeleteArchive: () => { if (board.execute(boardCommands.deleteArchive(), 'deleteArchive')) showToast(t('toast.archiveDeleted'), { kind: 'info' }); },
+      onArchiveAll: () => { if (board.execute(boardCommands.archiveAll(), 'archiveAll')) showToast(t('toast.archiveAll'), { kind: 'archived' }); },
       onDeleteAllData,
     }} account={{ userName, uiColor, avatarEmotion, onUiColorChange: setUiColor,
       onAvatarEmotionChange: setAvatarEmotion, onSave: onUpdateUser }} />
@@ -147,7 +152,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
         onEdit: withFocus((task) => dialogs.editTask(task, true)), onCopy: withFocus(clipboard.copyTask),
         onCut: withFocus(clipboard.cutTask), onPaste: withFocus(clipboard.pasteTask), onDuplicate: withFocus(drag.duplicateTask),
         onArchive: withFocus((task) => {
-          if (board.execute(taskCommands.archive(task.id), 'archiveTask')) { clipboard.remove(task.id); showToast(t('toast.taskArchived')); }
+          if (board.execute(taskCommands.archive(task.id), 'archiveTask')) { clipboard.remove(task.id); showToast(t('toast.taskArchived', { name: task.title }), { kind: 'archived' }); }
         }),
       }} />
   </>;

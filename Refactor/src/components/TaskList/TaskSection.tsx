@@ -8,7 +8,8 @@ import { CUT_NONE_KEY, type CutSection } from '../../utils/taskCuts';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { assigneePortrait, assigneeRotate } from '../../utils/assigneeAvatars';
 import { ColumnShell } from '../Column/ColumnShell';
-import { ColumnMenu } from '../Column/ColumnMenu';
+import { ColumnMenu, type EditTasks } from '../Column/ColumnMenu';
+import type { MoveTasks } from './SectionMoveMenu';
 import { useColumnMenu } from '../../hooks/useColumnMenu';
 import { SectionMenu } from './SectionMenu';
 
@@ -55,6 +56,11 @@ interface TaskSectionProps {
   /** Содержимое меню шапки: по умолчанию — меню секции, у сущностей — их меню.
       Колбэк получает контроллер попапа для close/openSortMenu. */
   menu?: (controller: ReturnType<typeof useColumnMenu>) => ReactNode;
+  /** Каскад «Правка задач» для секции сущности (у секций-тегов/типов/
+      исполнителей). Для «Без …» берётся из noneMenu, для прочих — no-op. */
+  editTasks?: EditTasks;
+  /** Каскад «Перенести задачи»: список колонок-целей для текущей секции. */
+  moveTasks?: MoveTasks;
   /** Буфер и архив для секции «Без …»: меню получает пункты вырезать/
       копировать/вставить/архивировать задачи по аналогии с сущностями. */
   noneMenu?: {
@@ -108,6 +114,8 @@ export function TaskSection({
   onEditAssignee,
   menu,
   noneMenu,
+  editTasks,
+  moveTasks,
   onTaskContextMenu,
 }: TaskSectionProps) {
   // Оттенок секции — цвет сущности (исполнителя, тега, типа); «Без …»
@@ -140,6 +148,17 @@ export function TaskSection({
     : undefined;
 
   const menuController = useColumnMenu();
+  // Каскад «Правка задач» секции: у секций-сущностей приходит прops-ом,
+  // у «Без …» — из noneMenu, у прочих — no-op (действий нет).
+  const columnEditTasks: EditTasks = editTasks ?? (noneMenu
+    ? {
+        canPaste: noneMenu.canPaste,
+        isEmpty: taskCount === 0,
+        onCut: noneMenu.onCut,
+        onCopy: noneMenu.onCopy,
+        onPaste: noneMenu.onPaste,
+      }
+    : { canPaste: false, isEmpty: true, onCut: () => undefined, onCopy: () => undefined, onPaste: () => undefined });
   // ПКМ по пустому месту колонки открывает меню шапки около курсора —
   // как у треков: задачи и кнопки исключены (у задачи своё меню).
   const handleColumnContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
@@ -195,29 +214,25 @@ export function TaskSection({
       onContextMenu={(event, task) => onTaskContextMenu(event, task, section.key)}
       onAddTask={onAddTask}
       menu={(
-        <ColumnMenu controller={menuController} isSection hiddenSorts={hiddenSorts} onSort={(sort) => onSortSection(section.key, sort)}>
+        <ColumnMenu controller={menuController} isSection hiddenSorts={hiddenSorts} editTasks={columnEditTasks} moveTasks={moveTasks} onSort={(sort) => onSortSection(section.key, sort)}>
           {menu ? menu(menuController) : section.key === CUT_NONE_KEY && noneMenu ? (
             <SectionMenu
               taskCount={tasks.length}
-              canPaste={noneMenu.canPaste}
               onAddTask={onAddTask}
               onClose={menuController.close}
               onOpenSort={menuController.openSortMenu}
-              onCutTasks={noneMenu.onCut}
-              onCopyTasks={noneMenu.onCopy}
-              onPasteTasks={noneMenu.onPaste}
+              onOpenEditTasks={menuController.openEditMenu}
+              onOpenMoveTasks={menuController.openMoveMenu}
               onArchiveTasks={noneMenu.onArchiveTasks}
             />
           ) : (
             <SectionMenu
               taskCount={tasks.length}
-              canPaste={false}
               onAddTask={onAddTask}
               onClose={menuController.close}
               onOpenSort={menuController.openSortMenu}
-              onCutTasks={() => undefined}
-              onCopyTasks={() => undefined}
-              onPasteTasks={() => undefined}
+              onOpenEditTasks={menuController.openEditMenu}
+              onOpenMoveTasks={menuController.openMoveMenu}
               onArchiveTasks={() => undefined}
             />
           )}

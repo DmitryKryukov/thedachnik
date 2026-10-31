@@ -30,7 +30,7 @@ export type BoardOperation =
   | 'createAssignee' | 'updateAssignee' | 'moveAssignee' | 'duplicateAssignee'
   | 'stripAssignee' | 'shortcutDuplicateAssignee'
   | 'archiveAssignee' | 'archiveAssigneeTasks' | 'cutAssigneeTasks' | 'pasteAssigneeTasks'
-  | 'cutNoneTasks' | 'pasteNoneTasks' | 'archiveNoneTasks';
+  | 'cutNoneTasks' | 'pasteNoneTasks' | 'archiveNoneTasks' | 'moveColumnTasks';
 
 // An anchor belongs to the visible instance, but identifies a real entity in
 // the full board. Hidden cards never change the meaning of before/after.

@@ -180,7 +180,7 @@ function LinkPreview({ state }: { state: PreviewLinkDialog }) {
         setBounceRotate(Math.round(dir * (8 + Math.random() * 10)));
         setCopied(true);
         setBump((n) => n + 1);
-        showToast(t('link.copiedToast'));
+        showToast(t('link.copiedToast'), { kind: 'copied' });
         // Сбрасываем предыдущий таймер, чтобы повторные клики не «отламывали»
         // анимацию ранним сбросом галочки.
         if (copiedTimer.current) window.clearTimeout(copiedTimer.current);

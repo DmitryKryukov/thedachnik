@@ -18,15 +18,15 @@ export function useBoardTransfer(board: BoardApi) {
     void readBoardFileDetailed(file).then((result) => {
       if (!result.ok) {
         const code = result.issues[0]?.code;
-        const message = code === 'version' ? 'toast.importVersionError'
+        const detail = code === 'version' ? 'toast.importVersionError'
           : code === 'duplicate-id' ? 'toast.importDuplicateError'
-          : code === 'track-reference' ? 'toast.importReferenceError' : 'toast.importError';
-        showToast(t(message));
+          : code === 'track-reference' ? 'toast.importReferenceError' : null;
+        showToast(t('toast.importError'), { kind: 'error', detail: detail ? t(detail) : undefined });
         return;
       }
       execute(boardCommands.replace(exportableBoard(result.board)), 'importBoard', true);
-      showToast(t('toast.boardImported'));
-    }).catch(() => showToast(t('toast.importError')));
+      showToast(t('toast.boardImported'), { kind: 'imported' });
+    }).catch(() => showToast(t('toast.importError'), { kind: 'error' }));
   }, [execute, showToast, t]);
   return { exportBoard, importBoard };
 }

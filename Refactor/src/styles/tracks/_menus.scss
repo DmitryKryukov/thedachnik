@@ -55,7 +55,9 @@
 // Scrolling a popup is handled as an internal action by its shared owner.
 .track-menu__popover,
 .track-context-menu,
-.track-sort-menu__box {
+.track-sort-menu__box,
+.track-edit-menu__box,
+.track-move-menu__box {
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   max-height: calc(100dvh - 16px);
@@ -98,6 +100,91 @@
 .track-sort-menu__bridge--left {
   right: -14px;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+// Каскад «Правка задач»: та же геометрия, что у флайаута сортировки —
+// фиксированный бокс справа от якоря и мост-клин к пункту.
+.track-edit-menu {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+}
+
+.track-edit-menu__box {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background-base);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  overflow-x: hidden;
+  animation: popover-in var(--ease-out-quint) 0.2s both;
+}
+
+.track-edit-menu__bridge {
+  position: absolute;
+  top: 0;
+  height: 48px;
+  width: 14px;
+  pointer-events: auto;
+}
+
+.track-edit-menu__bridge--right {
+  left: -14px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.track-edit-menu__bridge--left {
+  right: -14px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+// Каскад «Перенести задачи»: та же геометрия флайаута сортировки — список
+// колонок-целей разреза с иконкой/портретом справа от имени колонки.
+.track-move-menu {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+}
+
+.track-move-menu__box {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background-base);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  overflow-x: hidden;
+  animation: popover-in var(--ease-out-quint) 0.2s both;
+}
+
+.track-move-menu__bridge {
+  position: absolute;
+  top: 0;
+  height: 48px;
+  width: 14px;
+  pointer-events: auto;
+}
+
+.track-move-menu__bridge--right {
+  left: -14px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.track-move-menu__bridge--left {
+  right: -14px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+// Мини-индикатор колонки-исполнителя в списке «Перенести задачи»: цветовой
+// кружок 14×14 без фотографии (как мини-индикаторы карточек).
+.track-move-menu__avatar {
+  display: flex;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--assignee-color, var(--foreground-dim));
 }
 
 .track-menu__divider {
@@ -158,6 +245,19 @@
 .track-menu__item-icon {
   flex-shrink: 0;
   color: var(--foreground-body);
+}
+
+// Текст и иконка пункта каскада «Перенести задачи» тинтуются цветом
+// колонки-цели. Тинт — только у цветных колонок: пункты с дефолтным
+// цветом (без --track-color) класса --tinted не получают и остаются на
+// базовом тексте без тинта. Правило идёт после базового .track-menu__item,
+// чтобы перекрыть его color.
+.track-move-menu__item--tinted {
+  color: color-mix(in srgb, var(--track-color, var(--foreground-body)) 26%, var(--foreground-body));
+
+  .track-menu__item-icon {
+    color: currentColor;
+  }
 }
 
 .track-menu__item-label {

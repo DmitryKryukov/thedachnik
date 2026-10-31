@@ -240,23 +240,32 @@ export function saveNotificationsEnabled(value: boolean): void {
 }
 
 
-export const MINI_ASSIGNEE_INDICATORS_STORAGE_KEY = 'dk_mini_assignee_indicators';
+export const BIG_ASSIGNEE_INDICATORS_STORAGE_KEY = 'dk_big_assignee_indicators';
+// Устаревший ключ «мини-индикаторов»: логика была инвертирована, значение
+// хранит старый смысл и читается только для миграции.
+const LEGACY_MINI_ASSIGNEE_INDICATORS_STORAGE_KEY = 'dk_mini_assignee_indicators';
 
-export function loadMiniAssigneeIndicators(): boolean {
+export function loadBigAssigneeIndicators(): boolean {
   try {
-    return localStorage.getItem(MINI_ASSIGNEE_INDICATORS_STORAGE_KEY) === 'true';
+    const value = localStorage.getItem(BIG_ASSIGNEE_INDICATORS_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    // Миграция со старого смысла: мини был включён → большие выключены.
+    const legacy = localStorage.getItem(LEGACY_MINI_ASSIGNEE_INDICATORS_STORAGE_KEY);
+    if (legacy === 'true') return false;
+    if (legacy === 'false') return true;
   } catch (error) {
-    console.error('Ошибка чтения настройки «мини-индикаторы исполнителей» из localStorage:', error);
+    console.error('Ошибка чтения настройки «большие индикаторы исполнителей» из localStorage:', error);
   }
 
-  return false;
+  return true;
 }
 
-export function saveMiniAssigneeIndicators(value: boolean): void {
+export function saveBigAssigneeIndicators(value: boolean): void {
   try {
-    localStorage.setItem(MINI_ASSIGNEE_INDICATORS_STORAGE_KEY, String(value));
+    localStorage.setItem(BIG_ASSIGNEE_INDICATORS_STORAGE_KEY, String(value));
   } catch (error) {
-    console.error('Ошибка сохранения настройки «мини-индикаторы исполнителей» в localStorage:', error);
+    console.error('Ошибка сохранения настройки «большие индикаторы исполнителей» в localStorage:', error);
   }
 }
 

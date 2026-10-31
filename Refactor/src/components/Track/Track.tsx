@@ -6,6 +6,7 @@ import type { IType } from '../../types/type';
 import type { IAssignee } from '../../types/assignee';
 import { ColumnShell } from '../Column/ColumnShell';
 import { ColumnMenu } from '../Column/ColumnMenu';
+import type { MoveTasks } from '../TaskList/SectionMoveMenu';
 import { useColumnMenu } from '../../hooks/useColumnMenu';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { TrackMenu } from './TrackMenu';
@@ -41,6 +42,8 @@ interface TrackProps {
   onArchiveTrack: (trackId: string) => void;
   onArchiveTasks: (trackId: string) => void;
   canPaste?: boolean;
+  /** Каскад «Перенести задачи»: список колонок-целей для текущего трека. */
+  moveTasks?: MoveTasks;
 }
 
 export function Track({
@@ -71,6 +74,7 @@ export function Track({
   onArchiveTrack,
   onArchiveTasks,
   canPaste = true,
+  moveTasks,
 }: TrackProps) {
   const menu = useColumnMenu();
   const className = [
@@ -113,19 +117,23 @@ export function Track({
       onContextMenu={onTaskContextMenu}
       onAddTask={onAddTask}
       menu={(
-        <ColumnMenu controller={menu} onSort={(sort) => onSortTrack(track.id, sort)}>
+        <ColumnMenu controller={menu} onSort={(sort) => onSortTrack(track.id, sort)} editTasks={{
+          canPaste: canPaste,
+          isEmpty: tasks.length === 0,
+          onCut: () => onCutTrackTasks(track),
+          onCopy: () => onCopyTrackTasks(track),
+          onPaste: () => onPasteTrackTasks(track),
+        }} moveTasks={moveTasks}>
           <TrackMenu
             track={track}
             taskCount={tasks.length}
-            canPaste={canPaste}
             onClose={menu.close}
             onOpenSort={menu.openSortMenu}
+            onOpenEditTasks={menu.openEditMenu}
+            onOpenMoveTasks={menu.openMoveMenu}
             onAddTask={onAddTask}
             onEditTrack={onEditTrack}
             onDuplicateTrack={onDuplicateTrack}
-            onCutTrackTasks={onCutTrackTasks}
-            onCopyTrackTasks={onCopyTrackTasks}
-            onPasteTrackTasks={onPasteTrackTasks}
             onArchiveTrack={onArchiveTrack}
             onArchiveTasks={onArchiveTasks}
           />

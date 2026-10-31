@@ -106,7 +106,7 @@ export function TaskModal({
       }
       case 'persistCreation':
         saveNewTaskDraft(session.draft);
-        if (title.trim() || description.trim() || tagsDraft.length) showToast(t('toast.draftSaved'));
+        if (title.trim() || description.trim() || tagsDraft.length) showToast(t('toast.draftSaved'), { kind: 'saved' });
         break;
       case 'close': break;
     }

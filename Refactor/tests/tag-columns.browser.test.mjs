@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, tagSectionKey, EMPTY_SECTION_KEY } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, tagSectionKey, EMPTY_SECTION_KEY, runTaskEdit } from './helpers/browser.mjs';
 
 const tasks = [
   { id: 't1', title: 'Полить', trackId: 'A', status: 'Open', createdAt: '2026-10-22T00:00:00Z', tags: ['Сад'] },
@@ -80,7 +80,7 @@ test('создание тега: кнопка колонки, числитель
   await modal.locator('.input--track').fill('Сад');
   await modal.locator('button[type="submit"]').click();
   await modal.waitFor({ state: 'detached' });
-  await page.locator('.toast', { hasText: 'Тег создан' }).waitFor();
+  await page.locator('.toast', { hasText: 'Тег «Сад 2» создан' }).waitFor();
   await column(page, 'Сад 2').waitFor();
   const stored = await readStoredBoard(page);
   assert.deepEqual(stored.tags.map((tag) => tag.name), ['Дом', 'Сад', 'Сад 2']);
@@ -92,12 +92,13 @@ test('меню тега: состав как у трека, вырезание �
   await openContextMenu(page, 'Сад');
   const menu = page.locator('.track-context-menu');
   assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), [
-    'Добавить задачу', 'Вырезать задачи', 'Копировать задачи', 'Вставить задачи',
-    'Редактировать тег', 'Дублировать тег', 'Снять тег со всех задач',
+    'Добавить задачу', 'Правка задач', 'Перенести задачи',
+    'Снять тег со всех задач',
+    'Редактировать тег', 'Дублировать тег',
     'Сортировать', 'Архивировать задачи', 'Архивировать тег',
   ]);
-  await menu.locator('button:has-text("Вырезать задачи")').click();
-  await page.locator('.toast', { hasText: 'Задачи вырезаны: 2' }).waitFor();
+  await runTaskEdit(page, 'Вырезать');
+  await page.locator('.toast', { hasText: 'Задачи вырезаны:' }).waitFor();
   let stored = await readStoredBoard(page);
   assert.equal(stored.tasks.find((task) => task.id === 't1').tags, undefined);
   assert.equal(stored.tags.find((tag) => tag.name === 'Сад').archived, undefined, 'тег остаётся на доске');
@@ -120,7 +121,7 @@ test('меню тега: состав как у трека, вырезание �
 
   await openContextMenu(page, 'Сад');
   await page.locator('.track-context-menu button:has-text("Дублировать тег")').click();
-  await page.locator('.toast', { hasText: 'Тег продублирован' }).waitFor();
+  await page.locator('.toast', { hasText: 'Тег «Сад» продублирован' }).waitFor();
   await column(page, 'Сад 2').waitFor();
   stored = await readStoredBoard(page);
   const copyTask = stored.tasks.find((task) => task.tags?.includes('Сад 2'));
@@ -128,10 +129,11 @@ test('меню тега: состав как у трека, вырезание �
   assert.equal(copyTask.title, 'Полить (копия)', 'дубль задачи помечен «(копия)» по настройке');
   assert.equal(stored.tasks.find((task) => task.id === 't1').tags.includes('Сад'), true, 'оригинал не тронут');
 
-  // «Снять тег со всех задач» очищает колонку, оставляя задачи в треках.
+  // «Снять тег со всех задач» — первый уровень меню, под «Перенести задачи»:
+  // очищает колонку, оставляя задачи в треках.
   await openContextMenu(page, 'Сад');
   await page.locator('.track-context-menu button:has-text("Снять тег со всех задач")').click();
-  await page.locator('.toast', { hasText: 'Тег снят со всех задач' }).waitFor();
+  await page.locator('.toast', { hasText: 'Тег «Сад» снят со всех задач' }).waitFor();
   stored = await readStoredBoard(page);
   assert.equal(stored.tasks.filter((task) => task.tags?.includes('Сад')).length, 0);
   assert.equal(stored.tags.find((tag) => tag.name === 'Сад').archived, undefined);
@@ -141,7 +143,7 @@ test('меню тега: состав как у трека, вырезание �
 
   await openContextMenu(page, 'Сад 2');
   await page.locator('.track-context-menu button:has-text("Архивировать тег")').click();
-  await page.locator('.toast', { hasText: 'Тег архивирован' }).waitFor();
+  await page.locator('.toast', { hasText: 'Тег «Сад 2» архивирован' }).waitFor();
   await column(page, 'Сад 2').waitFor({ state: 'detached' });
   stored = await readStoredBoard(page);
   assert.equal(stored.tags.find((tag) => tag.name === 'Сад 2').archived, true);
@@ -158,7 +160,7 @@ test('клик по шапке открывает правку: переимен
   await modal.locator('.input--track').fill('Сад');
   await modal.locator('button[type="submit"]').click();
   await modal.waitFor({ state: 'detached' });
-  await page.locator('.toast', { hasText: 'Тег сохранён' }).waitFor();
+  await page.locator('.toast', { hasText: 'Тег «Сад 2» сохранён' }).waitFor();
   await column(page, 'Сад 2').waitFor();
   const stored = await readStoredBoard(page);
   assert.deepEqual(stored.tasks.find((task) => task.id === 't3').tags, ['Сад 2']);
@@ -254,21 +256,26 @@ test('меню колонки «Без тегов»: буфер как у сущ
   // Состав как у сущностных меню, но без правки/дубля/архива сущности:
   // последним пунктом стоит «Архивировать задачи».
   assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), [
-    'Добавить задачу', 'Вырезать задачи', 'Копировать задачи', 'Вставить задачи', 'Архивировать задачи',
+    'Добавить задачу', 'Правка задач', 'Перенести задачи', 'Архивировать задачи',
   ]);
-  assert.equal(await menu.locator('button:has-text("Вставить задачи")').isDisabled(), true, 'вставка без буфера задизейблена');
+  await menu.locator('.track-menu__item:has-text("Правка задач")').hover();
+  const noneFlyout = page.locator('.track-edit-menu');
+  await noneFlyout.waitFor();
+  assert.equal(await noneFlyout.locator('.track-menu__item:has-text("Вставить")').isDisabled(), true, 'вставка без буфера задизейблена');
   await page.keyboard.press('Escape');
   await page.locator('.track-context-menu').waitFor({ state: 'detached' });
 
   // Копирование «без тега» кладёт задачу в буфер: вставка становится доступной.
   await noneColumn.locator('.track__name').click({ button: 'right' });
-  await page.locator('.track-context-menu button:has-text("Копировать задачи")').click();
-  await page.locator('.toast', { hasText: 'Задачи скопированы: 1' }).waitFor();
+  await page.locator('.track-context-menu').waitFor();
+  await runTaskEdit(page, 'Копировать');
+  await page.locator('.toast', { hasText: 'Задачи скопированы:' }).waitFor();
 
   // Вставка в «Без тегов» кладёт копию без тегов, задача остаётся в треке.
   await noneColumn.locator('.track__name').click({ button: 'right' });
-  await page.locator('.track-context-menu button:has-text("Вставить задачи")').click();
-  await page.locator('.toast', { hasText: 'Задачи вставлены: 1' }).waitFor();
+  await page.locator('.track-context-menu').waitFor();
+  await runTaskEdit(page, 'Вставить');
+  await page.locator('.toast', { hasText: 'Задачи вставлены:' }).waitFor();
   let stored = await readStoredBoard(page);
   const pasted = stored.tasks.find((task) => task.title === 'Отнести' && task.id !== 't4');
   assert.ok(pasted, 'копия задачи появилась');
@@ -279,8 +286,9 @@ test('меню колонки «Без тегов»: буфер как у сущ
 
   // Вырезание убирает задачу из колонки (архив), задача в буфере.
   await noneColumn.locator('.track__name').click({ button: 'right' });
-  await page.locator('.track-context-menu button:has-text("Вырезать задачи")').click();
-  await page.locator('.toast', { hasText: 'Задачи вырезаны: 1' }).waitFor();
+  await page.locator('.track-context-menu').waitFor();
+  await runTaskEdit(page, 'Вырезать');
+  await page.locator('.toast', { hasText: 'Задачи вырезаны:' }).waitFor();
   stored = await readStoredBoard(page);
   assert.equal(stored.tasks.find((task) => task.id === 't4').archived, true, 'вырезание из «Без …» архивирует');
   assert.equal(await noneColumn.locator('[data-task-id]').count(), 0, 'колонка опустела');

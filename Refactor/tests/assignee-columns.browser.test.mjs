@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, assigneeSectionKey, assigneeSectionKeyByName } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, assigneeSectionKey, assigneeSectionKeyByName, runTaskEdit } from './helpers/browser.mjs';
 
 const tasks = [
   { id: 't1', title: 'Полить', trackId: 'A', status: 'Open', createdAt: '2026-10-22T00:00:00Z', assignees: ['Ася'] },
@@ -37,12 +37,13 @@ test('меню исполнителя: состав как у трека, выр
   await openContextMenu(page, 'Ася');
   const menu = page.locator('.track-context-menu');
   assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), [
-    'Добавить задачу', 'Вырезать задачи', 'Копировать задачи', 'Вставить задачи',
-    'Редактировать', 'Дублировать', 'Снять исполнителя',
+    'Добавить задачу', 'Правка задач', 'Перенести задачи',
+    'Снять исполнителя',
+    'Редактировать', 'Дублировать',
     'Сортировать', 'Архивировать задачи', 'Архивировать исполнителя',
   ]);
-  await menu.locator('button:has-text("Вырезать задачи")').click();
-  await page.locator('.toast', { hasText: 'Задачи вырезаны: 2' }).waitFor();
+  await runTaskEdit(page, 'Вырезать');
+  await page.locator('.toast', { hasText: 'Задачи вырезаны:' }).waitFor();
   let stored = await readStoredBoard(page);
   assert.equal(stored.tasks.find((task) => task.id === 't1').assignees, undefined);
   assert.equal((await idsByName(page, 'Ася')).length, 1, 'исполнитель остаётся на доске');
@@ -80,7 +81,8 @@ test('меню исполнителя: состав как у трека, выр
   assert.equal(stored.tasks.filter((task) => task.assignees?.includes(copyId)).length, 2);
   assert.ok(stored.tasks.find((task) => task.id === 't1').assignees?.includes(originalId), 'оригинал не тронут');
 
-  // «Снять исполнителя со всех задач» очищает колонку копии, задачи в треках.
+  // «Снять исполнителя со всех задач» — первый уровень меню, под «Перенести
+  // задачи»: очищает колонку копии, задачи в треках.
   await columnById(page, copyId).locator('.track__name').click({ button: 'right' });
   await page.locator('.track-context-menu button:has-text("Снять исполнителя")').click();
   await page.locator('.toast', { hasText: 'Исполнитель снят со всех задач' }).waitFor();

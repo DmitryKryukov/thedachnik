@@ -4,24 +4,21 @@ import { IconChevronRight, IconPlusBold } from '../Icons';
 
 interface SectionMenuProps {
   taskCount: number;
-  canPaste: boolean;
-  onAddTask: () => void;
   onClose: () => void;
   onOpenSort: (event: MouseEvent<HTMLElement>) => void;
-  onCutTasks: () => void;
-  onCopyTasks: () => void;
-  onPasteTasks: () => void;
+  onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
+  onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
+  onAddTask: () => void;
   onArchiveTasks: () => void;
 }
 
 // Меню шапки секции «Без …» — зеркало сущностных меню по буферу обмена:
-// вырезать/копировать/вставить задачи, сортировка и архив задач.
-// Вырезание убирает задачи из колонки (архив, как у трека), вставка
+// вырезать/копировать/вставить задачи, перенос задач, сортировка и архив
+// задач. Вырезание убирает задачи из колонки (архив, как у трека), вставка
 // кладёт копии без значения разреза. Архив сущности здесь невозможен —
 // последним пунктом стоит «Архивировать задачи».
 export function SectionMenu({
-  taskCount, canPaste, onAddTask, onClose, onOpenSort,
-  onCutTasks, onCopyTasks, onPasteTasks, onArchiveTasks,
+  taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onArchiveTasks,
 }: SectionMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -32,42 +29,23 @@ export function SectionMenu({
         <IconPlusBold className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
-      {!isEmpty && (
-        <>
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCutTasks();
-            }}
-          >
-            <span className="track-menu__item-label">{t('track.cutTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCopyTasks();
-            }}
-          >
-            <span className="track-menu__item-label">{t('track.copyTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-        </>
-      )}
       <button
         type="button"
         className="track-menu__item"
-        onClick={() => {
-          onClose();
-          onPasteTasks();
-        }}
-        disabled={!canPaste}
+        onMouseEnter={onOpenEditTasks}
+        onClick={onOpenEditTasks}
       >
-        <span className="track-menu__item-label">{t('track.pasteTasks')}</span>
+        <span className="track-menu__item-label">{t('menu.editTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
+      </button>
+      <button
+        type="button"
+        className="track-menu__item"
+        onMouseEnter={onOpenMoveTasks}
+        onClick={onOpenMoveTasks}
+      >
+        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
       {!isEmpty && taskCount > 1 && (
         <>

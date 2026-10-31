@@ -123,3 +123,21 @@ export async function sectionSelector(page, value) {
   if (cut === 'assignee') return `[data-section-id=${JSON.stringify(await assigneeSectionKeyByName(page, value))}]`;
   return `[data-section-id=${JSON.stringify(value)}]`;
 }
+
+// Открывает каскад «Правка задач» в открытом меню шапки колонки (попап или
+// контекстное меню) и кликает пункт: «Вырезать», «Копировать» или «Вставить».
+export async function runTaskEdit(page, action) {
+  await page.locator('.track-menu__item:has-text("Правка задач")').hover();
+  const flyout = page.locator('.track-edit-menu');
+  await flyout.waitFor();
+  await flyout.locator(`.track-menu__item:has-text("${action}")`).click();
+}
+
+// Открывает каскад «Перенести задачи» в открытом меню шапки колонки и
+// кликает колонку-цель по имени.
+export async function runTaskMove(page, targetTitle) {
+  await page.locator('.track-menu__item:has-text("Перенести задачи")').hover();
+  const flyout = page.locator('.track-move-menu');
+  await flyout.waitFor();
+  await flyout.locator(`.track-menu__item:has-text("${targetTitle}")`).click();
+}

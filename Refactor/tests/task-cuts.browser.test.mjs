@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, writeStoredBoard, sectionSelector, tagSectionKey, storedAssigneeNames } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, writeStoredBoard, sectionSelector, tagSectionKey, storedAssigneeNames, runTaskEdit } from './helpers/browser.mjs';
 
 function task(id, fields = {}) {
   return { id, title: id, trackId: 'A', description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', ...fields };
@@ -331,22 +331,20 @@ test('меню шапки секции исполнителя — зеркало
   const labels = await popover.locator('.track-menu__item-label').allTextContents();
   assert.deepEqual(labels, [
     'Добавить задачу',
-    'Вырезать задачи',
-    'Копировать задачи',
-    'Вставить задачи',
+    'Правка задач',
+    'Перенести задачи',
+    'Снять исполнителя',
     'Редактировать',
     'Дублировать',
-    'Снять исполнителя',
     'Сортировать',
     'Архивировать задачи',
     'Архивировать исполнителя',
   ], 'пункты меню секции-сущности');
-  // Буфер пуст — вставка задизейблена.
-  assert.equal(await popover.locator('.track-menu__item:has-text("Вставить задачи")').isDisabled(), true, 'вставка без буфера задизейблена');
-
-  // Пункт сортировки раскрывает флайаут.
-  await popover.locator('.track-menu__item:has-text("Сортировать")').hover();
-  await page.locator('.track-sort-menu').waitFor();
+  // Буфер пуст — вставка в каскаде «Правка задач» задизейблена.
+  await popover.locator('.track-menu__item:has-text("Правка задач")').hover();
+  const editFlyout = page.locator('.track-edit-menu');
+  await editFlyout.waitFor();
+  assert.equal(await editFlyout.locator('.track-menu__item:has-text("Вставить")').isDisabled(), true, 'вставка без буфера задизейблена');
   await page.keyboard.press('Escape');
 
   // ПКМ по шапке секции открывает то же меню около курсора.
@@ -356,12 +354,11 @@ test('меню шапки секции исполнителя — зеркало
   const ctxLabels = await ctx.locator('.track-menu__item-label').allTextContents();
   assert.deepEqual(ctxLabels, [
     'Добавить задачу',
-    'Вырезать задачи',
-    'Копировать задачи',
-    'Вставить задачи',
+    'Правка задач',
+    'Перенести задачи',
+    'Снять исполнителя',
     'Редактировать',
     'Дублировать',
-    'Снять исполнителя',
     'Архивировать задачи',
     'Архивировать исполнителя',
   ], 'у секции с одной задачей сортировки нет');

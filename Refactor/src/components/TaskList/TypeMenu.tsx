@@ -6,27 +6,25 @@ import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 interface TypeMenuProps {
   type: IType;
   taskCount: number;
-  canPaste: boolean;
   onClose: () => void;
   onOpenSort: (event: MouseEvent<HTMLElement>) => void;
+  onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
+  onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
   onAddTask: () => void;
   onEditType: (type: IType) => void;
   onDuplicateType: (type: IType) => void;
   onStripTypeTasks: (type: IType) => void;
-  onCutTypeTasks: (type: IType) => void;
-  onCopyTypeTasks: (type: IType) => void;
-  onPasteTypeTasks: (type: IType) => void;
   onArchiveType: (typeName: string) => void;
   onArchiveTypeTasks: (typeName: string) => void;
 }
 
-// Меню шапки колонки типа — зеркало меню тега: буфер обмена, правка,
-// дубль, сортировка и архив. Операции «все задачи типа» глобальны, поэтому
-// пункты зависят от счётчика видимых инстансов, а действуют на весь тип.
+// Меню шапки колонки типа — зеркало меню тега: буфер обмена, перенос,
+// правка, дубль, сортировка и архив. Операции «все задачи типа» глобальны,
+// поэтому пункты зависят от счётчика видимых инстансов, а действуют на
+// весь тип.
 export function TypeMenu({
-  type, taskCount, canPaste, onClose, onOpenSort, onAddTask, onEditType,
-  onDuplicateType, onStripTypeTasks, onCutTypeTasks, onCopyTypeTasks, onPasteTypeTasks,
-  onArchiveType, onArchiveTypeTasks,
+  type, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditType,
+  onDuplicateType, onStripTypeTasks, onArchiveType, onArchiveTypeTasks,
 }: TypeMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -44,43 +42,36 @@ export function TypeMenu({
         <IconPlusBold className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
-      {!isEmpty && (
-        <>
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCutTypeTasks(type);
-            }}
-          >
-            <span className="track-menu__item-label">{t('type.cutTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCopyTypeTasks(type);
-            }}
-          >
-            <span className="track-menu__item-label">{t('type.copyTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-        </>
-      )}
       <button
         type="button"
         className="track-menu__item"
-        onClick={() => {
-          onClose();
-          onPasteTypeTasks(type);
-        }}
-        disabled={!canPaste}
+        onMouseEnter={onOpenEditTasks}
+        onClick={onOpenEditTasks}
       >
-        <span className="track-menu__item-label">{t('type.pasteTasks')}</span>
+        <span className="track-menu__item-label">{t('menu.editTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
+      <button
+        type="button"
+        className="track-menu__item"
+        onMouseEnter={onOpenMoveTasks}
+        onClick={onOpenMoveTasks}
+      >
+        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
+      </button>
+      {!isEmpty && (
+        <button
+          type="button"
+          className="track-menu__item"
+          onClick={() => {
+            onClose();
+            onStripTypeTasks(type);
+          }}
+        >
+          <span className="track-menu__item-label">{t('type.stripTasks')}</span>
+        </button>
+      )}
       <div className="track-menu__divider" aria-hidden="true" />
       <button
         type="button"
@@ -104,21 +95,6 @@ export function TypeMenu({
       >
         <span className="track-menu__item-label">{t('type.duplicateType')}</span>
       </button>
-      {!isEmpty && (
-        <>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onStripTypeTasks(type);
-            }}
-          >
-            <span className="track-menu__item-label">{t('type.stripTasks')}</span>
-          </button>
-        </>
-      )}
       {isEmpty ? (
         <>
           <div className="track-menu__divider" aria-hidden="true" />

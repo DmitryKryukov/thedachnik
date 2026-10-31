@@ -1,35 +1,177 @@
+@use 'fonts' as *;
+
+// Контейнер тостов: прижат к правому нижнему углу, 24×24 от границ экрана.
+// Новые тосты встают в конец колонки (у самого низа).
 .toast-container {
   position: fixed;
   right: 24px;
   bottom: 24px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   z-index: 1000;
   pointer-events: none;
 }
 
-.toast {
+// Слот тоста — ячейка стопки. При уходе слота его высота схлопывается
+// (grid-template-rows: 1fr → 0fr), и соседи снизу плавно поднимаются
+// синхронно с появлением/удалением, а не рывком после анимации выхода.
+.toast-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
   pointer-events: auto;
-  max-width: 320px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background-color: var(--background-base);
-  color: var(--foreground-body);
-  border: 1px solid var(--foreground-muted);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-  user-select: none;
-  transition:
-    transform 0.35s var(--ease-out-quint),
-    opacity 0.35s var(--ease-out-quint);
+  transition: grid-template-rows 0.3s var(--ease-out-quint);
 }
 
+// Тосты держат собственную высоту (не плющатся при схлопывании слота);
+// их нижняя часть уходит под поднимающихся соседей, пока слот съезжается.
+.toast-slot > .toast {
+  align-self: start;
+  min-height: 0;
+}
+
+.toast-slot--leaving {
+  grid-template-rows: 0fr;
+  overflow: hidden;
+
+  > .toast {
+    opacity: 0;
+    transition: opacity 0.3s var(--ease-out-quint);
+  }
+}
+
+// Справочный тост (страница /notifications) — без анимации появления.
+.toast--static {
+  animation: none;
+}
+
+// Тост — инверсия темы (см. --toast-* в _variables.scss): светлая плашка в
+// тёмной теме, тёмная в светлой. Ширина 400px, скругление 12px.
+.toast {
+  pointer-events: auto;
+  width: 400px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background-color: var(--toast-bg);
+  color: var(--toast-foreground);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+  user-select: none;
+  animation: toast-in 0.45s var(--ease-out-quint);
+  transition:
+    transform 0.45s var(--ease-out-quint),
+    opacity 0.45s var(--ease-out-quint);
+}
+
+// Появление тоста: входит снизу экрана с плавным доворотом до нуля.
+// Стартовый угол задан случайным инлайн-значением --toast-burst (±5°).
+@keyframes toast-in {
+  from {
+    transform: translateY(120%) rotate(var(--toast-burst, 0deg));
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+// Иконка действия — верхняя строка текста; цвет наследуется от плашки.
+.toast__icon {
+  display: flex;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  color: currentColor;
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+}
+
+// Колонка «текст тоста»: заголовок и (для подробных ошибок) вторая строка.
+.toast__content {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toast__label {
+  @include md-weight(500);
+  font-size: 16px;
+  line-height: 20px;
+  word-break: break-word;
+}
+
+// Вторая строка (подробность): как в макете — средний вес, полупрозрачная.
+.toast__detail {
+  @include md-weight(500);
+  font-size: 16px;
+  line-height: 20px;
+  opacity: 0.8;
+  word-break: break-word;
+}
+
+// Пилюля-счётчик («Задачи вырезаны: N»): чип со счётом, слегка повёрнут.
+.toast__count {
+  @include md-weight(400);
+  align-self: center;
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 14px;
+  color: var(--toast-count-foreground);
+  background-color: var(--toast-count-bg);
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin-left: 10px;
+  transform: rotate(-5deg);
+}
+
+// Крестик закрытия — как в макете, отдельная кнопка справа.
+.toast__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: currentColor;
+  cursor: pointer;
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+}
+
+// Ошибки — красная плашка с белым жирным текстом (в обеих темах константна).
+.toast--error {
+  background-color: var(--toast-error-bg);
+  color: var(--toast-error-foreground);
+
+  .toast__label {
+    @include md-weight(700);
+  }
+}
+
+// Исчезновение: тело тоста растворяется, место освобождает схлопывание слота.
 .toast--leaving {
   opacity: 0;
-  transform: translateY(16px);
   pointer-events: none;
-  transition:
-    transform 0.2s var(--ease-out-quint),
-    opacity 0.2s var(--ease-out-quint);
+  transition: opacity 0.3s var(--ease-out-quint);
 }

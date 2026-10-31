@@ -14,7 +14,7 @@ import { useFormShortcuts } from '../../hooks/useFormShortcuts';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useToast } from '../Toast/ToastContext';
 import { useMotion } from '../../hooks/useMotion';
-import { useMiniAssigneeIndicators } from '../../hooks/useMiniAssigneeIndicators';
+import { useBigAssigneeIndicators } from '../../hooks/useBigAssigneeIndicators';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
 import { IconOption, IconShift, IconCommand, IconSkull } from '../Icons';
@@ -80,7 +80,7 @@ export function SettingsModal({
   const { hotkeysEnabled, setHotkeysEnabled } = useHotkeys();
   const { motionEnabled, setMotionEnabled } = useMotion();
   const { notificationsEnabled, setNotificationsEnabled } = useToast();
-  const { miniAssigneeIndicators, setMiniAssigneeIndicators } = useMiniAssigneeIndicators();
+  const { bigAssigneeIndicators, setBigAssigneeIndicators } = useBigAssigneeIndicators();
   const { t } = useTranslation();
 
   const prevOpenRef = useRef(false);
@@ -129,16 +129,16 @@ export function SettingsModal({
             <p className="settings-caption">{t('settings.sectionDisplay')}</p>
 
             <div className="settings-row">
-              <label className="settings-row__label" htmlFor="js-checkbox-mini-assignees">
-                {t('settings.toggleMiniAssignees')}
+              <label className="settings-row__label" htmlFor="js-checkbox-big-assignees">
+                {t('settings.toggleBigAssignees')}
               </label>
               <input
-                id="js-checkbox-mini-assignees"
+                id="js-checkbox-big-assignees"
                 type="checkbox"
                 className="settings-switch"
-                name="checkbox-mini-assignees"
-                checked={miniAssigneeIndicators}
-                onChange={(event) => setMiniAssigneeIndicators(event.target.checked)}
+                name="checkbox-big-assignees"
+                checked={bigAssigneeIndicators}
+                onChange={(event) => setBigAssigneeIndicators(event.target.checked)}
               />
             </div>
 

@@ -1,7 +1,7 @@
 import { DEFAULT_TASK_PRIORITY, TASK_PRIORITIES, TaskStatus, type ITask, type TaskDraft, type TaskCut } from '../../types/task';
 import type { TrackSort } from '../../types/track';
 import { normalizeTagList, mergeTagLists } from '../../utils/tags';
-import { applyCutMove, applyCutDuplicate, applyCutAddValue, matchesCut, trackSortComparators, type CutSection } from '../../utils/taskCuts';
+import { applyCutMove, applyCutDuplicate, applyCutAddValue, matchesCut, changeCutValue, trackSortComparators, type CutSection } from '../../utils/taskCuts';
 import { ensureTagEntities, completeAddedTag } from './tagCommands';
 import { ensureTypeEntities, completeAddedType } from './typeCommands';
 import { insertionIndex, type BoardState, type BoardUpdate, type TaskPosition } from './types';
@@ -112,6 +112,35 @@ export const taskCommands = {
       tasks = tasks.map((task) => task.id === id ? { ...task, status: TaskStatus.Closed } : task);
     }
     return { ...board, tasks };
+  },
+  // «Перенести задачи» колонки: перенос всех задач секции-источника в
+  // секцию-цель. В разрезе «по трекам» — смена trackId и физическая
+  // вставка всех перенесённых задач в начало трека-цели. В остальных
+  // разрезах — смена значения поля (changeCutValue) с сохранением места
+  // задачи в хранилище (порядок в секции производный). Одна undo-точка;
+  // пустой источник или цель-линия — no-op без изменения доски.
+  moveColumn: (cut: TaskCut, source: CutSection, target: CutSection): BoardUpdate => (board) => {
+    if (cut === 'track') {
+      if (source.key === target.key) return board;
+      const targetTrack = board.tracks.find((track) => track.id === target.key && !track.archived && !track.separator);
+      if (!targetTrack) return board;
+      const moving = board.tasks.filter((task) => !task.archived && task.trackId === source.key);
+      if (moving.length === 0) return board;
+      const moved = moving.map((task) => ({ ...task, trackId: target.key }));
+      const rest = board.tasks.filter((task) => !(task.trackId === source.key && !task.archived));
+      const anchorIndex = rest.findIndex((task) => task.trackId === target.key && !task.archived);
+      const tasks = [...rest];
+      tasks.splice(anchorIndex < 0 ? tasks.length : anchorIndex, 0, ...moved);
+      return { ...board, tasks };
+    }
+    let changed = false;
+    const tasks = board.tasks.map((task) => {
+      if (task.archived || !matchesCut(task, cut, source.key)) return task;
+      const next = changeCutValue(task, cut, source, target);
+      if (next !== task) changed = true;
+      return next;
+    });
+    return changed ? { ...board, tasks } : board;
   },
   insert: (task: ITask, trackId: string, position?: TaskPosition): BoardUpdate => (board) => {
     if (!board.tracks.some((track) => track.id === trackId && !track.archived)) return board;

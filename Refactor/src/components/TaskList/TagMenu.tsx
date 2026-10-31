@@ -6,27 +6,25 @@ import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 interface TagMenuProps {
   tag: ITag;
   taskCount: number;
-  canPaste: boolean;
   onClose: () => void;
   onOpenSort: (event: MouseEvent<HTMLElement>) => void;
+  onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
+  onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
   onAddTask: () => void;
   onEditTag: (tag: ITag) => void;
   onDuplicateTag: (tag: ITag) => void;
   onStripTagTasks: (tag: ITag) => void;
-  onCutTagTasks: (tag: ITag) => void;
-  onCopyTagTasks: (tag: ITag) => void;
-  onPasteTagTasks: (tag: ITag) => void;
   onArchiveTag: (tagName: string) => void;
   onArchiveTagTasks: (tagName: string) => void;
 }
 
-// Меню шапки колонки тега — зеркало меню трека: буфер обмена, правка,
-// дубль, сортировка и архив. Операции «все задачи тега» глобальны, поэтому
-// пункты зависят от счётчика видимых инстансов, а действуют на весь тег.
+// Меню шапки колонки тега — зеркало меню трека: буфер обмена, перенос,
+// правка, дубль, сортировка и архив. Операции «все задачи тега» глобальны,
+// поэтому пункты зависят от счётчика видимых инстансов, а действуют на
+// весь тег.
 export function TagMenu({
-  tag, taskCount, canPaste, onClose, onOpenSort, onAddTask, onEditTag,
-  onDuplicateTag, onStripTagTasks, onCutTagTasks, onCopyTagTasks, onPasteTagTasks,
-  onArchiveTag, onArchiveTagTasks,
+  tag, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditTag,
+  onDuplicateTag, onStripTagTasks, onArchiveTag, onArchiveTagTasks,
 }: TagMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -44,43 +42,36 @@ export function TagMenu({
         <IconPlusBold className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
-      {!isEmpty && (
-        <>
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCutTagTasks(tag);
-            }}
-          >
-            <span className="track-menu__item-label">{t('tag.cutTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCopyTagTasks(tag);
-            }}
-          >
-            <span className="track-menu__item-label">{t('tag.copyTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-        </>
-      )}
       <button
         type="button"
         className="track-menu__item"
-        onClick={() => {
-          onClose();
-          onPasteTagTasks(tag);
-        }}
-        disabled={!canPaste}
+        onMouseEnter={onOpenEditTasks}
+        onClick={onOpenEditTasks}
       >
-        <span className="track-menu__item-label">{t('tag.pasteTasks')}</span>
+        <span className="track-menu__item-label">{t('menu.editTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
+      <button
+        type="button"
+        className="track-menu__item"
+        onMouseEnter={onOpenMoveTasks}
+        onClick={onOpenMoveTasks}
+      >
+        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
+      </button>
+      {!isEmpty && (
+        <button
+          type="button"
+          className="track-menu__item"
+          onClick={() => {
+            onClose();
+            onStripTagTasks(tag);
+          }}
+        >
+          <span className="track-menu__item-label">{t('tag.stripTasks')}</span>
+        </button>
+      )}
       <div className="track-menu__divider" aria-hidden="true" />
       <button
         type="button"
@@ -104,21 +95,6 @@ export function TagMenu({
       >
         <span className="track-menu__item-label">{t('tag.duplicateTag')}</span>
       </button>
-      {!isEmpty && (
-        <>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onStripTagTasks(tag);
-            }}
-          >
-            <span className="track-menu__item-label">{t('tag.stripTasks')}</span>
-          </button>
-        </>
-      )}
       {isEmpty ? (
         <>
           <div className="track-menu__divider" aria-hidden="true" />

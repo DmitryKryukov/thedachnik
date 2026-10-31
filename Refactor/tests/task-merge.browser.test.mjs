@@ -40,7 +40,7 @@ for (const [cut, fromSelector, toSelector] of cases) {
     await page.mouse.up();
     await page.keyboard.up('Shift');
     await page.locator('.drag-ghost').waitFor({ state: 'detached' });
-    await page.locator('.toast', { hasText: 'Задачи объединены' }).waitFor();
+    await page.locator('.toast', { hasText: 'Задачи «Source» и «Target» объединены' }).waitFor();
 
     const merged = (await readStoredBoard(page)).tasks;
     assert.equal(merged.length, 1);

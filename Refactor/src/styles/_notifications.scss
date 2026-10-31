@@ -1,0 +1,41 @@
+@use 'fonts' as *;
+
+.notifications {
+  min-height: 100vh;
+  padding: 24px 32px;
+  color: var(--foreground-body);
+  background-color: var(--background-base);
+}
+
+.notifications__title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  line-height: 28px;
+  @include md-weight(600);
+}
+
+.notifications__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 480px;
+}
+
+.notifications__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.notifications__num {
+  flex-shrink: 0;
+  width: 24px;
+  line-height: 48px;
+  color: var(--foreground-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  @include md-weight(500);
+}

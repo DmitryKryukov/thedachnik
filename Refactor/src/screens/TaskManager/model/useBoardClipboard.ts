@@ -22,33 +22,33 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
   const { showToast } = useToast();
   // A clipboard entry is an intentional snapshot, while menu commands obtain
   // the live entity before calling these methods.
-  const copyTask = (task: ITask) => { setTasks([cloneTask(task, task.id)]); showToast(t('toast.taskCopied')); };
+  const copyTask = (task: ITask) => { setTasks([cloneTask(task, task.id)]); showToast(t('toast.taskCopied', { name: task.title }), { kind: 'copied' }); };
   const cutTask = (task: ITask) => {
     setTasks([cloneTask(task, task.id)]);
-    if (execute(taskCommands.archive(task.id), 'cutTask')) showToast(t('toast.taskCut'));
+    if (execute(taskCommands.archive(task.id), 'cutTask')) showToast(t('toast.taskCut', { name: task.title }), { kind: 'cut' });
   };
   const pasteTask = (target: ITask) => {
     if (!tasks.length) return;
     const copy = { ...cloneTask(tasks[0], crypto.randomUUID()), trackId: target.trackId, archived: undefined };
-    if (execute(taskCommands.insertAfter(target.id, copy), 'pasteTask')) showToast(t('toast.taskPasted'));
+    if (execute(taskCommands.insertAfter(target.id, copy), 'pasteTask')) showToast(t('toast.taskPasted', { name: tasks[0].title }), { kind: 'pasted' });
   };
   const trackTasks = (track: ITrack) => read().tasks.filter((task) => task.trackId === track.id && !task.archived);
   const copyTrack = (track: ITrack) => {
     const selected = trackTasks(track);
-    if (!selected.length) { showToast(t('toast.noTasksToCopy')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCopy'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    showToast(t('toast.tasksCopiedCount', { count: selected.length }));
+    showToast(t('toast.tasksCopiedCount'), { kind: 'copied', count: selected.length });
   };
   const cutTrack = (track: ITrack) => {
     const selected = trackTasks(track);
-    if (!selected.length) { showToast(t('toast.noTasksToCut')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCut'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    if (execute(taskCommands.archiveTrack(track.id), 'cutTasks')) showToast(t('toast.tasksCutCount', { count: selected.length }));
+    if (execute(taskCommands.archiveTrack(track.id), 'cutTasks')) showToast(t('toast.tasksCutCount'), { kind: 'cut', count: selected.length });
   };
   const pasteTrack = (track: ITrack) => {
     if (!tasks.length) return;
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), trackId: track.id, archived: undefined }));
-    if (execute(taskCommands.add(pasted), 'pasteTasks')) showToast(t('toast.tasksPastedCount', { count: pasted.length }));
+    if (execute(taskCommands.add(pasted), 'pasteTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Теги: операции «все задачи тега» глобальны — включая задачи в треках,
   // исключённых из разрезов; счётчик тоста показывает полный объём.
@@ -56,17 +56,17 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     !task.archived && (task.tags?.some((value) => value.toLowerCase() === tag.name.toLowerCase()) ?? false));
   const copyTag = (tag: ITag) => {
     const selected = withTag(tag);
-    if (!selected.length) { showToast(t('toast.noTasksToCopy')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCopy'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    showToast(t('toast.tasksCopiedCount', { count: selected.length }));
+    showToast(t('toast.tasksCopiedCount'), { kind: 'copied', count: selected.length });
   };
   const cutTag = (tag: ITag) => {
     const selected = withTag(tag);
-    if (!selected.length) { showToast(t('toast.noTasksToCut')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCut'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
     // Вырезать из тега = освободить от тега: задачи остаются в своих треках
     // и проваливаются в «Без тегов».
-    if (execute(tagCommands.strip(tag.name), 'cutTagTasks')) showToast(t('toast.tasksCutCount', { count: selected.length }));
+    if (execute(tagCommands.strip(tag.name), 'cutTagTasks')) showToast(t('toast.tasksCutCount'), { kind: 'cut', count: selected.length });
   };
   const pasteTag = (tag: ITag) => {
     if (!tasks.length) return;
@@ -74,7 +74,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     // целевой тег добавляется к прочим тегам копии.
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), archived: undefined,
       tags: mergeTagLists(task.tags ?? [], [tag.name]) }));
-    if (execute(taskCommands.add(pasted), 'pasteTagTasks')) showToast(t('toast.tasksPastedCount', { count: pasted.length }));
+    if (execute(taskCommands.add(pasted), 'pasteTagTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Типы: операции «все задачи типа» глобальны — включая задачи в треках,
   // исключённых из разрезов; счётчик тоста показывает полный объём.
@@ -84,23 +84,23 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     !task.archived && task.type?.toLowerCase() === type.name.toLowerCase());
   const copyType = (type: IType) => {
     const selected = withType(type);
-    if (!selected.length) { showToast(t('toast.noTasksToCopy')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCopy'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    showToast(t('toast.tasksCopiedCount', { count: selected.length }));
+    showToast(t('toast.tasksCopiedCount'), { kind: 'copied', count: selected.length });
   };
   const cutType = (type: IType) => {
     const selected = withType(type);
-    if (!selected.length) { showToast(t('toast.noTasksToCut')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCut'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
     // Вырезать из типа = освободить от типа: задачи остаются в своих
     // треках и проваливаются в «Без типа».
-    if (execute(typeCommands.strip(type.name), 'cutTypeTasks')) showToast(t('toast.tasksCutCount', { count: selected.length }));
+    if (execute(typeCommands.strip(type.name), 'cutTypeTasks')) showToast(t('toast.tasksCutCount'), { kind: 'cut', count: selected.length });
   };
   const pasteType = (type: IType) => {
     if (!tasks.length) return;
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), archived: undefined,
       type: type.name }));
-    if (execute(taskCommands.add(pasted), 'pasteTypeTasks')) showToast(t('toast.tasksPastedCount', { count: pasted.length }));
+    if (execute(taskCommands.add(pasted), 'pasteTypeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Исполнители: операции «все задачи исполнителя» глобальны — включая
   // задачи в треках, исключённых из разрезов; счётчик тоста показывает
@@ -109,17 +109,17 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     !task.archived && (task.assignees?.includes(assignee.id) ?? false));
   const copyAssignee = (assignee: IAssignee) => {
     const selected = withAssignee(assignee);
-    if (!selected.length) { showToast(t('toast.noTasksToCopy')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCopy'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    showToast(t('toast.tasksCopiedCount', { count: selected.length }));
+    showToast(t('toast.tasksCopiedCount'), { kind: 'copied', count: selected.length });
   };
   const cutAssignee = (assignee: IAssignee) => {
     const selected = withAssignee(assignee);
-    if (!selected.length) { showToast(t('toast.noTasksToCut')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCut'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
     // Вырезать из исполнителя = снять его: задачи остаются в своих треках
     // и проваливаются в «Без исполнителя».
-    if (execute(assigneeCommands.strip(assignee.id), 'cutAssigneeTasks')) showToast(t('toast.tasksCutCount', { count: selected.length }));
+    if (execute(assigneeCommands.strip(assignee.id), 'cutAssigneeTasks')) showToast(t('toast.tasksCutCount'), { kind: 'cut', count: selected.length });
   };
   const pasteAssignee = (assignee: IAssignee) => {
     if (!tasks.length) return;
@@ -131,7 +131,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
       next.assignees = list;
       return next;
     });
-    if (execute(taskCommands.add(pasted), 'pasteAssigneeTasks')) showToast(t('toast.tasksPastedCount', { count: pasted.length }));
+    if (execute(taskCommands.add(pasted), 'pasteAssigneeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Колонки «Без …»: задачи без значения разреза, глобально — включая
   // треки, исключённые из разрезов. Вырезать = положить в буфер и убрать
@@ -141,16 +141,16 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     !task.archived && matchesCut(task, cut, CUT_NONE_KEY));
   const copyNone = (cut: TaskCut) => {
     const selected = withNone(cut);
-    if (!selected.length) { showToast(t('toast.noTasksToCopy')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCopy'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
-    showToast(t('toast.tasksCopiedCount', { count: selected.length }));
+    showToast(t('toast.tasksCopiedCount'), { kind: 'copied', count: selected.length });
   };
   const cutNone = (cut: TaskCut) => {
     const selected = withNone(cut);
-    if (!selected.length) { showToast(t('toast.noTasksToCut')); return; }
+    if (!selected.length) { showToast(t('toast.noTasksToCut'), { kind: 'error' }); return; }
     setTasks(selected.map((task) => cloneTask(task, task.id)));
     if (execute(taskCommands.archiveWhere((task) => matchesCut(task, cut, CUT_NONE_KEY)), 'cutNoneTasks')) {
-      showToast(t('toast.tasksCutCount', { count: selected.length }));
+      showToast(t('toast.tasksCutCount'), { kind: 'cut', count: selected.length });
     }
   };
   const pasteNone = (cut: TaskCut) => {
@@ -164,13 +164,13 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
       if (cut === 'assignee') next.assignees = undefined;
       return next;
     });
-    if (execute(taskCommands.add(pasted), 'pasteNoneTasks')) showToast(t('toast.tasksPastedCount', { count: pasted.length }));
+    if (execute(taskCommands.add(pasted), 'pasteNoneTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   const archiveNoneTasks = (cut: TaskCut) => {
     // Пункт меню показывается только непустой колонке; гонка с опустевшей
     // колонкой — безопасный no-op без undo-точки.
     if (execute(taskCommands.archiveWhere((task) => matchesCut(task, cut, CUT_NONE_KEY)), 'archiveNoneTasks')) {
-      showToast(t('toast.tasksArchived'));
+      showToast(t('toast.tasksArchived'), { kind: 'archived' });
     }
   };
   const remove = (id: string) => setTasks((previous) => previous.filter((task) => task.id !== id));

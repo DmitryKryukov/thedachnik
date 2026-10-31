@@ -97,7 +97,7 @@ test('merge toast and a persistent global notifications switch', async (t) => {
   await page.locator('.drag-ghost__merge-label').waitFor();
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await page.locator('.toast', { hasText: 'Задачи объединены' }).waitFor();
+  await page.locator('.toast', { hasText: '«one» и «two» объединены' }).waitFor();
   assert.equal((await readStoredBoard(page)).tasks.length, 2);
   await openSettings(page);
   await page.locator('#js-checkbox-notifications').uncheck();
@@ -117,7 +117,7 @@ test('merge toast and a persistent global notifications switch', async (t) => {
   await page.keyboard.press('Escape');
   await column.locator('[data-task-id="one"]').click({ button: 'right' });
   await page.locator('.task-context-menu button', { hasText: 'Копировать' }).click();
-  await page.locator('.toast', { hasText: 'Задача скопирована' }).waitFor();
+  await page.locator('.toast', { hasText: '«one» скопирована' }).waitFor();
 });
 
 for (const [width, height] of [[1440, 700], [390, 800]]) {

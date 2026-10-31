@@ -4,7 +4,7 @@ import { useTranslation } from '../../i18n/LangContext';
 import { IconFireFill } from '../Icons';
 import { assigneePortrait, assigneeRotate, assigneeLetterColor } from '../../utils/assigneeAvatars';
 import { tagRotate } from '../../utils/tagRotate';
-import { useMiniAssigneeIndicators } from '../../hooks/useMiniAssigneeIndicators';
+import { useBigAssigneeIndicators } from '../../hooks/useBigAssigneeIndicators';
 import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
 import type { IType } from '../../types/type';
@@ -25,7 +25,7 @@ interface TaskCardProps {
 
 export function TaskCard({ task, track, tags, types, assignees, onToggleStatus }: TaskCardProps) {
   const { t } = useTranslation();
-  const { miniAssigneeIndicators } = useMiniAssigneeIndicators();
+  const { bigAssigneeIndicators } = useBigAssigneeIndicators();
   const isClosed = task.status === TaskStatus.Closed;
   const title = task.title || t('task.untitled');
   const typeLabel = task.type ? task.type : t('cut.withoutType');
@@ -138,7 +138,7 @@ export function TaskCard({ task, track, tags, types, assignees, onToggleStatus }
 
         {task.assignees && task.assignees.length > 0 && (
           <div
-            className={`task__assignee${miniAssigneeIndicators ? ' task__assignee--mini' : ''}${
+            className={`task__assignee${bigAssigneeIndicators ? '' : ' task__assignee--mini'}${
               task.priority === 'major' ? ' task__assignee--major' : ''
             }`}
           >
@@ -161,12 +161,13 @@ export function TaskCard({ task, track, tags, types, assignees, onToggleStatus }
                   }}
                   aria-hidden="true"
                 >
-                  {miniAssigneeIndicators
+                  {bigAssigneeIndicators
+                    // Большие индикаторы: обычный портрет (картинка/буква).
+                    ? portrait ? <img src={portrait} alt="" /> : letter
                     // Мини-индикаторы: картинка только у загруженных
                     // портретов (data URL); сидовые ссылки и ассеты
                     // остаются цветовыми пятнами.
-                    ? entity?.avatar?.startsWith('data:') ? <img src={entity.avatar} alt="" /> : null
-                    : portrait ? <img src={portrait} alt="" /> : letter}
+                    : entity?.avatar?.startsWith('data:') ? <img src={entity.avatar} alt="" /> : null}
                 </span>
               );
             })}

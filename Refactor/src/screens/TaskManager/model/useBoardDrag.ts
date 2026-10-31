@@ -40,8 +40,10 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     const tasks = current.tasks.filter((task) => task.trackId === source.id && !task.archived)
       .map((task) => ({ ...cloneTask(task, crypto.randomUUID(), suffix()), trackId: copy.id }));
     const index = targetIndex ?? current.tracks.findIndex((track) => track.id === source.id) + 1;
-    if (board.execute(trackCommands.duplicate(copy, tasks, index, activeIndex), 'duplicateTrack'))
-      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.trackDuplicated'));
+    if (board.execute(trackCommands.duplicate(copy, tasks, index, activeIndex), 'duplicateTrack')) {
+      if (copy.separator) showToast(t('toast.separatorDuplicated'), { kind: 'duplicated' });
+      else showToast(t('toast.trackDuplicated', { name: original.name }), { kind: 'duplicated' });
+    }
   };
   // Дубль тега — сущность с числителем и копии всех его задач: новые id,
   // те же треки, тег заменён на имя копии. Автоматика копии не срабатывает;
@@ -69,8 +71,10 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       });
     const index = targetIndex ?? current.tags.filter((tag) => !tag.archived)
       .findIndex((tag) => (original.id ? tag.id === original.id : tag.name === original.name)) + 1;
-    if (board.execute(tagCommands.duplicate(copy, tasks, index), 'duplicateTag'))
-      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.tagDuplicated'));
+    if (board.execute(tagCommands.duplicate(copy, tasks, index), 'duplicateTag')) {
+      if (copy.separator) showToast(t('toast.separatorDuplicated'), { kind: 'duplicated' });
+      else showToast(t('toast.tagDuplicated', { name: original.name }), { kind: 'duplicated' });
+    }
   };
   // Дубль-ярлык: копия тега без копирования задач — каждая задача
   // оригинала получает дополнительный тег-копию и остаётся одной
@@ -90,7 +94,7 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     const index = targetIndex ?? current.tags.filter((tag) => !tag.archived)
       .findIndex((tag) => tag.name === original.name) + 1;
     if (board.execute(tagCommands.shortcutDuplicate(copy, original.name, index), 'shortcutDuplicateTag')) {
-      showToast(t('toast.tagShortcutsCreated'));
+      showToast(t('toast.tagShortcutsCreated'), { kind: 'shortcut' });
     }
   };
   // Дубль типа — сущность с числителем и копии всех его задач: новые id,
@@ -115,8 +119,10 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       });
     const index = targetIndex ?? current.types.filter((type) => !type.archived)
       .findIndex((type) => (original.id ? type.id === original.id : type.name === original.name)) + 1;
-    if (board.execute(typeCommands.duplicate(copy, tasks, index), 'duplicateType'))
-      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.typeDuplicated'));
+    if (board.execute(typeCommands.duplicate(copy, tasks, index), 'duplicateType')) {
+      if (copy.separator) showToast(t('toast.separatorDuplicated'), { kind: 'duplicated' });
+      else showToast(t('toast.typeDuplicated', { name: original.name }), { kind: 'duplicated' });
+    }
   };
   // Дубль исполнителя — сущность-копия (новый id, то же имя: имена могут
   // повторяться) и копии всех его задач: новые id, те же треки, значение
@@ -138,8 +144,10 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       });
     const index = targetIndex ?? (current.assignees ?? []).filter((item) => !item.archived)
       .findIndex((item) => item.id === original.id) + 1;
-    if (board.execute(assigneeCommands.duplicate(copy, tasks, index), 'duplicateAssignee'))
-      showToast(t(copy.separator ? 'toast.separatorDuplicated' : 'toast.assigneeDuplicated'));
+    if (board.execute(assigneeCommands.duplicate(copy, tasks, index), 'duplicateAssignee')) {
+      if (copy.separator) showToast(t('toast.separatorDuplicated'), { kind: 'duplicated' });
+      else showToast(t('toast.assigneeDuplicated'), { kind: 'duplicated' });
+    }
   };
   // Дубль-ярлык исполнителя: копия сущности без копирования задач —
   // каждая задача оригинала получает дополнительного исполнителя-копию
@@ -156,13 +164,13 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     const index = targetIndex ?? (current.assignees ?? []).filter((item) => !item.archived)
       .findIndex((item) => item.id === original.id) + 1;
     if (board.execute(assigneeCommands.shortcutDuplicate(copy, original.id, index), 'shortcutDuplicateAssignee')) {
-      showToast(t('toast.assigneeShortcutsCreated'));
+      showToast(t('toast.assigneeShortcutsCreated'), { kind: 'shortcut' });
     }
   };
   const duplicateTask = (source: ITask) => {
     const original = liveTask(source);
     const copy = cloneTask(original, crypto.randomUUID(), suffix());
-    if (board.execute(taskCommands.insertAfter(original.id, copy), 'duplicateTask')) showToast(t('toast.taskDuplicated'));
+    if (board.execute(taskCommands.insertAfter(original.id, copy), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
   };
   const taskDrag = useTaskDrag({
     onMoveTask: (id, trackId, position) => {
@@ -171,19 +179,24 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       board.execute(taskCommands.move(id, trackId, forced), 'moveTask');
     },
     onDuplicateTask: (task, trackId, position) => {
-      const copy = cloneTask(liveTask(task), crypto.randomUUID(), suffix());
-      if (board.execute(taskCommands.insert(copy, trackId, position), 'duplicateTask')) showToast(t('toast.taskDuplicated'));
+      const original = liveTask(task);
+      const copy = cloneTask(original, crypto.randomUUID(), suffix());
+      if (board.execute(taskCommands.insert(copy, trackId, position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
     onCutMove: (task, source, target, position) => {
       board.execute(taskCommands.cutMove(task.id, view.cut, source === null ? null : section(source), section(target), position), 'cutValue');
     },
     onCutDuplicate: (task, source, target, position) => {
-      const copy = cloneTask(liveTask(task), crypto.randomUUID(), suffix());
-      if (board.execute(taskCommands.cutDuplicate(copy, view.cut, source === null ? null : section(source), section(target), position), 'duplicateTask')) showToast(t('toast.taskDuplicated'));
+      const original = liveTask(task);
+      const copy = cloneTask(original, crypto.randomUUID(), suffix());
+      if (board.execute(taskCommands.cutDuplicate(copy, view.cut, source === null ? null : section(source), section(target), position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
     onCutAddValue: (task, target) => { board.execute(taskCommands.cutAdd(task.id, view.cut, section(target)), 'cutValue'); },
     onMergeTasks: (task, targetId) => {
-      if (board.execute(taskCommands.merge(task.id, targetId), 'mergeTasks')) showToast(t('toast.tasksMerged'));
+      const targetName = board.read().tasks.find((item) => item.id === targetId)?.title;
+      if (board.execute(taskCommands.merge(task.id, targetId), 'mergeTasks')) {
+        showToast(t('toast.tasksMerged', { name: task.title, other: targetName ?? '' }), { kind: 'merged' });
+      }
     },
     onDragStart, allowAltDuplicate: preferences.altDuplicateEnabled,
     allowCmdAdd: preferences.cmdAddEnabled && (view.cut === 'assignee' || view.cut === 'tag'),

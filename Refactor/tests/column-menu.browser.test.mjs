@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, runTaskEdit, EMPTY_SECTION_KEY } from './helpers/browser.mjs';
 
 const { setup } = createBrowserFixture({
   username: 'Menu QA', readySelector: '[data-task-id]',
@@ -18,14 +18,81 @@ async function order(page, trackId) {
 test('вставка задач из меню шапки кладёт их в начало целевой колонки', async (t) => {
   const page = await setup(t);
   await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
-  await page.locator('.track-menu__item:has-text("Копировать задачи")').click();
+  await runTaskEdit(page, 'Копировать');
   await page.locator('[data-track-id="B"] .track-header__menu-btn').click();
-  await page.locator('.track-menu__item:has-text("Вставить задачи")').click();
+  await runTaskEdit(page, 'Вставить');
   assert.deepEqual(await order(page, 'A'), ['first', 'second'], 'оригиналы остаются в источнике');
   assert.equal(await page.locator('[data-track-id="B"] [data-task-id]').count(), 2);
   const stored = await readStoredBoard(page);
   assert.deepEqual(stored.tasks.filter((x) => x.trackId === 'B').map((x) => x.title), ['first', 'second']);
   assert.equal(stored.tasks.findIndex((x) => x.trackId === 'B') < stored.tasks.findIndex((x) => x.trackId === 'A' && x.title === 'first'), true, 'вставленное стоит в начале общего массива');
+});
+
+test('«Перенести задачи» не показывает текущую колонку и линии, переносит всё одной undo-точкой', async (t) => {
+  const page = await setup(t);
+  await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
+  await page.locator('.track-menu__item:has-text("Перенести задачи")').hover();
+  const flyout = page.locator('.track-move-menu');
+  await flyout.waitFor();
+  // Текущая колонка A не в списке; единственная цель — B.
+  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['B']);
+  await flyout.locator('.track-menu__item:has-text("B")').click();
+  assert.equal(await page.locator('[data-track-id="A"] [data-task-id]').count(), 0);
+  assert.deepEqual(await order(page, 'B'), ['first', 'second']);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await order(page, 'A'), ['first', 'second']);
+  assert.equal(await page.locator('[data-track-id="B"] [data-task-id]').count(), 0);
+});
+
+test('«Перенести задачи» отражает линии-сепараторы дивайдером в своей позиции', async (t) => {
+  const page = await setup(t, {
+    tracks: [
+      { id: 'A', name: 'A' },
+      { id: 'B', name: 'B' },
+      { id: 'SEP', name: '-' },
+      { id: 'C', name: 'C' },
+    ],
+    tasks: [{ id: 'first', title: 'first', trackId: 'A', status: 'Open', createdAt: '2026-10-22T00:00:00Z' }],
+  });
+  await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
+  await page.locator('.track-menu__item:has-text("Перенести задачи")').hover();
+  const flyout = page.locator('.track-move-menu');
+  await flyout.waitFor();
+  // Текущая колонка A исключена; линия-сепаратор «-» не кликабельна,
+  // но отражается линейкой-дивайдером строго между B и C.
+  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['B', 'C']);
+  assert.equal(await flyout.locator('.track-menu__divider').count(), 1);
+  const b = await flyout.locator('.track-menu__item:has-text("B")').boundingBox();
+  const d = await flyout.locator('.track-menu__divider').boundingBox();
+  const c = await flyout.locator('.track-menu__item:has-text("C")').boundingBox();
+  assert.ok(d.y > b.y && d.y < c.y, 'дивайдер лежит между B и C');
+});
+
+test('«Перенести задачи» к исполнителю: мини-индикатор 14×14 без фото и тинт цвета', async (t) => {
+  const page = await setup(t);
+  await page.locator('.main-header__cut-set label:has-text("Исполнители")').click();
+  await page.locator('[data-section-id="assignee:vlad"]').locator('.track__name').click({ button: 'right' });
+  await page.locator('.track-context-menu .track-menu__item:has-text("Перенести задачи")').hover();
+  const flyout = page.locator('.track-move-menu');
+  await flyout.waitFor();
+  // Цели — все колонки разреза, кроме текущей (Влад): «Без …», Ася, Оля, Дима.
+  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), [
+    'Без исполнителя', 'Ася', 'Оля', 'Дима',
+  ]);
+  // Мини-индикаторы: кружочки 14×14 у цветных исполнителей (Ася, Оля, Дима),
+  // у «Без …» нет; внутри — без фотографий.
+  const avatars = flyout.locator('.track-move-menu__avatar');
+  assert.equal(await avatars.count(), 3);
+  assert.equal(await flyout.locator('.track-move-menu__avatar img').count(), 0, 'без фотографий');
+  const box = await avatars.first().boundingBox();
+  assert.ok(box.width >= 13 && box.width <= 15 && box.height >= 13 && box.height <= 15, 'кружочек 14×14');
+  // Тинт: пункт-цель с цветом колонки несёт --track-color, «Без …» — нет;
+  // вычисленный цвет цветной цели отличается от «Без …».
+  const asyaItem = flyout.locator('.track-menu__item:has-text("Ася")');
+  const noneItem = flyout.locator('.track-menu__item:has-text("Без исполнителя")');
+  assert.ok((await asyaItem.getAttribute('style')).includes('--track-color'), 'цветная цель тинтуется');
+  assert.equal(await noneItem.getAttribute('style'), null, '«Без …» без тинта');
+  assert.notEqual(await asyaItem.evaluate((el) => getComputedStyle(el).color), await noneItem.evaluate((el) => getComputedStyle(el).color));
 });
 
 for (const theme of ['light', 'dark']) {
@@ -90,12 +157,11 @@ for (const theme of ['light', 'dark']) {
     // Секция исполнителя — сущность: меню зеркалит трековое целиком.
     assert.deepEqual(await menu.locator('.track-menu__item-label').allTextContents(), [
       'Добавить задачу',
-      'Вырезать задачи',
-      'Копировать задачи',
-      'Вставить задачи',
+      'Правка задач',
+      'Перенести задачи',
+      'Снять исполнителя',
       'Редактировать',
       'Дублировать',
-      'Снять исполнителя',
       'Сортировать',
       'Архивировать задачи',
       'Архивировать исполнителя',

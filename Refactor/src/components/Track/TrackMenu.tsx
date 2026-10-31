@@ -6,23 +6,20 @@ import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 interface TrackMenuProps {
   track: ITrack;
   taskCount: number;
-  canPaste: boolean;
   onClose: () => void;
   onOpenSort: (event: MouseEvent<HTMLElement>) => void;
+  onOpenEditTasks: (event: MouseEvent<HTMLElement>) => void;
+  onOpenMoveTasks: (event: MouseEvent<HTMLElement>) => void;
   onAddTask: () => void;
   onEditTrack: (track: ITrack) => void;
   onDuplicateTrack: (track: ITrack) => void;
-  onCutTrackTasks: (track: ITrack) => void;
-  onCopyTrackTasks: (track: ITrack) => void;
-  onPasteTrackTasks: (track: ITrack) => void;
   onArchiveTrack: (trackId: string) => void;
   onArchiveTasks: (trackId: string) => void;
 }
 
 export function TrackMenu({
-  track, taskCount, canPaste, onClose, onOpenSort, onAddTask, onEditTrack,
-  onDuplicateTrack, onCutTrackTasks, onCopyTrackTasks, onPasteTrackTasks,
-  onArchiveTrack, onArchiveTasks,
+  track, taskCount, onClose, onOpenSort, onOpenEditTasks, onOpenMoveTasks, onAddTask, onEditTrack,
+  onDuplicateTrack, onArchiveTrack, onArchiveTasks,
 }: TrackMenuProps) {
   const { t } = useTranslation();
   const isEmpty = taskCount === 0;
@@ -40,42 +37,23 @@ export function TrackMenu({
         <IconPlusBold className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
-      {!isEmpty && (
-        <>
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCutTrackTasks(track);
-            }}
-          >
-            <span className="track-menu__item-label">{t('track.cutTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-          <button
-            type="button"
-            className="track-menu__item"
-            onClick={() => {
-              onClose();
-              onCopyTrackTasks(track);
-            }}
-          >
-            <span className="track-menu__item-label">{t('track.copyTasks')}</span>
-          </button>
-          <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />
-        </>
-      )}
       <button
         type="button"
         className="track-menu__item"
-        onClick={() => {
-          onClose();
-          onPasteTrackTasks(track);
-        }}
-        disabled={!canPaste}
+        onMouseEnter={onOpenEditTasks}
+        onClick={onOpenEditTasks}
       >
-        <span className="track-menu__item-label">{t('track.pasteTasks')}</span>
+        <span className="track-menu__item-label">{t('menu.editTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
+      </button>
+      <button
+        type="button"
+        className="track-menu__item"
+        onMouseEnter={onOpenMoveTasks}
+        onClick={onOpenMoveTasks}
+      >
+        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+        <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
       <div className="track-menu__divider" aria-hidden="true" />
       <button

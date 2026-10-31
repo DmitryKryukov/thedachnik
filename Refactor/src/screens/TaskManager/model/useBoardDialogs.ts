@@ -83,11 +83,11 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
         || board.read().tracks.find((track) => !track.archived)?.id || '';
       const task = taskFromDraft(draft, trackId, crypto.randomUUID(), new Date(), t('taskModal.titleNew'));
       if (!board.execute(taskCommands.create(task), 'createTask')) return;
-      showToast(t('toast.taskCreated'));
+      showToast(t('toast.taskCreated', { name: task.title }), { kind: 'created' });
       if (keepOpen) setEntity({ kind: 'editTask', taskId: task.id, fromFocus: false });
       else closeEntity();
     } else if (entity.kind === 'editTask') {
-      if (board.execute(taskCommands.update(entity.taskId, draft), 'updateTask')) showToast(t('toast.taskSaved'));
+      if (board.execute(taskCommands.update(entity.taskId, draft), 'updateTask')) showToast(t('toast.taskSaved', { name: draft.title }), { kind: 'saved' });
       if (!keepOpen) closeEntity();
     }
   };
@@ -95,24 +95,25 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     const track: ITrack = { id: crypto.randomUUID(), name: name.trim() || t('track.new'), color, icon,
       excludedFromCuts: excludedFromCuts || undefined, completeOnMove: completeOnMove || undefined };
     board.execute(trackCommands.create(track), 'createTrack');
-    showToast(t(isSeparatorName(track.name) ? 'toast.separatorCreated' : 'toast.trackCreated'));
+    if (isSeparatorName(track.name)) showToast(t('toast.separatorCreated'), { kind: 'created' });
+    else showToast(t('toast.trackCreated', { name: track.name }), { kind: 'created' });
     return track;
   };
   // Настраиваемое удаление линии: trash-иконка в модалке правки и пункт
   // меню «Удалить» ведут сюда. Задач у линии нет (инвариант правила).
   const deleteTrack = (id: string) => {
-    if (board.execute(trackCommands.remove(id), 'deleteTrack')) showToast(t('toast.separatorDeleted'));
+    if (board.execute(trackCommands.remove(id), 'deleteTrack')) showToast(t('toast.separatorDeleted'), { kind: 'archived' });
   };
   const deleteTagById = (id: string) => {
     const tag = board.read().tags.find((item) => item.id === id);
-    if (tag && board.execute(tagCommands.remove(tag), 'deleteTag')) showToast(t('toast.separatorDeleted'));
+    if (tag && board.execute(tagCommands.remove(tag), 'deleteTag')) showToast(t('toast.separatorDeleted'), { kind: 'archived' });
   };
   const deleteTypeById = (id: string) => {
     const type = board.read().types.find((item) => item.id === id);
-    if (type && board.execute(typeCommands.remove(type), 'deleteType')) showToast(t('toast.separatorDeleted'));
+    if (type && board.execute(typeCommands.remove(type), 'deleteType')) showToast(t('toast.separatorDeleted'), { kind: 'archived' });
   };
   const deleteAssigneeById = (id: string) => {
-    if (board.execute(assigneeCommands.remove(id), 'deleteAssignee')) showToast(t('toast.separatorDeleted'));
+    if (board.execute(assigneeCommands.remove(id), 'deleteAssignee')) showToast(t('toast.separatorDeleted'), { kind: 'archived' });
   };
   const taskProps: ComponentProps<typeof TaskModal> = {
     open: entity.kind === 'createTask' || entity.kind === 'editTask',
@@ -126,7 +127,9 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     assigneeList: (board.state.assignees ?? []).filter((item) => !item.archived),
     onSubmit: (draft) => saveTask(draft, false), onSaveKeepOpen: (draft) => saveTask(draft, true),
     onArchive: (id) => {
-      if (board.execute(taskCommands.archive(id), 'archiveTask')) showToast(t('toast.taskArchived'));
+      if (board.execute(taskCommands.archive(id), 'archiveTask')) {
+        showToast(t('toast.taskArchived', { name: board.state.tasks.find((task) => task.id === id)?.title ?? '' }), { kind: 'archived' });
+      }
       closeEntity();
     },
   };
@@ -136,7 +139,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onSaveKeepOpen: (name, color, icon, excludedFromCuts, completeOnMove) => {
       const track: ITrack = { id: crypto.randomUUID(), name: name.trim() || t('track.new'), color, icon, excludedFromCuts, completeOnMove };
       board.execute(trackCommands.create(track), 'createTrack');
-      showToast(t(isSeparatorName(track.name) ? 'toast.separatorCreated' : 'toast.trackCreated'));
+      if (isSeparatorName(track.name)) showToast(t('toast.separatorCreated'), { kind: 'created' });
+      else showToast(t('toast.trackCreated', { name: track.name }), { kind: 'created' });
       setEntity({ kind: 'editTrack', trackId: track.id });
     },
   };
@@ -145,14 +149,14 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     track: entity.kind === 'editTrack' ? board.state.tracks.find((track) => track.id === entity.trackId) : undefined,
     onClose: closeEntity,
     onSave: (id, name, color, icon) => {
-      if (board.execute(trackCommands.update(id, { name, color, icon }), 'renameTrack')) showToast(t('toast.trackSaved'));
+      if (board.execute(trackCommands.update(id, { name, color, icon }), 'renameTrack')) showToast(t('toast.trackSaved', { name }), { kind: 'saved' });
     },
     onArchive: (id) => {
       // Trash-иконка модалки правки: у линии она удаляет сепаратор,
       // у трека-колонки — архивирует.
       const track = board.read().tracks.find((item) => item.id === id);
       if (track?.separator) deleteTrack(id);
-      else if (board.execute(trackCommands.archive(id), 'archiveTrack')) showToast(t('toast.trackArchived'));
+      else if (board.execute(trackCommands.archive(id), 'archiveTrack')) showToast(t('toast.trackArchived', { name: track?.name ?? '' }), { kind: 'archived' });
     },
     onToggleTrackCutsExclusion: (id, enabled) => { board.execute(trackCommands.update(id, { excludedFromCuts: enabled || undefined }), 'excludeTrackFromCuts'); },
     onToggleTrackCompleteOnMove: (id, enabled) => { board.execute(trackCommands.update(id, { completeOnMove: enabled || undefined }), 'completeOnMove'); },
@@ -171,7 +175,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       ...(completeOnAdd ? { completeOnAdd: true } : {}),
     };
     board.execute(tagCommands.create(tag), 'createTag');
-    showToast(t(separator ? 'toast.separatorCreated' : 'toast.tagCreated'));
+    if (separator) showToast(t('toast.separatorCreated'), { kind: 'created' });
+    else showToast(t('toast.tagCreated', { name: tag.name }), { kind: 'created' });
     return tag;
   };
   const tagProps: ComponentProps<typeof TagModal> = {
@@ -191,7 +196,10 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onClose: closeEntity,
     onSave: (previous, name, color, icon, tagId) => {
       if (board.execute(tagCommands.update(previous, { name, color, icon }, tagId), 'updateTag')) {
-        showToast(t('toast.tagSaved'));
+        const savedName = tagId
+          ? (board.state.tags.find((tag) => tag.id === tagId)?.name ?? name)
+          : uniqueTagName(board.state.tags.filter((tag) => tag.name.toLowerCase() !== previous.toLowerCase() && !tag.archived), name.trim() || previous);
+        showToast(t('toast.tagSaved', { name: savedName }), { kind: 'saved' });
         if (entity.kind === 'editTag') setEntity(entity.tagId
           ? { kind: 'editTag', tagName: name || previous, tagId: entity.tagId }
           : { kind: 'editTag', tagName: (name || previous).trim() || previous });
@@ -203,7 +211,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onArchive: (name, tagId) => {
       // У линии trash удаляет сепаратор, у обычного тега — архивирует.
       if (tagId) deleteTagById(tagId);
-      else if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived'));
+      else if (board.execute(tagCommands.archive(name), 'archiveTag')) showToast(t('toast.tagArchived', { name }), { kind: 'archived' });
     },
   };
   const createType = (name: string, color: IType['color'], icon: IType['icon'], completeOnAdd?: boolean) => {
@@ -220,7 +228,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       ...(completeOnAdd ? { completeOnAdd: true } : {}),
     };
     board.execute(typeCommands.create(type), 'createType');
-    showToast(t(separator ? 'toast.separatorCreated' : 'toast.typeCreated'));
+    if (separator) showToast(t('toast.separatorCreated'), { kind: 'created' });
+    else showToast(t('toast.typeCreated', { name: type.name }), { kind: 'created' });
     return type;
   };
   const typeProps: ComponentProps<typeof TypeModal> = {
@@ -240,7 +249,10 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onClose: closeEntity,
     onSave: (previous, name, color, icon, typeId) => {
       if (board.execute(typeCommands.update(previous, { name, color, icon }, typeId), 'updateType')) {
-        showToast(t('toast.typeSaved'));
+        const savedName = typeId
+          ? (board.state.types.find((type) => type.id === typeId)?.name ?? name)
+          : uniqueTypeName(board.state.types.filter((type) => type.name.toLowerCase() !== previous.toLowerCase() && !type.archived), name.trim() || previous);
+        showToast(t('toast.typeSaved', { name: savedName }), { kind: 'saved' });
         if (entity.kind === 'editType') setEntity(entity.typeId
           ? { kind: 'editType', typeName: name || previous, typeId: entity.typeId }
           : { kind: 'editType', typeName: (name || previous).trim() || previous });
@@ -252,7 +264,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     onArchive: (name, typeId) => {
       // У линии trash удаляет сепаратор, у обычного типа — архивирует.
       if (typeId) deleteTypeById(typeId);
-      else if (board.execute(typeCommands.archive(name), 'archiveType')) showToast(t('toast.typeArchived'));
+      else if (board.execute(typeCommands.archive(name), 'archiveType')) showToast(t('toast.typeArchived', { name }), { kind: 'archived' });
     },
   };
   const createAssignee = (name: string, color: IAssignee['color'], avatar?: string) => {
@@ -265,7 +277,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       ...(avatar ? { avatar } : {}),
     };
     board.execute(assigneeCommands.create(assignee), 'createAssignee');
-    showToast(t(isSeparatorName(assignee.name) ? 'toast.separatorCreated' : 'toast.assigneeCreated'));
+    if (isSeparatorName(assignee.name)) showToast(t('toast.separatorCreated'), { kind: 'created' });
+    else showToast(t('toast.assigneeCreated'), { kind: 'created' });
     return assignee;
   };
   const assigneeProps: ComponentProps<typeof AssigneeModal> = {
@@ -285,7 +298,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
     // Имя — произвольное: повтор не блокируется, задачи не переписываются.
     onSave: (id, name, color, avatar) => {
       if (board.execute(assigneeCommands.update(id, { name, color, avatar }), 'updateAssignee')) {
-        showToast(t('toast.assigneeSaved'));
+        showToast(t('toast.assigneeSaved'), { kind: 'saved' });
       }
     },
     onArchive: (id) => {
@@ -293,7 +306,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       // архивирует.
       const assignee = (board.read().assignees ?? []).find((item) => item.id === id);
       if (assignee?.separator) deleteAssigneeById(id);
-      else if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived'));
+      else if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived'), { kind: 'archived' });
     },
   };
   return { entity, utility, setUtility, closeUtility, isOpen: entity.kind !== 'closed' || utility !== null,

@@ -196,6 +196,15 @@
 
   --container-padding: 16px;
 
+  // Тосты — инверсия темы, как в макете: в светлой теме тёмная плашка со
+  // светлым текстом, в тёмной — светлая с тёмным. Пилюля счёта — свой чип.
+  --toast-bg: #131313;
+  --toast-foreground: #fff;
+  --toast-count-bg: #2a2a2a;
+  --toast-count-foreground: #808080;
+  --toast-error-bg: #de3021;
+  --toast-error-foreground: #fff;
+
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -254,6 +263,11 @@
   --tooltip-key-fg: #808080;
   --hotkey-key-bg: #333;
   --hotkey-key-fg: #fff;
+  // Тосты в тёмной теме — светлая плашка с тёмным текстом, как в макете.
+  --toast-bg: #fff;
+  --toast-foreground: #131313;
+  --toast-count-bg: #f2f2f2;
+  --toast-count-foreground: #808080;
 
   --auth-field-bg: #131313;
   --auth-field-bg-focus: #1f1f1f;

@@ -271,7 +271,6 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             // скрывает их ховер-семантика (без ховера их не видно).
             <Separator
               id={trackDrag.entity.id}
-              name={trackDrag.entity.name}
               onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
               onPointerDown={() => {}}
             />
@@ -332,7 +331,6 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             >
               <Separator
                 id={tagDrag.entity.id!}
-                name={tagDrag.entity.name}
                 onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
                 onPointerDown={() => {}}
               />
@@ -408,7 +406,6 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             >
               <Separator
                 id={typeDrag.entity.id!}
-                name={typeDrag.entity.name}
                 onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
                 onPointerDown={() => {}}
               />
@@ -481,7 +478,6 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
             >
               <Separator
                 id={assigneeDrag.entity.id}
-                name={assigneeDrag.entity.name}
                 onEdit={() => {}} onDuplicate={() => {}} onDelete={() => {}}
                 onPointerDown={() => {}}
               />
