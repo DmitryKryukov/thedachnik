@@ -28,14 +28,16 @@ test('вставка задач из меню шапки кладёт их в н
   assert.equal(stored.tasks.findIndex((x) => x.trackId === 'B') < stored.tasks.findIndex((x) => x.trackId === 'A' && x.title === 'first'), true, 'вставленное стоит в начале общего массива');
 });
 
-test('«Перенести задачи» не показывает текущую колонку и линии, переносит всё одной undo-точкой', async (t) => {
+test('«Перенести задачи» показывает текущую колонку задизейбленной и переносит всё одной undo-точкой', async (t) => {
   const page = await setup(t);
   await page.locator('[data-track-id="A"] .track-header__menu-btn').click();
   await page.locator('.track-menu__item:has-text("Перенести задачи")').hover();
   const flyout = page.locator('.track-move-menu');
   await flyout.waitFor();
-  // Текущая колонка A не в списке; единственная цель — B.
-  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['B']);
+  // Текущая колонка A показана в списке, но задизейблена; цель — B.
+  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['A', 'B']);
+  assert.equal(await flyout.locator('.track-menu__item:has-text("A")').isDisabled(), true, 'текущая колонка задизейблена');
+  assert.equal(await flyout.locator('.track-menu__item:has-text("B")').isDisabled(), false, 'цель активна');
   await flyout.locator('.track-menu__item:has-text("B")').click();
   assert.equal(await page.locator('[data-track-id="A"] [data-task-id]').count(), 0);
   assert.deepEqual(await order(page, 'B'), ['first', 'second']);
@@ -58,9 +60,10 @@ test('«Перенести задачи» отражает линии-сепар
   await page.locator('.track-menu__item:has-text("Перенести задачи")').hover();
   const flyout = page.locator('.track-move-menu');
   await flyout.waitFor();
-  // Текущая колонка A исключена; линия-сепаратор «-» не кликабельна,
-  // но отражается линейкой-дивайдером строго между B и C.
-  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['B', 'C']);
+  // Текущая колонка A показана задизейбленной; линия-сепаратор «-» не
+  // кликабельна, но отражается линейкой-дивайдером строго между B и C.
+  assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), ['A', 'B', 'C']);
+  assert.equal(await flyout.locator('.track-menu__item:has-text("A")').isDisabled(), true, 'текущая колонка задизейблена');
   assert.equal(await flyout.locator('.track-menu__divider').count(), 1);
   const b = await flyout.locator('.track-menu__item:has-text("B")').boundingBox();
   const d = await flyout.locator('.track-menu__divider').boundingBox();
@@ -75,14 +78,20 @@ test('«Перенести задачи» к исполнителю: мини-и
   await page.locator('.track-context-menu .track-menu__item:has-text("Перенести задачи")').hover();
   const flyout = page.locator('.track-move-menu');
   await flyout.waitFor();
-  // Цели — все колонки разреза, кроме текущей (Влад): «Без …», Ася, Оля, Дима.
+  // Цели — все колонки разреза, включая текущую (Влад) задизейбленной.
   assert.deepEqual(await flyout.locator('.track-menu__item-label').allTextContents(), [
-    'Без исполнителя', 'Ася', 'Оля', 'Дима',
+    'Без исполнителя', 'Ася', 'Влад', 'Оля', 'Дима',
   ]);
-  // Мини-индикаторы: кружочки 14×14 у цветных исполнителей (Ася, Оля, Дима),
+  assert.equal(await flyout.locator('.track-menu__item:has-text("Влад")').isDisabled(), true, 'текущая колонка задизейблена');
+  const vladItem = flyout.locator('.track-menu__item:has-text("Влад")');
+  const vladColor = await vladItem.evaluate((el) => getComputedStyle(el).color);
+  const vladBg = await vladItem.locator('.track-move-menu__avatar').evaluate((el) => getComputedStyle(el).backgroundColor);
+  assert.equal(vladBg, vladColor, 'индикатор задизейбленного пункта красится цветом его текста');
+  assert.equal(await vladItem.getAttribute('style'), null, 'задизейбленный пункт не тинтуется');
+  // Мини-индикаторы: кружочки 14×14 у цветных исполнителей (Ася, Влад, Оля, Дима),
   // у «Без …» нет; внутри — без фотографий.
   const avatars = flyout.locator('.track-move-menu__avatar');
-  assert.equal(await avatars.count(), 3);
+  assert.equal(await avatars.count(), 4);
   assert.equal(await flyout.locator('.track-move-menu__avatar img').count(), 0, 'без фотографий');
   const box = await avatars.first().boundingBox();
   assert.ok(box.width >= 13 && box.width <= 15 && box.height >= 13 && box.height <= 15, 'кружочек 14×14');
@@ -93,6 +102,14 @@ test('«Перенести задачи» к исполнителю: мини-и
   assert.ok((await asyaItem.getAttribute('style')).includes('--track-color'), 'цветная цель тинтуется');
   assert.equal(await noneItem.getAttribute('style'), null, '«Без …» без тинта');
   assert.notEqual(await asyaItem.evaluate((el) => getComputedStyle(el).color), await noneItem.evaluate((el) => getComputedStyle(el).color));
+});
+
+test('«Перенести задачи» скрыт у пустой колонки', async (t) => {
+  const page = await setup(t);
+  await page.locator('[data-track-id="B"] .track-header__menu-btn').click();
+  const popover = page.locator('.track-menu__popover');
+  await popover.waitFor();
+  assert.equal(await popover.locator('.track-menu__item:has-text("Перенести задачи")').count(), 0, 'у пустой колонки пункт скрыт');
 });
 
 for (const theme of ['light', 'dark']) {

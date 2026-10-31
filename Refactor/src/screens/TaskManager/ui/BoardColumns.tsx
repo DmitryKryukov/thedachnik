@@ -92,8 +92,9 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
     if (view.cut === 'assignee') return view.assignees.find((item) => item.id === assigneeSectionValue(section.key))?.color;
     return undefined;
   };
-  // Все колонки разреза, кроме текущей: каждая цель переносит все задачи
-  // текущей секции в себя одной undo-точкой. Линии-сепараторы не
+  // Все колонки разреза, включая текущую: каждая цель переносит все задачи
+  // текущей секции в себя одной undo-точкой. Текущая колонка показана
+  // задизейбленной (перенос в себя — no-op). Линии-сепараторы не
   // кликабельны, но отражаются линейкой-дивайдером в своей позиции.
   const buildMoveTasks = (source: CutSection): MoveTasks => {
     const entries: MoveEntry[] = [];
@@ -103,7 +104,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
         if (hasPrev) entries.push({ kind: 'divider', key: `move-div-${section.key}` });
         continue;
       }
-      if (cutSectionKeysEqual(view.cut, source.key, section.key)) continue;
+      const isCurrent = cutSectionKeysEqual(view.cut, source.key, section.key);
       entries.push({
         kind: 'column',
         column: {
@@ -111,6 +112,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
           title: section.title,
           icon: moveSectionIcon(section),
           color: moveSectionColor(section),
+          disabled: isCurrent,
           onMove: () => onMoveColumnTasks(view.cut, source, section),
         },
       });

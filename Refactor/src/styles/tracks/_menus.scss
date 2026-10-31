@@ -235,6 +235,16 @@
     color: var(--foreground-dim);
     cursor: default;
 
+    // Иконка и индикатор пользователя задизейбленного пункта красятся тем же
+    // приглушённым цветом, что и его текст.
+    .track-menu__item-icon {
+      color: currentColor;
+    }
+
+    .track-move-menu__avatar {
+      background-color: var(--foreground-dim);
+    }
+
     &:hover,
     &:focus {
       background-color: transparent;

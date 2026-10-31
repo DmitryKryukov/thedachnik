@@ -9,6 +9,8 @@ export interface MoveColumn {
   icon: ReactNode;
   /** Цвет колонки (палитра треков) для тинта текста пункта. */
   color?: string;
+  /** Текущая колонка: показана в списке, но задизейблена (перенос в себя — no-op). */
+  disabled?: boolean;
   onMove: () => void;
 }
 
@@ -72,16 +74,17 @@ export function SectionMoveMenu({ anchor, entries, onClose }: SectionMoveMenuPro
             return <div key={entry.key} className="track-menu__divider" aria-hidden="true" />;
           }
           const target = entry.column;
-          const tinted = Boolean(target.color);
+          const tinted = Boolean(target.color) && !target.disabled;
           return (
             <button
               type="button"
+              disabled={target.disabled}
               className={`track-menu__item track-move-menu__item${
                 tinted ? ' track-move-menu__item--tinted' : ''
               }`}
               key={target.key}
               style={tinted ? { ['--track-color' as string]: `var(--track-${target.color})` } : undefined}
-              onClick={run(target.onMove)}
+              onClick={target.disabled ? undefined : run(target.onMove)}
             >
               <span className="track-menu__item-label">{target.title}</span>
               {target.icon}

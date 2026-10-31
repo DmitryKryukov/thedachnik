@@ -38,15 +38,17 @@ export function SectionMenu({
         <span className="track-menu__item-label">{t('menu.editTasks')}</span>
         <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
-      <button
-        type="button"
-        className="track-menu__item"
-        onMouseEnter={onOpenMoveTasks}
-        onClick={onOpenMoveTasks}
-      >
-        <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
-        <IconChevronRight className="track-menu__item-icon icon-16" />
-      </button>
+      {!isEmpty && (
+        <button
+          type="button"
+          className="track-menu__item"
+          onMouseEnter={onOpenMoveTasks}
+          onClick={onOpenMoveTasks}
+        >
+          <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
+          <IconChevronRight className="track-menu__item-icon icon-16" />
+        </button>
+      )}
       {!isEmpty && taskCount > 1 && (
         <>
           <div className="track-menu__divider" aria-hidden="true" />
