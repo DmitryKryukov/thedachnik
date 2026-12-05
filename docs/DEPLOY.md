@@ -79,6 +79,12 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
   восстанавливать (иначе сайт отдаёт 500 «End of script output before
   headers», при этом artisan и лог молчат). `php-cgi-wrap` и сам shebang —
   серверная специфика, их деплой-скрипт не трогает.
+- **Монтирование на подпуть разруливает сам `public/index.php`** (блок с
+  `APP_BASE_PATH`/`SCRIPT_NAME`): приложение живёт по `/thedachnik`, а
+  роутер видит `/api/user`. Если index.php затёрт чистой версией без этого
+  блока, API перестаёт роутиться: `GET /thedachnik/api/user` начинает
+  отдавать HTML SPA-фолбэка, а `POST /api/login` — 405. Блок хранится в
+  репозитории; отдельно проверяй только shebang (пункт выше).
 
 - **Регистрация открыта** (как в приложении). Закрыть на время — в nginx:
   `location = /api/register { return 403; }`
