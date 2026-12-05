@@ -1,6 +1,20 @@
 @use 'fonts' as *;
 
+// Единый анимируемый скаляр переключения «покой ⇄ сдвиг» (0 — панель под
+// поиском, 1 — сдвинута вправо, чипы у линии аватара). Из него через calc()
+// выводятся left/width панели и transform чипов с тумблером, поэтому вся
+// механика движется одной волной: отдельные transition у трёх элементов могли
+// стартовать в разные кадры, и при прерывании анимации чипы «уезжали» вперёд
+// панели — прыжок с последующим доездом.
+@property --cut-progress {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 .main-header {
+  --cut-progress: 0;
+  transition: --cut-progress var(--ease-out-quint) 0.3s;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -235,15 +249,17 @@
   // сегментед выборки с вкладками «План»/«Задачи» подходит ближе 8px, шапка
   // измеряет геометрию и пишет --cut-left/--cut-width — панель смещается в
   // правую часть, прижимаясь тумблером правым краем к линии аватара.
-  // Плавность в обе стороны — через --ease-out-quint.
   position: absolute;
   top: 60px;
-  left: var(--cut-left, 0px);
-  width: var(--cut-width, 100%);
-  transition:
-    opacity var(--ease-out-quint) 0.3s,
-    left var(--ease-out-quint) 0.3s,
-    width var(--ease-out-quint) 0.3s;
+  // Геометрия панели выводится из единого --cut-progress (см. @property выше):
+  // при 0 — панель занимает колонку под поиском (left 0, width 100%), при 1 —
+  // стоит по измеренным --cut-left/--cut-width. Промежуточные значения считает
+  // calc(), поэтому панель и чипы не могут разъехаться в разные кадры.
+  left: calc(var(--cut-left, 0px) * var(--cut-progress, 0));
+  width: calc(100% + (var(--cut-width, 100%) - 100%) * var(--cut-progress, 0));
+  // Собственный transition у панели только у opacity (появление пустой
+  // доски); геометрию двигает унаследованный --cut-progress с тем же изингом.
+  transition: opacity var(--ease-out-quint) 0.3s;
 
   @media (max-width: 1023px) {
     // Компактная раскладка: ряд выборок живёт отдельной строкой grid —
@@ -267,13 +283,10 @@
 // анимируется всегда, даже из ресайза. Исключение намеренное: fade пустой
 // доски остаётся плавным и в этом режиме.
 .main-header--cut-instant {
+  transition: none;
+
   .main-header__cut-wrapper {
     transition: opacity var(--ease-out-quint) 0.3s;
-  }
-
-  .main-header__cut-set,
-  .cut-toggle {
-    transition: none;
   }
 }
 
@@ -322,13 +335,14 @@
   min-width: 0;
   // Обмен местами с тумблером: чипы едут к правому краю панели (линия
   // аватара), а тумблер проезжает ПОД этой плашкой — у плашки слой выше.
-  // --cut-shift пишет Header рядом с --cut-left/--cut-width; изинг и
-  // длительность те же, что у панели: всё движется одной волной и вправо,
-  // и назад.
+  // --cut-shift пишет Header рядом с --cut-left/--cut-width, а умножает его
+  // общий --cut-progress: и панель, и чипы, и тумблер едут одной волной.
   position: relative;
   z-index: 2;
-  transform: translateX(var(--cut-shift, 0px));
-  transition: transform var(--ease-out-quint) 0.3s;
+  // Сдвиг чипов тоже выводится из общего --cut-progress: база раскладки одна
+  // во всех режимах, а на прогресс умножается --cut-shift. Один скаляр —
+  // одна волна, чипы не могут обогнать панель.
+  transform: translateX(calc(var(--cut-shift, 0px) * var(--cut-progress, 0)));
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
@@ -366,11 +380,11 @@
   border-radius: 6px;
   cursor: pointer;
   // Под плашкой сегментеда: при сдвиге тумблер проезжает под ней и встаёт
-  // левее чипов на 8px (--toggle-shift пишет Header рядом с --cut-shift).
+  // левее чипов на 8px (--toggle-shift пишет Header рядом с --cut-shift,
+  // умножает общий --cut-progress — той же волной, что панель и чипы).
   position: relative;
   z-index: 1;
-  transform: translateX(var(--toggle-shift, 0px));
-  transition: transform var(--ease-out-quint) 0.3s;
+  transform: translateX(calc(var(--toggle-shift, 0px) * var(--cut-progress, 0)));
 }
 
 .cut-toggle__icon {

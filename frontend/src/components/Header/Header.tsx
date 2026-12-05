@@ -95,8 +95,9 @@ export function Header({
   // 8px, панель смещается вправую часть и прижимается тумблером «Скрыть
   // выполненные» правым краем к линии аватара. Смещение и ширину измеряем
   // здесь (ширина выборки произвольна) и пишем в --cut-left/--cut-width
-  // (координаты колонки фильтра); плавность в обе стороны задаёт CSS
-  // transition через --ease-out-quint.
+  // (координаты колонки фильтра); плавность в обе стороны задаёт transition
+  // у единого --cut-progress (--ease-out-quint), из которого calc()-ом
+  // выводятся геометрия панели и сдвиг чипов с тумблером.
   useLayoutEffect(() => {
     const header = headerRef.current;
     const filter = filterRef.current;
@@ -162,10 +163,11 @@ export function Header({
       header.classList.toggle('main-header--cut-instant',
         resizing && !flipped && Date.now() - mode.lastFlipAt > 320);
       if (!tight) {
-        header.style.removeProperty('--cut-left');
-        header.style.removeProperty('--cut-width');
-        header.style.removeProperty('--cut-shift');
-        header.style.removeProperty('--toggle-shift');
+        // Не снимаем --cut-left/--cut-width/--cut-shift: они умножены на
+        // --cut-progress, а он сейчас уезжает к 0. Если удалить px-цели в
+        // полёте, calc() потеряет их и панель с чипами дёрнется. Достаточно
+        // перевести прогресс в 0 — при нём вклад целей нулевой.
+        header.style.setProperty('--cut-progress', '0');
         return;
       }
       // Система координат — колонка фильтра: слева сразу за рядом выборки
@@ -178,12 +180,11 @@ export function Header({
       header.style.setProperty('--cut-width', `${Math.round(Math.max(width, 160))}px`);
       // Сегментед разрезов едет вправо вслед за тумблером: правый край чипов
       // отступает на 8px от тумблера (тумблер прижат к правому краю панели
-      // самой раскладкой). Раскладка при этом не меняется — чипы плавно
-      // смещаются transform'ом на --cut-shift, тот же изинг, что у панели.
-      // Ширина чипов берётся по содержимому (scrollWidth), а не по боксу:
-      // панель в этот момент анимирует свою ширину, и offsetWidth давал бы
-      // промежуточное значение — его повторная запись в полёте прерывала
-      // переход (чипы прыгали вперёд и плавно доехали до финала).
+      // самой раскладкой). Раскладка при этом не меняется — чипы смещаются
+      // transform'ом на --cut-shift, умноженным на общий --cut-progress.
+      // Ширина чипов берётся по содержимому (scrollWidth): панель в этот
+      // момент анимирует свою ширину, и offsetWidth дал бы промежуточное
+      // значение. scrollWidth при nowrap-контенте от ширины панели не зависит.
       const set = wrap.querySelector<HTMLElement>('.main-header__cut-set');
       const setWidth = set ? Math.max(set.scrollWidth, 0) : 0;
       // Обмен местами: в сдвинутом режиме сегментед занимает правый край
@@ -197,6 +198,10 @@ export function Header({
       const toggleShift = setWidth ? -(setWidth + 8) : 0;
       header.style.setProperty('--cut-shift', `${Math.round(Math.max(shift, 0))}px`);
       header.style.setProperty('--toggle-shift', `${Math.round(toggleShift)}px`);
+      // Единый скаляр: 1 — панель сдвинута, чипы у линии аватара. Из него
+      // calc()-ом выводятся left/width панели и transform чипов с тумблером,
+      // поэтому вся группа едет синхронно (никаких раздельных transition).
+      header.style.setProperty('--cut-progress', '1');
     };
 
     // Один замер на кадр: после переключения вида раскладка приходит
