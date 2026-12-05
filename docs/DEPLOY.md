@@ -53,7 +53,7 @@ Node 20 на сервере не нужен, если сборку фронта 
 DEPLOY_HOST=user@server ./deploy/deploy.sh
 ```
 
-Скрипт: собирает SPA локально (`npm ci && npm run build` из `frontend` → `backend/public/app`), rsync-ит бэкенд на сервер (без `vendor/`, `.env` и локальных баз), на месте ставит композер-зависимости, гоняет миграции и пересобирает кэши. Пользователь деплоя должен уметь `sudo chown` для `storage/` и `bootstrap/cache/`.
+Скрипт: собирает SPA локально (`npm ci && npm run build` из `frontend` → `backend/public`), rsync-ит бэкенд на сервер (без `vendor/`, `.env` и локальных баз), на месте ставит композер-зависимости, гоняет миграции и пересобирает кэши. Пользователь деплоя должен уметь `sudo chown` для `storage/` и `bootstrap/cache/`.
 
 ### Деплой без SSH (через панель хостинга)
 
@@ -61,7 +61,7 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
 
 1. Локально собрать SPA (`npm run build`) и упаковать `backend/` в архив
    с исключениями `deploy.sh` (без `vendor/`, `.env`, логов и кэшей), положив
-   внутрь `backend/public/app`.
+   внутрь `backend/public` (index.html + assets).
 2. «Менеджер файлов» → «Ещё» → «Загрузить» (архив в домашний каталог), затем
    «Shell-клиент»: `cp -a` текущего каталога приложения в бэкап, `tar xzf
    <архив> -C <каталог> --strip-components=1`.
@@ -95,14 +95,19 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
   деплоев валит и artisan, и веб ещё до старта приложения («Class …
   ServiceProvider not found»). Если в логе такая ошибка — `rm -f
   bootstrap/cache/*.php` и пересоздать кэши.
-- **Один origin:** фронт раздаётся тем же Nginx из `public/app`, API — `/api/*`. Никаких отдельных доменов для фронта не нужно.
+- **Один origin:** фронт раздаётся тем же Nginx из `public`, API — `/api/*`. Никаких отдельных доменов для фронта не нужно.
 - **Deep links и подпуть:** в SPA есть роутер, `basename` которого берётся из
-  `BASE_URL` сборки. Поэтому для подпапки собирают так же, как раньше
-  (`VITE_BASE=/thedachnik/app/` + `VITE_API_BASE=/thedachnik/api`), и ссылки
-  вида `/thedachnik/app/{boardKey}-…/{taskKey}-…` открываются напрямую:
+  `BASE_URL` сборки. Для подпапки собирают с
+  `VITE_BASE=/thedachnik/` + `VITE_API_BASE=/thedachnik/api`, и ссылки
+  вида `/thedachnik/{boardKey}-…/{taskKey}-…` открываются напрямую:
   Laravel фолбэк отдаёт `index.html` с любого пути, а клиент резолвит
   адрес по постоянным ключам (`docs/ARCHITECTURE.md`, раздел «Deep links»).
-  Канонический адрес SPA — `/thedachnik/app/`. Корень подпапки
-  (`/thedachnik/`) `public/index.php` отдаёт 302 на него: старые закладки
-  продолжают открывать приложение, а API и ассеты редирект не задевает.
+  Канонический адрес SPA — корень подпапки (`/thedachnik/`), ассеты —
+  `/thedachnik/assets/…`. Путь `/app` больше не используется и отдаёт 404.
+- **Корень подпапки — это и есть SPA.** Сборка кладёт `index.html` и `assets/`
+  прямо в `public`, поэтому старые ссылки на `/thedachnik/` работают без
+  редиректов. На Apache-хостинге в корневом `.htaccess` стоит правило
+  `RewriteRule ^app(/|$) - [R=404,L]`: без него mod_dir отвечает 301 на
+  реальную папку `app/` с исходниками Laravel. При переезде на другой
+  веб-сервер это правило нужно повторить (пример для nginx — `deploy/nginx.conf`).
 - **Docker** — альтернатива, если привычнее: контейнеры nginx + php-fpm + mysql с тем же `nginx.conf`; приложение контейнеризации не требует.

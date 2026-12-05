@@ -46,7 +46,7 @@
 
 ```
 frontend/   SPA: исходники (src/), тесты (tests/), скрипты (scripts/)
-backend/    API на Laravel: REST, сессии, хранение доски; сюда пишется сборка SPA (public/app)
+backend/    API на Laravel: REST, сессии, хранение доски; сюда пишется сборка SPA (public: index.html + assets)
 docs/       Документация (архитектура, хоткеи, деплой, редактор, бэкенд)
 deploy/     Деплой-скрипт и конфиги сервера
 tasks/      Задачи проекта: backlog/ и done/ (в git — только структура, см. tasks/README.md)
@@ -95,7 +95,7 @@ Vite отдаёт приложение на :5173 и проксирует `/api`
 | Команда | Что делает | Где |
 |---|---|---|
 | `npm run dev` | Dev-сервер Vite (:5173) | `frontend/` |
-| `npm run build` | Production-сборка → `backend/public/app` | `frontend/` |
+| `npm run build` | Production-сборка → `backend/public` | `frontend/` |
 | `npm run check` | Типы (src/tests/config) + все unit-тесты + сборка | `frontend/` |
 | `npm run test:unit` / `test:editor` / `test:tags` … | Отдельные наборы unit-тестов | `frontend/` |
 | `npm run test:browser` | Браузерные сценарии (Playwright) | `frontend/` |

@@ -20,20 +20,6 @@ if (PHP_SAPI !== 'cli') {
             ? substr($scriptName, 0, -strlen('/public/index.php'))
             : '');
     $uri = $_SERVER['REQUEST_URI'] ?? '';
-
-    // Корень подпапки — не адрес SPA: роутер собран с basename «<подпуть>/app»
-    // (VITE_BASE), поэтому старые закладки на /thedachnik/ открывали пустую
-    // страницу. Отправляем их на канонический адрес /thedachnik/app/; запросы
-    // к API и ассетам не задеваем.
-    $requestPath = parse_url($uri, PHP_URL_PATH) ?: '/';
-    $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    if ($base !== ''
-        && ($requestPath === $base || $requestPath === $base.'/')
-        && ($requestMethod === 'GET' || $requestMethod === 'HEAD')) {
-        header('Location: '.$base.'/app/', true, 302);
-        exit;
-    }
-
     if ($base !== '' && ($uri === $base || str_starts_with($uri, $base.'/') || str_starts_with($uri, $base.'?'))) {
         $_SERVER['REQUEST_URI'] = substr($uri, strlen($base)) ?: '/';
         if (! str_starts_with($_SERVER['REQUEST_URI'], '/')) {

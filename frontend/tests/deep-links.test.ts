@@ -111,5 +111,6 @@ test('basename роутера нормализует BASE_URL сборки', () 
   assert.equal(basenameFrom('/'), '/');
   assert.equal(basenameFrom('./'), '/');
   assert.equal(basenameFrom('/app/'), '/app');
+  assert.equal(basenameFrom('/thedachnik/'), '/thedachnik');
   assert.equal(basenameFrom('/thedachnik/app/'), '/thedachnik/app');
 });

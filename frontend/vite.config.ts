@@ -1,20 +1,35 @@
+import { rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Сборка живёт в backend/public/app (соседняя папка репозитория) и раздаётся
-// Laravel-фолбэком с ЛЮБОГО пути (включая / и глубокие ссылки досок/задач):
-// база должна быть абсолютной, иначе относительные ./assets резолвятся от
-// адреса страницы и промахиваются мимо /app/assets. В dev база относительная —
-// Vite отдаёт приложение от корня. Подпуть развёртывания (например
-// /thedachnik на общем хостинге) задаётся
-// VITE_BASE=/thedachnik/app/ npm run build — вместе с VITE_API_BASE=/thedachnik/api
-// (см. docs/DEPLOY.md), дефолты оставляют деплой в корень домена.
+// Сборка живёт в backend/public (index.html + assets) и раздаётся Laravel с
+// того же origin: база абсолютная, иначе относительные ./assets резолвятся от
+// адреса страницы. В dev база относительная — Vite отдаёт приложение от корня.
+// Подпуть развёртывания (например /thedachnik на общем хостинге) задаётся
+// VITE_BASE=/thedachnik/ npm run build — вместе с
+// VITE_API_BASE=/thedachnik/api (см. docs/DEPLOY.md). Дефолт — корень домена,
+// без сегмента /app.
+const publicDir = resolve(process.cwd(), '../backend/public');
+
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
-  base: process.env.VITE_BASE ?? (command === 'build' ? '/app/' : './'),
+  plugins: [
+    react(),
+    {
+      // emptyOutDir здесь нельзя: в backend/public лежат index.php и .htaccess,
+      // их удалять нельзя. Чистим только то, что создаёт Vite.
+      name: 'clean-spa-build',
+      apply: 'build',
+      buildStart() {
+        rmSync(resolve(publicDir, 'assets'), { recursive: true, force: true });
+        rmSync(resolve(publicDir, 'index.html'), { force: true });
+      },
+    },
+  ],
+  base: process.env.VITE_BASE ?? (command === 'build' ? '/' : './'),
   build: {
-    outDir: '../backend/public/app',
-    emptyOutDir: true,
+    outDir: '../backend/public',
+    emptyOutDir: false,
   },
   server: {
     open: true,

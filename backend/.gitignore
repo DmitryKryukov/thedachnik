@@ -27,5 +27,10 @@ Homestead.yaml
 Thumbs.db
 # Собранный SPA (пишется vite build из корня frontend) и локальные БД:
 # рабочая sqlite, дампы перед миграциями, временные БД браузерных тестов.
+# Новая сборка — index.html + assets в корне public; app/ оставлен для
+# совместимости со старыми артефактами деплоя.
+/public/index.html
+/public/assets
+/public/favicon.svg
 /public/app
 /database/database*.sqlite*

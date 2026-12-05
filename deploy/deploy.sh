@@ -12,10 +12,10 @@ DIR="${DEPLOY_DIR:-/var/www/thedachnik}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKEND="$ROOT/backend"
 
-# 1. Свежая сборка SPA (пишется в thedachnik/backend/public/app).
+# 1. Свежая сборка SPA (пишется в thedachnik/backend/public: index.html + assets).
 (cd "$ROOT/frontend" && npm ci && npm run build)
 
-# 2. Код бэкенда: без vendor/.env/локальных баз и логов; public/app включён.
+# 2. Код бэкенда: без vendor/.env/локальных баз и логов; сборка SPA (public) включена.
 rsync -az --delete \
   --exclude 'vendor/' \
   --exclude '.env' \

@@ -165,13 +165,13 @@ function normalizePath(pathname: string): string {
 
 /**
  * База роутера: `basename` строится из BASE_URL сборки, чтобы deep links
- * работали в подпапке (`/thedachnik/app/…`) и не работали мимо неё.
+ * работали в подпапке (`/thedachnik/…`) и не работали мимо неё.
  */
 export function routerBasename(): string {
   return basenameFrom((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL);
 }
 
-/** Нормализация BASE_URL: `./` и `/` → `/`, `/app/` → `/app`, `/a/b/` → `/a/b`. */
+/** Нормализация BASE_URL: `./` и `/` → `/`, `/a/b/` → `/a/b`. */
 export function basenameFrom(raw: string | undefined): string {
   if (!raw || raw === './') return '/';
   const trimmed = raw.replace(/^\/+/gu, '').replace(/\/+$/gu, '');
