@@ -14,6 +14,12 @@ interface ModalShellProps {
   firstFieldRef?: RefObject<HTMLElement>;
   divider?: boolean;
   instantOverlay?: boolean;
+  /**
+   * Прямой заход по deep link: модалка появляется без анимации входа —
+   * гасятся и оверлей, и слайд. Действует только на входе: закрытие всегда
+   * со штатной анимацией слайда.
+   */
+  instant?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -28,6 +34,7 @@ export function ModalShell({
   firstFieldRef,
   divider,
   instantOverlay,
+  instant,
   className,
   children,
 }: ModalShellProps) {
@@ -41,6 +48,12 @@ export function ModalShell({
   // В редьюс-моушн закрытие по драгу за шапку выключено: крестик/оверлей/
   // Escape остаются рабочими способами закрытия.
   const { motionEnabled } = useMotion();
+
+  // Прямой заход по deep link: вход без анимации, закрытие — всегда штатное.
+  // Мгновенность живёт, пока модалка открыта этим входом: пока `open` держит
+  // конечное положение, переход гасится, а закрытие (open=false) возвращает
+  // обычную анимацию слайда.
+  const instantActive = !!instant && open;
 
   useEffect(() => {
     if (!open) {
@@ -105,12 +118,18 @@ export function ModalShell({
         style={
           instantOverlay
             ? { backgroundColor: 'var(--modal-overlay)', transition: 'none' }
-            : undefined
+            : instantActive
+              ? { transition: 'none' }
+              : undefined
         }
       />
       <div
         className={`modal${dragging ? ' modal--dragging' : ''}${footerFade.needsFade ? ' modal--footer-fade' : ''}${footerFade.isTall ? ' modal--footer-fade-tall' : ''}${className ? ` ${className}` : ''}`}
-        style={dragging ? { translate: `0 ${dragOffset}px` } : undefined}
+        style={dragging
+          ? { translate: `0 ${dragOffset}px` }
+          : instantActive
+            ? { transition: 'none' }
+            : undefined}
       >
         <header
           className={`modal-header${dragging ? ' modal-header--dragging' : ''}`}

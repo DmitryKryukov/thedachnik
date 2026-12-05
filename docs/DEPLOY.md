@@ -96,4 +96,10 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
   ServiceProvider not found»). Если в логе такая ошибка — `rm -f
   bootstrap/cache/*.php` и пересоздать кэши.
 - **Один origin:** фронт раздаётся тем же Nginx из `public/app`, API — `/api/*`. Никаких отдельных доменов для фронта не нужно.
+- **Deep links и подпуть:** в SPA есть роутер, `basename` которого берётся из
+  `BASE_URL` сборки. Поэтому для подпапки собирают так же, как раньше
+  (`VITE_BASE=/thedachnik/app/` + `VITE_API_BASE=/thedachnik/api`), и ссылки
+  вида `/thedachnik/app/{boardKey}-…/{taskKey}-…` открываются напрямую:
+  Laravel фолбэком отдаёт `index.html` с любого пути, а клиент резолвит
+  адрес по постоянным ключам (`docs/ARCHITECTURE.md`, раздел «Deep links»).
 - **Docker** — альтернатива, если привычнее: контейнеры nginx + php-fpm + mysql с тем же `nginx.conf`; приложение контейнеризации не требует.

@@ -151,7 +151,7 @@ export async function useTestPage(t, {
   // смигрирует её клиентским кодеком (имена исполнителей/тегов → сущности,
   // сид справочников) и зальёт наверх. Так сиды тестов остаются в том же
   // формате, что и раньше.
-  assert.equal((await api('PUT', 'api/board', { version: 5, activeBoardId: '', boards: [] })).status(), 204, 'пустая доска на сервере');
+  assert.equal((await api('PUT', 'api/board', { version: 5, activeBoardId: '', boards: [] })).status(), 200, 'пустая доска на сервере');
 
   await page.addInitScript(({ settings, theme, motion, username, storage, tasks, tracks, tags }) => {
     if (localStorage.getItem('dk_browser_test_seeded')) return;

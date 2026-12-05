@@ -1,0 +1,324 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
+
+// Deep links досок и задач (задача 16): URL строится из серверных ключей
+// (`CODE-N`), слаги игнорируются при резолве и тихо канонизируются. Модалка
+// задачи держит адрес (клик — push, закрытие — назад), прямой заход открывает
+// её без анимации появления.
+
+const task = (id, title) => ({ id, title, trackId: 'A', description: '', status: 'Open',
+  createdAt: '2026-10-20T00:00:00Z' });
+
+const { setup: createPage } = createBrowserFixture({
+  selections: [],
+  tracks: [{ id: 'A', name: 'Огород' }],
+  tasks: [task('first', 'First task'), task('second', 'Second task')],
+});
+
+async function setup(t, options) {
+  const page = await createPage(t, options);
+  page.setDefaultTimeout(10000);
+  return page;
+}
+
+// Сервер — владелец ключей: они появляются в документе после бэкфилла/PUT.
+async function serverBoard(page) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const document = await page.evaluate(async () => {
+      const response = await fetch('/api/board', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      return response.json();
+    });
+    const board = document.boards?.[0];
+    if (board?.key && board.tasks.every((item) => item.key)) {
+      return {
+        key: board.key,
+        name: board.name,
+        tasks: board.tasks.map((item) => ({ id: item.id, key: item.key, title: item.title, archived: item.archived })),
+      };
+    }
+    await page.waitForTimeout(150);
+  }
+  throw new Error('сервер не проставил ключи deep links');
+}
+
+const origin = (page) => new URL(page.url()).origin;
+const address = (page, key) => `${origin(page)}/${key}`;
+
+// Модалка задачи на экране и её адресная строка.
+async function openTaskModal(page, id) {
+  await page.locator(`[data-task-id="${id}"]`).click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+}
+
+test('прямой заход по deep link: модалка без анимации появления и фокус в поле', async (t) => {
+  // Анимация должна быть включена: в редьюс-моушн все переходы и так мгновенны.
+  const page = await setup(t, { motion: true });
+  const board = await serverBoard(page);
+  const first = board.tasks.find((item) => item.id === 'first');
+  // Слаг ничего не значит: резолв идёт только по ключу, адрес канонизируется.
+  await page.goto(address(page, `${board.key}-any-slug/${first.key}-staryj-slug`), { waitUntil: 'domcontentloaded' });
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+
+  // Без анимации появления: гасятся и слайд, и оверлей (AC-005).
+  assert.equal(await page.locator('.modal-wrapper--open .modal').evaluate((el) => getComputedStyle(el).transitionDuration), '0s');
+  assert.equal(await page.locator('.modal-wrapper--open .modal-wrapper__overlay').evaluate((el) => getComputedStyle(el).transitionDuration), '0s');
+  // Фокус остаётся в первом поле, как и при обычном открытии задачи.
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('input--title')), true);
+
+  // Адрес канонизируется: ключ и слаг из имени задачи.
+  await page.waitForFunction(() => /-[a-z0-9-]+$/.test(window.location.pathname));
+  assert.ok(page.url().includes(`${board.key}-`), `адрес доски каноничен: ${page.url()}`);
+  assert.ok(page.url().includes(`${first.key}-first-task`), `слаг задачи из названия: ${page.url()}`);
+});
+
+test('клик открывает задачу с анимацией и push-адресом, крестик возвращает на доску', async (t) => {
+  const page = await setup(t, { motion: true });
+  const board = await serverBoard(page);
+  const canonicalBoardUrl = page.url();
+  await page.waitForFunction(() => window.location.pathname.length > 1);
+
+  await openTaskModal(page, 'second');
+  // Обычное открытие из приложения — с штатной анимацией слайда.
+  assert.equal(await page.locator('.modal-wrapper--open .modal').evaluate((el) => getComputedStyle(el).transitionDuration), '0.45s');
+  const second = board.tasks.find((item) => item.id === 'second');
+  assert.ok(page.url().includes(`${second.key}-second-task`), `push адреса задачи: ${page.url()}`);
+  const taskUrl = page.url();
+
+  await page.locator('.modal-wrapper--open .modal__close').click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor({ state: 'detached' });
+  // Клик внутри приложения — закрытие идёт назад по истории.
+  assert.equal(page.url(), canonicalBoardUrl, 'адрес вернулся на доску');
+
+  // Forward снова открывает задачу (Back/Forward работают полностью).
+  await page.goForward();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  assert.equal(page.url(), taskUrl);
+});
+
+test('Back закрывает модалку задачи молча: без тостов и без новой истории', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  await page.waitForFunction(() => window.location.pathname.length > 1);
+  await openTaskModal(page, 'first');
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+
+  await page.goBack();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor({ state: 'detached' });
+  assert.ok(page.url().includes(`${board.key}-`), `адрес доски: ${page.url()}`);
+  assert.equal(await page.locator('.toast').count(), 0, 'закрытие по Back не рождает тостов');
+});
+
+test('адрес доски держит доску, корень превращается в её адрес', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  await page.goto(address(page, board.key), { waitUntil: 'domcontentloaded' });
+  await page.locator('.main-header').waitFor();
+  assert.equal(await page.locator('.modal-wrapper--open .task-modal').count(), 0, 'модалка задачи не открыта');
+  await page.waitForFunction(() => window.location.pathname !== '/');
+  const path = new URL(page.url()).pathname;
+  assert.ok(path.startsWith(`/${board.key}-`), `канонический адрес доски: ${path}`);
+
+  // Корень работает и редиректит на доску.
+  await page.goto(`${origin(page)}/`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.main-header').waitFor();
+  await page.waitForFunction(() => window.location.pathname !== '/');
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `корень → доска: ${page.url()}`);
+});
+
+test('переименование задачи канонизирует слаг, старый адрес продолжает работать', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  const canonicalBoardUrl = page.url();
+  await page.waitForFunction(() => window.location.pathname.length > 1);
+  const first = board.tasks.find((item) => item.id === 'first');
+
+  await openTaskModal(page, 'first');
+  await page.locator('.input--title').fill('Renamed task');
+  // «Сохранить и остаться»: модалка остаётся открытой, её адрес догоняет слаг.
+  await page.keyboard.press('Meta+Shift+S');
+  await page.waitForFunction((key) => window.location.pathname.includes(`${key}-renamed-task`), first.key);
+  assert.ok(page.url().includes(`${first.key}-renamed-task`), `слаг обновился: ${page.url()}`);
+
+  await page.locator('.modal-wrapper--open .modal__close').click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor({ state: 'detached' });
+  assert.equal(page.url(), canonicalBoardUrl);
+
+  // Старый слаг жив: резолв идёт по ключу, адрес заменяется на канонический.
+  await page.goto(address(page, `${board.key}-slug/${first.key}-first-task`), { waitUntil: 'domcontentloaded' });
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  await page.waitForFunction((key) => window.location.pathname.includes(`${key}-renamed-task`), first.key);
+  assert.equal((await readStoredBoard(page)).tasks.find((item) => item.id === 'first')?.title, 'Renamed task');
+});
+
+test('неизвестная задача и чужая доска: красный тост и адрес доски', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  await page.goto(address(page, `${board.key}-slug/ZZZ-404-putevaja`), { waitUntil: 'domcontentloaded' });
+  await page.locator('.toast--error', { hasText: 'Задача не найдена' }).waitFor();
+  await page.waitForFunction((key) => window.location.pathname.includes(`${key}-`), board.key);
+  assert.equal(await page.locator('.modal-wrapper--open .task-modal').count(), 0);
+
+  await page.goto(address(page, 'YYY-777-chuzhaja'), { waitUntil: 'domcontentloaded' });
+  await page.locator('.toast--error', { hasText: 'Доска не найдена' }).waitFor();
+  await page.waitForFunction((key) => window.location.pathname.includes(`${key}-`), board.key);
+
+  // Мусор вместо адреса — трактуется как «не найдено», не как сбой парсинга.
+  await page.goto(address(page, 'notifications'), { waitUntil: 'domcontentloaded' });
+  await page.locator('.toast--error', { hasText: 'Доска не найдена' }).waitFor();
+});
+
+test('deep link заархивированной задачи: доска и тост про архив', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  const second = board.tasks.find((item) => item.id === 'second');
+
+  await page.evaluate(async (taskId) => {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const cookie = window.document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='));
+    if (cookie) headers['X-XSRF-TOKEN'] = decodeURIComponent(cookie.slice('XSRF-TOKEN='.length));
+    const response = await fetch('/api/board', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const snapshot = await response.json();
+    snapshot.boards[0].tasks = snapshot.boards[0].tasks.map((item) =>
+      item.id === taskId ? { ...item, archived: true } : item);
+    await fetch('/api/board', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify(snapshot),
+    });
+  }, 'second');
+
+  await page.goto(address(page, `${board.key}-slug/${second.key}-second-task`), { waitUntil: 'domcontentloaded' });
+  await page.locator('.toast--error', { hasText: 'Задача была заархивирована' }).waitFor();
+  await page.waitForFunction((key) => window.location.pathname.includes(`${key}-`), board.key);
+  assert.equal(await page.locator('.modal-wrapper--open .task-modal').count(), 0, 'модалка архивной задачи не открывается');
+});
+
+test('медленный сервер не рождает тостов «не найдено» (AC-006)', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  // Ответ сервера задерживается: «не найдено» не должно прозвучать раньше.
+  await page.route('**/api/board', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+  await page.goto(`${origin(page)}/${board.key}-slug/ZZZ-404-putevaja`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator('.toast--error').count(), 0, 'до ответа сервера тостов нет');
+  await page.locator('.toast--error', { hasText: 'Задача не найдена' }).waitFor({ timeout: 15000 });
+});
+
+test('дубль не меняет ключ исходной задачи, копия получает свой (AC-003)', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  const first = board.tasks.find((item) => item.id === 'first');
+
+  await page.locator('[data-task-id="first"]').click({ button: 'right' });
+  await page.locator('.task-context-menu button', { hasText: 'Дублировать' }).click();
+  await page.waitForTimeout(1100);
+
+  // Ключи читаются с сервера: у исходной — прежний, у копии — новый.
+  const after = await serverBoard(page);
+  const original = after.tasks.find((item) => item.id === 'first');
+  const copy = after.tasks.find((item) => item.id !== 'first' && item.id !== 'second');
+  assert.equal(original.key, first.key, 'ключ исходной задачи стабилен');
+  assert.ok(copy, 'копия создана');
+  assert.ok(copy.key && copy.key !== first.key, `копия получила свой ключ: ${copy.key}`);
+  const boardCode = board.key.slice(0, board.key.lastIndexOf('-'));
+  assert.ok(copy.key.startsWith(`${boardCode}-`), `ключ копии — от кода доски: ${copy.key}`);
+
+  // Перезагрузка: сервер отдаёт те же ключи — счётчики не откатываются.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.main-header').waitFor();
+  const reloaded = await serverBoard(page);
+  assert.equal(reloaded.tasks.find((item) => item.id === 'first').key, first.key);
+  assert.equal(reloaded.tasks.find((item) => item.id === copy.id).key, copy.key);
+});
+
+// Слаг выборки (без ID) в адресе: режим «Задачи» активной выборки показывает
+// /{доска}/{выборка}, задачи в нём адресуются /{доска}/{выборка}/{задача}.
+async function createSelection(page, name) {
+  await page.mouse.move(0, 0);
+  await page.locator('.board-select__segments input[value="selection"]').evaluate((el) => el.parentElement.click());
+  await page.locator('.board-select__popover').waitFor();
+  await page.waitForTimeout(250);
+  await page.getByRole('menuitem', { name: 'Создать выборку' }).click();
+  const modal = page.locator('.modal-wrapper--open');
+  await modal.waitFor();
+  await modal.locator('input[placeholder="Название выборки"]').fill(name);
+  await page.getByRole('button', { name: 'Создать выборку' }).click();
+  await page.locator('.toast', { hasText: 'Выборка создана' }).last().waitFor();
+}
+
+test('слаг выборки в режиме «Задачи»: адрес списка и задачи внутри выборки', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  await createSelection(page, 'Спринт планирование');
+  // Создание открывает «План» выборки: адрес остаётся доски.
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски на «Плане»: ${page.url()}`);
+  assert.ok(!new URL(page.url()).pathname.includes('sprint'), `слага выборки на «Плане» нет: ${page.url()}`);
+
+  // Режим «Задачи» добавляет слаг выборки транслитом имени (без ID).
+  await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
+  await page.waitForFunction(() => window.location.pathname.includes('/sprint-planirovanie'));
+  assert.ok(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), `слаг выборки: ${page.url()}`);
+
+  // Задача из «Задачи» выборки: трёхуровневый адрес.
+  await page.locator('[data-track-id="A"]').hover();
+  await page.locator('[data-track-id="A"] .track__add-task').click();
+  const modal = page.locator('.modal-wrapper--open').filter({ has: page.locator('.task-modal') });
+  await modal.waitFor();
+  await modal.locator('.input--title').fill('Первая');
+  await modal.locator('button[type="submit"]').click();
+  await modal.waitFor({ state: 'detached' });
+
+  // Сервер присваивает ключ новой задаче и отдаёт его эхом PUT: ждём ключ.
+  let created;
+  for (let attempt = 0; attempt < 40 && !created; attempt++) {
+    const withTask = await serverBoard(page);
+    created = withTask.tasks.find((item) => item.title === 'Первая' && item.key);
+    if (!created) await page.waitForTimeout(150);
+  }
+  assert.ok(created?.key, 'сервер дал ключ новой задаче');
+
+  // Окно выборки: та же задача живёт и в списке «Плана» (scope-drawer) —
+  // кликаем инстанс в колонках.
+  await page.locator('[data-board-columns] [data-task-id]', { hasText: 'Первая' }).click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  assert.ok(page.url().includes(`/sprint-planirovanie/${created.key}-pervaya`),
+    `задача в выборке: ${page.url()}`);
+
+  // Крестик: назад к списку выборки (режим «Задачи» сохраняется).
+  await page.locator('.modal-wrapper--open .modal__close').click();
+  await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
+  assert.equal(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), true);
+});
+
+test('deep link выборки открывает её «Задачи», чужой слаг даёт тост', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  await createSelection(page, 'Спринт планирование');
+
+  // Слаг выборки канонизируется так же, как слаги досок и задач.
+  await page.goto(`${origin(page)}/${board.key}-x/SPRINT-PLANIROVANIE`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
+  assert.equal(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), true, `слаг в нижнем регистре: ${page.url()}`);
+  await page.locator('.main-header__selection-tabs input[value="tasks"]').waitFor();
+  assert.equal(await page.locator('.main-header__selection-tabs input[value="tasks"]').isChecked(), true,
+    'открыт режим «Задачи» выборки');
+
+  // Чужой слаг: тост и адрес доски. Как и с задачами, «не найдено» — после
+  // того как сервер подтвердил документ.
+  const before = await page.locator('.toast--error').count();
+  await page.goto(`${origin(page)}/${board.key}-x/chuzhaja-vyborka`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.toast--error', { hasText: 'Выборка не найдена' }).waitFor();
+  assert.equal(await page.locator('.toast--error').count(), before + 1, 'ровно один тост');
+  await page.waitForFunction((key) => window.location.pathname.startsWith(`/${key}`) && !window.location.pathname.includes('chuzhaja'), board.key);
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски: ${page.url()}`);
+});

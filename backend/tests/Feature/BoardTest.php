@@ -97,7 +97,7 @@ class BoardTest extends ApiTestCase
 
     public function test_put_then_get_roundtrips_boards_and_selections_in_order(): void
     {
-        $this->putJson('/api/board', $this->document())->assertStatus(204);
+        $this->putJson('/api/board', $this->document())->assertStatus(200);
 
         $response = $this->getJson('/api/board');
         $response->assertOk();
@@ -171,7 +171,7 @@ class BoardTest extends ApiTestCase
                     'tracks' => [], 'tasks' => [], 'tags' => [], 'types' => [],
                     'assignees' => [], 'selections' => []],
             ],
-        ])->assertStatus(204);
+        ])->assertStatus(200);
 
         $document = $this->getJson('/api/board')->json();
         $this->assertSame(5, $document['version']);
@@ -191,7 +191,7 @@ class BoardTest extends ApiTestCase
                     'status' => 'Open', 'createdAt' => '2026-11-05T10:00:00.000Z']]],
         ];
         $second['activeBoardId'] = 'fresh';
-        $this->putJson('/api/board', $second)->assertStatus(204);
+        $this->putJson('/api/board', $second)->assertStatus(200);
 
         $document = $this->getJson('/api/board')->json();
         $this->assertSame(['fresh'], array_column($document['boards'], 'id'));
@@ -204,7 +204,7 @@ class BoardTest extends ApiTestCase
     {
         $document = $this->document();
         $document['activeBoardId'] = 'ghost';
-        $this->putJson('/api/board', $document)->assertStatus(204);
+        $this->putJson('/api/board', $document)->assertStatus(200);
 
         $stored = $this->getJson('/api/board')->json();
         $this->assertSame('board-1', $stored['activeBoardId']);
@@ -233,7 +233,7 @@ class BoardTest extends ApiTestCase
     public function test_empty_registry_put_wipes_boards(): void
     {
         $this->putJson('/api/board', $this->document());
-        $this->putJson('/api/board', ['version' => 5, 'activeBoardId' => '', 'boards' => []])->assertStatus(204);
+        $this->putJson('/api/board', ['version' => 5, 'activeBoardId' => '', 'boards' => []])->assertStatus(200);
 
         $document = $this->getJson('/api/board')->json();
         $this->assertSame([], $document['boards']);

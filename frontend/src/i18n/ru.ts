@@ -447,6 +447,11 @@ export const ru = {
   'toast.assigneeShortcutsCreated': 'Добавлен дублирующий исполнитель',
   'toast.draftSaved': 'Черновик сохранён',
   'toast.taskArchived': 'Задача «{{name}}» архивирована',
+  // Deep links: ошибки адресов досок и задач (см. docs/ARCHITECTURE.md).
+  'toast.boardNotFound': 'Доска не найдена',
+  'toast.taskNotFound': 'Задача не найдена',
+  'toast.selectionNotFound': 'Выборка не найдена',
+  'toast.taskArchivedLink': 'Задача была заархивирована',
   'toast.taskCopied': 'Задача «{{name}}» скопирована',
   'toast.taskCut': 'Задача «{{name}}» вырезана',
   'toast.taskPasted': 'Задача «{{name}}» вставлена',

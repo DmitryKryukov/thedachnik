@@ -1,5 +1,7 @@
 import type { BoardState } from '../domain/board/types';
 import { decodeBoardDocument } from './boardCodec';
+import { isValidKey } from './deepLink';
+import { isPlainTask } from './taskCodec';
 import {
   createBoardEntry,
   decodeRegistryDocument,
@@ -23,6 +25,12 @@ export interface BoardLoadResult {
   registry: RegistryData;
   error?: unknown;
   migrated: boolean;
+  /**
+   * Сервер ответил и документ авторитетен. Пока false (сервер недоступен,
+   * работаем из кэша) deep links не решают «не найдено» — иначе ложный тост
+   * появится и на медленной сети, и в офлайне.
+   */
+  serverSynced: boolean;
 }
 
 // Кэш доски скоупится по имени сессии: у каждого пользователя свой кэш,
@@ -79,11 +87,145 @@ function dispatchSyncError(error: unknown): void {
   syncErrorListeners.forEach((listener) => listener(error));
 }
 
+const registryPatchedListeners = new Set<(registry: RegistryData) => void>();
+
+/** Подписка на применение ключей deep links из ответа PUT (реестр изменился). */
+export function onRegistryPatched(listener: (registry: RegistryData) => void): () => void {
+  registryPatchedListeners.add(listener);
+  return () => {
+    registryPatchedListeners.delete(listener);
+  };
+}
+
+// Ключи deep links (code/number досок, key задач) собираются отдельно от
+// реестра: реестр пересобирается при каждом сохранении содержимого, а ключи
+// принадлежат id и не должны теряться между копиями. Хранилище только
+// пополняется: удалённые сущности в упоре не участвуют (их id не выдаются).
+interface DocumentKeys {
+  boards: Map<string, { code?: string; number?: number; key?: string }>;
+  tasks: Map<string, string>;
+}
+
+let documentKeys: DocumentKeys = { boards: new Map(), tasks: new Map() };
+const documentKeyListeners = new Set<() => void>();
+
+/** Текущие ключи deep links (только чтение снаружи). */
+export function getDocumentKeys(): DocumentKeys {
+  return documentKeys;
+}
+
+/** Подписка на новые ключи deep links (ответы PUT, загрузка документа). */
+export function onDocumentKeys(listener: () => void): () => void {
+  documentKeyListeners.add(listener);
+  return () => {
+    documentKeyListeners.delete(listener);
+  };
+}
+
+/** Добавить ключи к известным: прежние значения не удаляются. */
+function rememberDocumentKeys(
+  boards: Iterable<readonly [string, { code?: string; number?: number; key?: string }]>,
+  tasks: Iterable<readonly [string, string]>,
+): void {
+  let changed = false;
+  for (const [id, keys] of boards) {
+    const known = documentKeys.boards.get(id) ?? {};
+    const code = known.code ?? keys.code;
+    const number = known.number ?? keys.number;
+    const key = known.key ?? keys.key;
+    const merged = {
+      ...(code ? { code } : {}),
+      ...(number ? { number } : {}),
+      ...(key ? { key } : {}),
+    };
+    if (merged.code !== known.code || merged.number !== known.number || merged.key !== known.key) {
+      documentKeys.boards.set(id, merged);
+      changed = true;
+    }
+  }
+  for (const [id, key] of tasks) {
+    if (documentKeys.tasks.get(id) !== key) {
+      documentKeys.tasks.set(id, key);
+      changed = true;
+    }
+  }
+  if (changed) documentKeyListeners.forEach((listener) => listener());
+}
+
+/**
+ * Ключи deep links из ответа PUT применяются по id и ТОЛЬКО с ключами:
+ * поздний ответ не затирает локальные правки, сделанные после запроса, а
+ * повторное применение того же документа ничего не меняет (AC-001). Ключи —
+ * собственность сервера: их появление не создаёт undo-точек и не трогает
+ * историю доски.
+ */
+export function applyDocumentKeys(document: unknown): RegistryData {
+  const current = currentRegistry;
+  if (!isPlainTask(document) || !Array.isArray(document.boards)) return current;
+
+  const boardKeys = new Map<string, { code?: string; number?: number; key?: string }>();
+  const taskKeys = new Map<string, string>();
+  for (const raw of document.boards as unknown[]) {
+    if (!isPlainTask(raw) || typeof raw.id !== 'string') continue;
+    boardKeys.set(raw.id, {
+      ...(typeof raw.code === 'string' && raw.code ? { code: raw.code } : {}),
+      ...(typeof raw.number === 'number' && Number.isInteger(raw.number) ? { number: raw.number } : {}),
+      ...(typeof raw.key === 'string' && raw.key && isValidKey(raw.key) ? { key: raw.key } : {}),
+    });
+    if (!Array.isArray(raw.tasks)) continue;
+    for (const rawTask of raw.tasks as unknown[]) {
+      if (!isPlainTask(rawTask) || typeof rawTask.id !== 'string') continue;
+      if (typeof rawTask.key === 'string' && rawTask.key && isValidKey(rawTask.key)) {
+        taskKeys.set(rawTask.id, rawTask.key);
+      }
+    }
+  }
+  rememberDocumentKeys(boardKeys, taskKeys);
+
+  let changed = false;
+  const boards = current.boards.map((board) => {
+    const keys = boardKeys.get(board.id);
+    const tasks = board.tasks.map((task) => {
+      const key = taskKeys.get(task.id);
+      if (!key || task.key === key) return task;
+      changed = true;
+      return { ...task, key };
+    });
+    if (!keys) return { ...board, tasks };
+    const code = keys.code ?? board.code;
+    const number = keys.number ?? board.number;
+    const key = keys.key ?? board.key;
+    if (code === board.code && number === board.number && key === board.key) return { ...board, tasks };
+    changed = true;
+    return {
+      ...board,
+      tasks,
+      ...(code ? { code } : {}),
+      ...(number ? { number } : {}),
+      ...(key ? { key } : {}),
+    };
+  });
+
+  if (!changed) return current;
+
+  const patched: RegistryData = { ...current, boards };
+  currentRegistry = patched;
+  const userName = sessionUserName();
+  if (userName) writeRegistryCache(boardCacheKey(userName), patched);
+  registryPatchedListeners.forEach((listener) => listener(patched));
+  return patched;
+}
+
 function pushRegistry(registry: RegistryData, keepalive = false): Promise<void> {
   // Телом PUT должен быть сам документ (а не строка) — иначе request()
   // закодирует его вторым слоем JSON.
   return apiPut('/board', encodeRegistryDocument(registry), keepalive)
-    .then(() => undefined)
+    .then((document: unknown) => {
+      // PUT отвечает 200 с актуальным документом: сервер назначает ключи
+      // deep links только что созданным строкам, и клиент обязан их принять.
+      applyDocumentKeys(document);
+      return undefined;
+    })
     .catch((error: unknown) => {
       // 401 = сессия истекла: о ней централизованно сообщает api.ts → экран
       // входа. Ошибка доски здесь только дублировала бы ситуацию тостом
@@ -137,7 +279,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 function failed(key: string, error: unknown): BoardLoadResult {
   protectStorageKey(key, error);
-  return { board: emptyBoard(), registry: emptyRegistry(), error, migrated: false };
+  return { board: emptyBoard(), registry: emptyRegistry(), error, migrated: false, serverSynced: false };
 }
 
 // Реестр без содержимого (все доски пусты и без выборок) — «сервер без
@@ -227,11 +369,26 @@ function writeRegistryCache(key: string | null, registry: RegistryData): { ok: t
   return writeStorageValue(key, JSON.stringify(encodeRegistryDocument(registry)));
 }
 
-function toResult(registry: RegistryData, error: unknown, migrated: boolean): BoardLoadResult {
+function toResult(registry: RegistryData, error: unknown, migrated: boolean, serverSynced: boolean): BoardLoadResult {
   currentRegistry = registry;
+  // Ключи deep links запоминаются вне реестра: реестр пересобирается при
+  // сохранении содержимого, а ключи живут вместе с id сущности.
+  const loadedBoards: Array<readonly [string, { code?: string; number?: number; key?: string }]> = [];
+  const loadedTasks: Array<readonly [string, string]> = [];
+  for (const entry of registry.boards) {
+    loadedBoards.push([entry.id, {
+      ...(entry.code ? { code: entry.code } : {}),
+      ...(entry.number ? { number: entry.number } : {}),
+      ...(entry.key ? { key: entry.key } : {}),
+    }]);
+    for (const task of entry.tasks) {
+      if (task.key) loadedTasks.push([task.id, task.key]);
+    }
+  }
+  rememberDocumentKeys(loadedBoards, loadedTasks);
   // Активная доска передаётся старым контрактом (BoardState) — вся прежняя
   // доменная механика работает с её содержимым.
-  return { board: activeBoardOf(registry), registry, error, migrated };
+  return { board: activeBoardOf(registry), registry, error, migrated, serverSynced };
 }
 
 /**
@@ -244,6 +401,7 @@ let loadState: { user: string | null; promise: Promise<BoardLoadResult> } | null
 export function resetBoardLoad(): void {
   loadState = null;
   currentRegistry = emptyRegistry();
+  documentKeys = { boards: new Map(), tasks: new Map() };
 }
 
 export function loadBoard(): Promise<BoardLoadResult> {
@@ -269,14 +427,14 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
     // Сервер недоступен — работаем из кэша и показываем баннер.
     const read = scopedKey ? readStorageValue(scopedKey) : null;
     const cached = read?.ok && read.value !== null ? parseRegistryDocument(read.value) : null;
-    if (cached) return toResult(cached, networkError, false);
+    if (cached) return toResult(cached, networkError, false, false);
     const legacy = readStorageValue(BOARD_STORAGE_KEY);
     if (legacy.ok && legacy.value !== null) {
       const parsed = parseRegistryDocument(legacy.value);
-      if (parsed) return toResult(parsed, networkError, false);
+      if (parsed) return toResult(parsed, networkError, false, false);
     }
     const legacyBoard = readLegacyBoardPair();
-    if (legacyBoard !== null) return toResult(boardToRegistry(legacyBoard), networkError, false);
+    if (legacyBoard !== null) return toResult(boardToRegistry(legacyBoard), networkError, false, false);
     return failed(scopedKey ?? BOARD_STORAGE_KEY, networkError);
   }
 
@@ -290,17 +448,22 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
   if (isEmptyDocument(serverDocument)) {
     const local = pickLocalRegistry(userName);
     if (local) {
+      // Снимок становится текущим ДО PUT: ответ сервера назначает ключи
+      // deep links, и применять их надо именно к этому реестру (а не к пустой
+      // заглушке, которая была текущей в момент запроса).
+      currentRegistry = local.registry;
       await pushRegistry(local.registry);
-      const saved = writeRegistryCache(scopedKey, local.registry);
-      if (!saved.ok) return toResult(local.registry, saved.error, !local.fromScoped);
-      return toResult(local.registry, undefined, !local.fromScoped);
+      const patched = getRegistry();
+      const saved = writeRegistryCache(scopedKey, patched);
+      if (!saved.ok) return toResult(patched, saved.error, !local.fromScoped, true);
+      return toResult(patched, undefined, !local.fromScoped, true);
     }
   }
 
   // Сервер выигрывает: кэш перезаписывается серверным снимком.
   const saved = writeRegistryCache(scopedKey, seeded);
-  if (!saved.ok) return toResult(seeded, saved.error, false);
-  return toResult(seeded, undefined, false);
+  if (!saved.ok) return toResult(seeded, saved.error, false, true);
+  return toResult(seeded, undefined, false, true);
 }
 
 /** Сохранение правок содержимого активной доски (кэш + отложенная синхронизация). */

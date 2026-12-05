@@ -26,7 +26,8 @@ import { useBoardQuery } from './model/useBoardQuery';
 import { useBoardView } from './model/useBoardView';
 import { useBoardTransfer } from './model/useBoardTransfer';
 import { useBoardClipboard } from './model/useBoardClipboard';
-import { useBoardDialogs } from './model/useBoardDialogs';
+import { useBoardDialogs, type BoardDialogsApi } from './model/useBoardDialogs';
+import { useTaskRoute } from './model/useTaskRoute';
 import { useTaskFocus } from './model/useTaskFocus';
 import { useBoardDrag } from './model/useBoardDrag';
 import { useBoardShortcuts } from './model/useBoardShortcuts';
@@ -186,11 +187,28 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     ? (update, ids) => selectionCommands.insertIntoScope(update, selection.id, ids)
     : undefined;
 
+  // Deep links: адрес задачи и вид выборки (режим «Задачи» добавляет слаг
+  // выборки) держат модалку и наоборот. Роутеру нужен доступ к диалогам, а
+  // диалогам — колбэки роутера: связка через ref (присваивается сразу после
+  // создания диалогов в этом же рендере).
+  const dialogsRef = useRef<BoardDialogsApi | null>(null);
+  const route = useTaskRoute(board, dialogsRef, {
+    tab: prefs.selectionTab,
+    // deep link ведёт в «Задачи» выборки: активировать её и показать этот вид.
+    showSelectionTasks: (id) => {
+      board.setActiveSelectionId(id);
+      preferences.set('selectionTab', 'tasks');
+    },
+    // deep link доски без выборки показывает «Вся доска».
+    showWholeBoard: () => board.setActiveSelectionId(''),
+  });
   const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose,
     // Создание выборки открывает её «План»; правка по «Сохранить» сразу
     // переключает на эту выборку (эталон).
     () => preferences.set('selectionTab', 'scope'),
-    (id) => board.setActiveSelectionId(id), scopeInsert);
+    (id) => board.setActiveSelectionId(id), scopeInsert,
+    { onEditTaskOpened: route.onEditTaskOpened, onEditTaskClosed: route.onEditTaskClosed });
+  dialogsRef.current = dialogs;
   const focus = useTaskFocus();
   const drag = useBoardDrag(board, view, prefs, focus.close, {
     onMove: handleScopeDrop,

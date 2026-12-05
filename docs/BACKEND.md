@@ -13,15 +13,28 @@
 `app/Services/Board/BoardSerializer.php` (эталон сериализации/валидации):
 
 - `GET /api/board` отдаёт `{version: 5, activeBoardId, boards: [...]}`;
-  у доски — `id`, `name`, необязательные `color`/`icon`, содержимое
-  (`tracks`, `tasks`, `tags`, `types`, `assignees`) и `selections`
-  (выборки: `id`, `name`, `taskIds` — упорядоченный набор задач).
+  у доски — `id`, `name`, необязательные `color`/`icon`, ключи deep links
+  (`code`, `number`, `key` вида `DIZ-2`), содержимое (`tracks`, `tasks`,
+  `tags`, `types`, `assignees`) и `selections` (выборки: `id`, `name`,
+  `taskIds` — упорядоченный набор задач). У задачи ключ deep links —
+  необязательное `key` вида `DIZ-354` (проставляет сервер, см. ниже).
 - `PUT /api/board` — replace-контракт: документ целиком, транзакционно;
   неизвестный `activeBoardId` откатывается на первую доску. Тело запроса —
-  сам документ (не строка).
-- Схема (миграции `2026_11_16_*`): таблицы `boards`, `selections`,
-  `users.active_board_id` и `board_id` у `tracks`/`tasks`/`tags`/`types`/
-  `assignees`; всё скоупится по `user_id`.
+  сам документ (не строка). Ответ — **200 с актуальным документом** (не 204):
+  клиент обязан принять из него ключи deep links только что созданных строк.
+- **Ключи deep links.** Сервер — единственный владелец `code`/`number` досок,
+  `key` задач и счётчиков (`users.next_board_number`,
+  `boards.next_task_number`); клиент присылает их эхом и на веру не
+  принимается. Код доски — первые буквы транслита имени (`BRD` для коротких
+  имён, `DIZ2` при коллизии), номера монотонны и никогда не переиспользуются.
+  Существующие строки добирает ленивый бэкфилл: он выполняется в
+  `GET /api/board` (один раз — на проиндексированном реестре записей нет) и
+  явной командой `php artisan board:index`.
+- Схема (миграции `2026_11_16_*`, `2026_12_05_000300`): таблицы `boards`,
+  `selections`, `users.active_board_id`, `boards.code`/`number`/
+  `next_task_number`, `tasks.key` и `board_id` у `tracks`/`tasks`/`tags`/
+  `types`/`assignees`; всё скоупится по `user_id` (уникальность ключей —
+  `user_id` + `code`/`key`).
 - Сессия — cookie (`laravel_session`, `XSRF-TOKEN`); мутации шлют токен в
   заголовке `X-XSRF-TOKEN` (куку выдаёт `GET /api/csrf`), `GET /api/user`
   доступен без auth — токен-обмен фронта при 419. Время жизни —
@@ -29,8 +42,8 @@
   cookie обновляется каждым ответом), `SESSION_EXPIRE_ON_CLOSE=false`;
   просроченные строки `sessions` чистит штатная лотерея Laravel.
 - Health-check развёртывания — `GET /up`.
-- Тесты: `php artisan test` (BoardTest, ProfileTest, AuthTest); пароль —
-  произвольный текст (не цифровой код).
+- Тесты: `php artisan test` (BoardTest, BoardKeysTest, ProfileTest, AuthTest);
+  пароль — произвольный текст (не цифровой код).
 
 ## About Laravel
 

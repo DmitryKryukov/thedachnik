@@ -1,0 +1,285 @@
+// Deep links досок, выборок и задач: адрес (URL) — источник истины для
+// модалки задачи и для «какой вид сейчас показан», состояние приложения —
+// источник истины адреса после создания/импорт/удаления досок, выборки
+// вкладки и переименований. Разбор и построение адресов — utils/deepLink.ts:
+//   /{boardKey}-{boardSlug}                   — доска целиком;
+//   /{boardKey}-{boardSlug}/{selectionSlug}   — режим «Задачи» активной
+//                                               выборки (слаг без ID);
+//   /{boardKey}-{boardSlug}/…/{taskKey}-{slug} — задача.
+// Ключи (code/number/key) назначает сервер и присылает эхом PUT
+// (см. boardRepository.applyDocumentKeys); слаги игнорируются при резолве.
+import { useEffect, useRef, type RefObject } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import type { ITask } from '../../../types/task';
+import type { BoardEntry, SelectionData } from '../../../utils/registryCodec';
+import {
+  boardPathOf,
+  canonicalPath,
+  parseDeepLinkPath,
+  selectionPathOf,
+  selectionSegmentOf,
+  taskPathOf,
+  type DeepLink,
+  type DeepLinkSelection,
+} from '../../../utils/deepLink';
+import type { BoardApi } from './useBoard';
+import type { BoardDialogsApi } from './useBoardDialogs';
+import { useToast } from '../../../components/Toast/ToastContext';
+import { useTranslation } from '../../../i18n/LangContext';
+
+/** Вид выборки: вкладка «Задачи» добавляет слаг выборки в адрес. */
+export interface TaskRouteSelection {
+  tab: 'scope' | 'tasks';
+  /** deep link ведёт в «Задачи» выборки: показать её и сделать активной. */
+  showSelectionTasks: (selectionId: string) => void;
+  /** deep link на доску без выборки: показать «Вся доска». */
+  showWholeBoard: () => void;
+}
+
+export interface TaskRouteApi {
+  /** Клик по задаче или её правка из фокус-меню: push адреса задачи. */
+  onEditTaskOpened: (task: ITask) => void;
+  /** Закрытие модалки задачи пользователем: адрес покидает задачу. */
+  onEditTaskClosed: () => void;
+}
+
+export function useTaskRoute(
+  board: BoardApi,
+  dialogsRef: RefObject<BoardDialogsApi | null>,
+  selection: TaskRouteSelection,
+): TaskRouteApi {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { showToast } = useToast();
+  const { t } = useTranslation();
+
+  const activeBoardEntry = (): BoardEntry | null =>
+    board.boards.find((entry) => entry.id === board.activeBoardId) ?? board.boards[0] ?? null;
+  const activeSelectionEntry = (): SelectionData | null =>
+    board.selections.find((item) => item.id === board.activeSelectionId) ?? null;
+
+  // Слаг выборки живёт в адресе только у режима «Задачи» активной выборки:
+  // из «Плана» и «Вся доска» задача адресуется через доску.
+  const selectionForUrl = (): { name: string } | null =>
+    selection.tab === 'tasks' ? activeSelectionEntry() : null;
+
+  // Адреса строятся по карте ключей (useBoard.keys): у задачи в состоянии её
+  // может не быть — ключ назначает сервер и приходит в отдельное хранилище.
+  const boardAddress = (entry: BoardEntry | null): string | null =>
+    entry ? boardPathOf({ name: entry.name, key: board.keys.boardKeyById.get(entry.id) ?? entry.key }) : null;
+  const taskAddress = (
+    entry: BoardEntry | null,
+    task: Pick<ITask, 'id' | 'title' | 'key'>,
+  ): string | null =>
+    entry ? taskPathOf(
+      { name: entry.name, key: board.keys.boardKeyById.get(entry.id) ?? entry.key },
+      { title: task.title, key: board.keys.taskKeyById.get(task.id) ?? task.key },
+      selectionForUrl(),
+    ) : null;
+  // Адрес без задачи: доска целиком или режим «Задачи» активной выборки.
+  const stateAddress = (entry: BoardEntry | null): string | null => {
+    const chosen = selectionForUrl();
+    return chosen && entry ? selectionPathOf({ name: entry.name, key: board.keys.boardKeyById.get(entry.id) ?? entry.key }, chosen) : boardAddress(entry);
+  };
+
+  // Первый заход на адрес (ссылка, перезагрузка, логин по deep link) —
+  // модалка задачи появляется без анимации появления. Стартовая запись
+  // истории имеет ключ location.key === 'default'.
+  const directEntryRef = useRef(location.key === 'default');
+  const instantUsedRef = useRef(false);
+  // Задача, которую считает открытой роутер: guard от повторного открытия и
+  // от транзиентов «модалка ещё не догнала адрес».
+  const openTaskIdRef = useRef<string | null>(null);
+  // Закрытие модалки по Back: адрес уже правильный, состояние его догоняет —
+  // писать адрес из состояния в этот момент нельзя.
+  const suppressRouteWriteRef = useRef(false);
+  // Адрес, который роутер уже разобрал: на каждый новый pathname работает
+  // шаг «адрес → состояние», на прочие обновления — «состояние → адрес».
+  const appliedUrlRef = useRef<string | null>(null);
+
+  const onEditTaskOpened = (task: ITask) => {
+    openTaskIdRef.current = task.id;
+    const path = taskAddress(activeBoardEntry(), task);
+    // Ключ мог ещё не приехать (новая задача до первого сохранения, офлайн):
+    // задача открывается без адреса, URL догонит её в applyState.
+    if (path) navigate(path, { state: { taskEntry: true } });
+  };
+
+  const onEditTaskClosed = () => {
+    openTaskIdRef.current = null;
+    const parsed = parseDeepLinkPath(location.pathname);
+    // Адрес задачи не держался (новая задача без ключа) — закрытие без адреса.
+    if (parsed.kind !== 'task') return;
+    const state = location.state as { taskEntry?: boolean } | null;
+    // Клик внутри приложения — назад по истории; прямой заход — replace на
+    // адрес доски/выборки (история не растёт).
+    if (state?.taskEntry) navigate(-1);
+    else navigate(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
+  };
+
+  // Сегмент выборки адреса (слаг без ID) → выборка целевой доски.
+  const findSelection = (boardEntry: BoardEntry, segment: DeepLinkSelection | null): SelectionData | null => {
+    if (!segment) return null;
+    return boardEntry.selections.find((item) => selectionSegmentOf(item) === segment.slug) ?? null;
+  };
+
+  // Шаг «адрес → состояние»: deep link резолвится только по ключам (и по
+  // слагу выборки — у выборки нет ключа); слаги канонизируются тихо через
+  // replace. «Не найдено» объявляется лишь когда сервер подтвердил документ
+  // (AC-006), поэтому на медленной сети и в офлайне ложных тостов нет.
+  const applyUrl = (pathname: string, parsed: DeepLink) => {
+    const activeBoard = activeBoardEntry();
+
+    if (parsed.kind === 'root') {
+      // Корень превращается в адрес активной доски, как только есть ключ.
+      const path = stateAddress(activeBoard);
+      if (path) navigate(path, { replace: true });
+      return;
+    }
+
+    const boardEntry = parsed.kind === 'invalid'
+      ? undefined
+      : board.keys.boardByKey.get(parsed.board.key);
+
+    if (!boardEntry) {
+      if (!board.serverSynced) return;
+      showToast(t('toast.boardNotFound'), { kind: 'error' });
+      navigate(stateAddress(activeBoard) ?? '/', { replace: true });
+      return;
+    }
+
+    // Задача/выборка лежит не на активной доске: показываем её доску
+    // (персистентно) и оставшуюся часть адреса разбираем уже для неё.
+    if (boardEntry.id !== board.activeBoardId) board.switchBoard(boardEntry.id);
+
+    // Слаг выборки без ID: режим «Задачи» этой выборки.
+    const selectionSegment = parsed.kind === 'selection'
+      ? parsed.selection
+      : (parsed.kind === 'task' ? parsed.selection : null);
+    const selectionEntry = findSelection(boardEntry, selectionSegment);
+    if (selectionSegment && !selectionEntry) {
+      if (!board.serverSynced) return;
+      showToast(t('toast.selectionNotFound'), { kind: 'error' });
+      navigate(boardAddress(boardEntry) ?? '/', { replace: true });
+      return;
+    }
+
+    // Синхронизация вида: слаг выборки в адресе (список или задача внутри
+    // выборки) показывает её «Задачи» — закрытие модалки задачи вернёт на
+    // список выборки; адрес доски без выборки уводит в «Вся доска». Задача
+    // без слага выборки вид не трогает: она может быть открыта и из «Плана».
+    if (selectionEntry && (board.activeSelectionId !== selectionEntry.id || selection.tab !== 'tasks')) {
+      selection.showSelectionTasks(selectionEntry.id);
+    } else if (!selectionEntry && board.activeSelectionId && parsed.kind === 'board') {
+      selection.showWholeBoard();
+    }
+
+    const boardPath = boardAddress(boardEntry) ?? '/';
+    if (parsed.kind !== 'task') {
+      const path = (selectionEntry ? selectionPathOf(boardEntry, selectionEntry) : boardPath) ?? boardPath;
+      if (!canonicalPath(pathname, path)) navigate(path, { replace: true });
+      // Back/Forward на список закрывает висящую модалку задачи.
+      if (dialogsRef.current?.entity.kind === 'editTask') {
+        suppressRouteWriteRef.current = true;
+        openTaskIdRef.current = null;
+        dialogsRef.current.closeTaskSilently();
+      }
+      return;
+    }
+
+    const found = board.keys.taskByKey.get(parsed.task.key);
+    const task = found && found.boardId === boardEntry.id ? found.task : null;
+    if (!task) {
+      if (!board.serverSynced) return;
+      showToast(t('toast.taskNotFound'), { kind: 'error' });
+      navigate(selectionEntry ? selectionPathOf(boardEntry, selectionEntry) ?? boardPath : boardPath, { replace: true });
+      return;
+    }
+
+    if (task.archived) {
+      showToast(t('toast.taskArchivedLink'), { kind: 'error' });
+      navigate(selectionEntry ? selectionPathOf(boardEntry, selectionEntry) ?? boardPath : boardPath, { replace: true });
+      return;
+    }
+
+    const taskPath = taskPathOf(boardEntry, { title: task.title, key: board.keys.taskKeyById.get(task.id) ?? task.key },
+      selectionEntry ? { name: selectionEntry.name } : null) ?? boardPath;
+    if (!canonicalPath(pathname, taskPath)) navigate(taskPath, { replace: true });
+
+    if (openTaskIdRef.current !== task.id) {
+      openTaskIdRef.current = task.id;
+      // Прямой заход (или «логин → сразу задача») — без анимации появления;
+      // Back/Forward и клики внутри — обычная анимация.
+      const instant = directEntryRef.current && !instantUsedRef.current;
+      instantUsedRef.current = true;
+      dialogsRef.current?.openTaskFromRoute(task.id, instant);
+    }
+  };
+
+  // Шаг «состояние → адрес»: адрес догоняет то, что сделало приложение
+  // (смена выборки или её вкладки «План»/«Задачи», создание/импорт/удаление
+  // досок, появление ключей, переименование задачи в открытой модалке).
+  const applyState = (parsed: DeepLink) => {
+    const activeBoard = activeBoardEntry();
+    const entity = dialogsRef.current?.entity;
+
+    if (suppressRouteWriteRef.current) {
+      if (entity?.kind !== 'editTask') suppressRouteWriteRef.current = false;
+      return;
+    }
+
+    // Открытая модалка задачи сама держит адрес: ключ мог только что приехать
+    // (создание → «сохранить и остаться»), слаг мог смениться (переименование),
+    // вид мог переключиться в «Задачи» выборки.
+    if (entity?.kind === 'editTask') {
+      const task = board.state.tasks.find((item) => item.id === entity.taskId) ?? null;
+      const path = task ? taskAddress(activeBoard, task) : null;
+      if (path && normalizePath(location.pathname) !== normalizePath(path)) {
+        // Replace: запись истории не растёт — закрытие уведёт на список.
+        navigate(path, { replace: true });
+      }
+      return;
+    }
+
+    // Создание задачи и служебные модалки адресом не управляют.
+    if (entity?.kind !== 'closed') return;
+
+    if (parsed.kind === 'root') {
+      const path = stateAddress(activeBoard);
+      if (path) navigate(path, { replace: true });
+      return;
+    }
+    // Адрес задачи без открытой модалки — транзиент её открытия.
+    if (parsed.kind === 'task') return;
+
+    // Адрес списка должен совпадать с видимым состоянием: «Задачи» выборки
+    // добавляют слаг выборки, «План» и «Вся доска» убирают его.
+    const path = stateAddress(activeBoard);
+    if (path && !canonicalPath(location.pathname, path)) navigate(path);
+  };
+
+  useEffect(() => {
+    const pathname = location.pathname;
+    // Пока доска грузится: никаких решений и ни одного тоста «не найдено».
+    if (board.loading) return;
+
+    const parsed = parseDeepLinkPath(pathname);
+    // Новый адрес решает сам себя (резолв по ключам и слагам выборок);
+    // прочие обновления — состояние догоняет адрес правками replace (ключи
+    // из PUT, переименования, смена вида выборки, создание и удаление досок).
+    if (appliedUrlRef.current !== pathname) {
+      appliedUrlRef.current = pathname;
+      applyUrl(pathname, parsed);
+      return;
+    }
+    applyState(parsed);
+    // Намеренно без списка зависимостей: шаг сравнивает прошлые значения сам,
+    // реагируя и на ключи из PUT, и на правки состояния.
+  });
+
+  return { onEditTaskOpened, onEditTaskClosed };
+}
+
+function normalizePath(pathname: string): string {
+  return pathname.replace(/\/+$/u, '') || '/';
+}

@@ -12,6 +12,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    // next_board_number не входит в fillable: счётчик ключей правится только
+    // напрямую (BoardSerializer), никогда из пользовательского ввода.
     protected $fillable = ['name', 'password'];
 
     protected $hidden = ['password', 'remember_token'];
@@ -87,6 +89,7 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'next_board_number' => 'integer',
         ];
     }
 }

@@ -57,6 +57,11 @@ interface TaskModalProps {
   saveTaskDraftOnClose: boolean;
   onArchive: (id: string) => void;
   instantOverlay?: boolean;
+  /**
+   * Прямой заход по deep link: модалка появляется без анимации входа
+   * (оверлей и слайд). Закрытие всегда с штатной анимацией.
+   */
+  instant?: boolean;
   tracks: ITrack[];
   targetTrackId?: string;
   /** Сущности типов для селекта поля «Тип». */
@@ -76,6 +81,7 @@ export function TaskModal({
   saveTaskDraftOnClose,
   onArchive,
   instantOverlay,
+  instant,
   tracks,
   targetTrackId,
   types,
@@ -254,6 +260,7 @@ export function TaskModal({
       firstFieldRef={titleInputRef}
       divider
       instantOverlay={instantOverlay}
+      instant={instant}
     >
       <form
         className="modal-content task-modal"

@@ -11,15 +11,13 @@ interface ToastCardProps {
   /** Стартовый угол поворота (градусы) для анимации появления. */
   rotate?: number;
   leaving?: boolean;
-  /** Крестик закрытия. Статичный тост (без onClose) крестик не рисует. */
+  /** Крестик закрытия. Тост без onClose крестик не рисует. */
   onClose?: () => void;
   /** Клик по телу тоста (живой тост закрывается кликом). */
   onDismiss?: () => void;
-  /** Справочный тост: без анимации появления и без поворота. */
-  isStatic?: boolean;
 }
 
-/** Презентационная карточка тоста — один визуал для живых тостов и справочника. */
+/** Презентационная карточка живого тоста. */
 export function ToastCard({
   kind,
   message,
@@ -29,20 +27,15 @@ export function ToastCard({
   leaving = false,
   onClose,
   onDismiss,
-  isStatic = false,
 }: ToastCardProps) {
   const Icon = TOAST_ICONS[kind];
-  const classes = ['toast', `toast--${kind}`, leaving ? 'toast--leaving' : '', isStatic ? 'toast--static' : '']
+  const classes = ['toast', `toast--${kind}`, leaving ? 'toast--leaving' : '']
     .filter(Boolean)
     .join(' ');
   return (
     <div
       className={classes}
-      style={
-        isStatic
-          ? undefined
-          : { '--toast-burst': `${rotate}deg` } as CSSProperties
-      }
+      style={{ '--toast-burst': `${rotate}deg` } as CSSProperties}
       role="status"
       onClick={onDismiss}
     >

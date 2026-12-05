@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback } from 'react';
+import { BrowserRouter } from 'react-router-dom';
 import { AuthScreen } from './screens/AuthScreen/AuthScreen';
-import { NotificationsScreen } from './screens/NotificationsScreen/NotificationsScreen';
 import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { HotkeysProvider } from './hooks/useHotkeysProvider';
@@ -8,10 +8,26 @@ import { MotionProvider } from './hooks/useMotionProvider';
 import { BigAssigneeIndicatorsProvider } from './hooks/useBigAssigneeIndicatorsProvider';
 import { AlwaysShowAddTaskProvider } from './hooks/useAlwaysShowAddTaskProvider';
 import { LangProvider } from './i18n/LangContext';
+import { routerBasename } from './utils/deepLink';
 
 const TaskManager = lazy(() => import('./screens/TaskManager/TaskManager').then((module) => ({ default: module.TaskManager })));
 
+/**
+ * Оболочка с роутером deep links (`/`, `/{boardKey}-{boardSlug}`,
+ * `/{boardKey}-{boardSlug}/{taskKey}-{taskSlug}`, см. utils/deepLink.ts):
+ * `basename` берётся из BASE_URL сборки, поэтому ссылки работают и в
+ * подпапке деплоя (docs/DEPLOY.md). Экран входа живёт на том же адресе —
+ * после логина роутер сам открывает нужную доску и задачу.
+ */
 export function App() {
+  return (
+    <BrowserRouter basename={routerBasename()}>
+      <AppShell />
+    </BrowserRouter>
+  );
+}
+
+function AppShell() {
   const auth = useAuth();
   const { theme, setTheme } = useTheme();
 
@@ -22,17 +38,6 @@ export function App() {
     await auth.reset();
     localStorage.clear();
   }, [auth]);
-
-  // Справочная страница «/notifications»: список всех уведомлений программы.
-  // Путь сравнивается по хвосту: SPA может жить в подпапке
-  // (/thedachnik/notifications), а не только в корне.
-  if (window.location.pathname.replace(/\/$/, '').endsWith('/notifications')) {
-    return (
-      <LangProvider>
-        <NotificationsScreen />
-      </LangProvider>
-    );
-  }
 
   // Boot: пока сессия не проверена, показываем тот же плейсхолдер, что у
   // ленивого чанка, — без мелькания экрана входа.

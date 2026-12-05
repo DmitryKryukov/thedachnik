@@ -30,7 +30,7 @@ import type { MetaDialogValue } from '../../../components/Modals/MetaDialog';
 
 type EntityDialog = { kind: 'closed' }
   | { kind: 'createTask'; trackId?: string; prefill?: Partial<TaskDraft> }
-  | { kind: 'editTask'; taskId: string; fromFocus: boolean }
+  | { kind: 'editTask'; taskId: string; fromFocus: boolean; instant?: boolean }
   | { kind: 'createTrack' } | { kind: 'editTrack'; trackId: string }
   | { kind: 'createTag' } | { kind: 'editTag'; tagName: string; tagId?: string }
   | { kind: 'createType' } | { kind: 'editType'; typeName: string; typeId?: string }
@@ -39,17 +39,42 @@ type EntityDialog = { kind: 'closed' }
   | { kind: 'createSelection' } | { kind: 'editSelection'; selectionId: string };
 type UtilityDialog = 'settings' | 'account' | 'hotkeys' | 'help' | null;
 
+/** Точки интеграции deep links (useTaskRoute): адрес задачи держит её модалку. */
+export interface BoardDialogsRoute {
+  /** Модалку задачи открыл пользователь — URL должен вести на задачу. */
+  onEditTaskOpened?: (task: ITask) => void;
+  /** Модалку задачи закрыл пользователь — URL должен покинуть задачу. */
+  onEditTaskClosed?: () => void;
+}
+
 export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
   // Создание выборки показывает её «План» (эталон ноябрьской сборки);
   // сохранение правки выборки сразу переключает на неё.
   onSelectionCreated?: () => void, onSelectionSaved?: (id: string) => void,
   // Режим «Задачи» выборки: созданная задача сразу входит в её скоуп.
-  scopeInsert?: ScopeInsert) {
+  scopeInsert?: ScopeInsert,
+  // Deep links: открытие и закрытие модалки задачи двигают адрес (useTaskRoute).
+  route?: BoardDialogsRoute) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [entity, setEntity] = useState<EntityDialog>({ kind: 'closed' });
   const [utility, setUtility] = useState<UtilityDialog>(null);
   const closeEntity = useCallback(() => setEntity({ kind: 'closed' }), []);
+  // Закрытие модалки задачи всплывает в deep links: адрес покидает задачу.
+  const closeTaskDialog = useCallback(() => {
+    setEntity({ kind: 'closed' });
+    route?.onEditTaskClosed?.();
+  }, [route]);
+  // Открытие модалки задачи по deep link: роутер сам держит адрес задачи,
+  // навигация отсюда не нужна. `instant` — прямой заход: без анимации входа.
+  const openTaskFromRoute = useCallback((taskId: string, instant = false) => {
+    setEntity({ kind: 'editTask', taskId, fromFocus: false, instant });
+  }, []);
+  // Закрытие по сигналу роутера (Back/Forward): адрес уже сменился, никакой
+  // навигации закрытие не должно порождать.
+  const closeTaskSilently = useCallback(() => {
+    setEntity((current) => (current.kind === 'editTask' ? { kind: 'closed' } : current));
+  }, []);
   const closeUtility = useCallback(() => setUtility(null), []);
   const openTrack = () => setEntity({ kind: 'createTrack' });
   // Редирект пустой доски: сепараторы доску не делают непустой — диалог
@@ -76,7 +101,12 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     }
     setEntity({ kind: 'createTask', prefill });
   };
-  const editTask = (task: ITask, fromFocus = false) => setEntity({ kind: 'editTask', taskId: task.id, fromFocus });
+  const editTask = (task: ITask, fromFocus = false) => {
+    setEntity({ kind: 'editTask', taskId: task.id, fromFocus });
+    // Клик/фокус-меню: deep link толкает адрес задачи вперёд (push) —
+    // Back вернёт на доску (useTaskRoute).
+    route?.onEditTaskOpened?.(task);
+  };
   const editTrack = (track: ITrack) => setEntity({ kind: 'editTrack', trackId: track.id });
   const openTag = () => setEntity({ kind: 'createTag' });
   // Правка по id: у сепараторов может повторяться имя — линии сравниваются
@@ -99,7 +129,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
       else closeEntity();
     } else if (entity.kind === 'editTask') {
       if (board.execute(taskCommands.update(entity.taskId, draft), 'updateTask')) showToast(t('toast.taskSaved', { name: draft.title }), { kind: 'saved' });
-      if (!keepOpen) closeEntity();
+      if (!keepOpen) closeTaskDialog();
     }
   };
   const createTrack: ComponentProps<typeof TrackModal>['onSubmit'] = (name, color, icon, excludedFromCuts, completeOnMove) => {
@@ -134,7 +164,10 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     targetTrackId: entity.kind === 'createTask' ? entity.trackId : undefined,
     prefill: entity.kind === 'createTask' ? entity.prefill : undefined,
     instantOverlay: entity.kind === 'editTask' && entity.fromFocus,
-    saveTaskDraftOnClose, onClose: closeEntity,
+    // Прямой заход по deep link: модалка появляется без анимации входа.
+    instant: entity.kind === 'editTask' ? entity.instant : undefined,
+    saveTaskDraftOnClose,
+    onClose: entity.kind === 'editTask' ? closeTaskDialog : closeEntity,
     types: board.state.types,
     assigneeList: (board.state.assignees ?? []).filter((item) => !item.archived),
     onSubmit: (draft) => saveTask(draft, false), onSaveKeepOpen: (draft) => saveTask(draft, true),
@@ -142,7 +175,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
       if (board.execute(taskCommands.archive(id), 'archiveTask')) {
         showToast(t('toast.taskArchived', { name: board.state.tasks.find((task) => task.id === id)?.title ?? '' }), { kind: 'archived' });
       }
-      closeEntity();
+      if (entity.kind === 'editTask') closeTaskDialog();
+      else closeEntity();
     },
   };
   const trackProps: ComponentProps<typeof TrackModal> = {
@@ -406,7 +440,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
   } as const;
 
   return { entity, utility, setUtility, closeUtility, isOpen: entity.kind !== 'closed' || utility !== null,
-    openTask, openTaskInSection, openTrack, editTask, editTrack, openTag, editTag, openType, editType,
+    openTask, openTaskInSection, openTaskFromRoute, closeTaskSilently,
+    openTrack, editTask, editTrack, openTag, editTag, openType, editType,
     openAssignee, editAssignee, deleteTrack, deleteTagById, deleteTypeById, deleteAssigneeById,
     openCreateBoard, openEditBoard, openCreateSelection, openEditSelection,
     taskProps, trackProps, trackEditProps, tagProps, tagEditProps, typeProps, typeEditProps,

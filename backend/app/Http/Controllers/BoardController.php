@@ -32,6 +32,9 @@ class BoardController extends Controller
             ], 422);
         }
 
-        return response()->json(null, 204);
+        // PUT отвечает 200 с актуальным документом: клиент обязан принять
+        // из него ключи deep links, назначенные только что созданным строкам
+        // (новые задачи получают URL сразу после первого сохранения).
+        return response()->json($serializer->document($user));
     }
 }

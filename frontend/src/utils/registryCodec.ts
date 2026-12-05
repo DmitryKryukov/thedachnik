@@ -12,6 +12,7 @@ import type { IAssignee } from '../types/assignee';
 import { TRACK_COLORS, TRACK_ICONS, type TrackColor, type TrackIcon } from '../types/track';
 import { decodeBoardDocument, decodeSelectionList, type BoardIssue } from './boardCodec';
 import { isPlainTask } from './taskCodec';
+import { isValidKey } from './deepLink';
 
 export const REGISTRY_VERSION = 5;
 
@@ -30,6 +31,13 @@ export interface BoardEntry {
   name: string;
   color?: TrackColor;
   icon?: TrackIcon;
+  /**
+   * Ключи deep links (назначает сервер, клиент хранит как есть):
+   * `code`/`number` — части ключа доски, `key` — готовый ключ (`DIZ-2`).
+   */
+  code?: string;
+  number?: number;
+  key?: string;
   tracks: ITrack[];
   tasks: ITask[];
   tags: ITag[];
@@ -91,6 +99,18 @@ function parseEntityMeta(
 
 export function createBoardEntry(id: string, name: string): BoardEntry {
   return { id, name, tracks: [], tasks: [], tags: [], types: [], assignees: [], selections: [] };
+}
+
+/**
+ * Ключи deep links доски в документе: опциональны (назначает сервер),
+ * неверные значения игнорируются — доска остаётся рабочей, просто без URL.
+ */
+function parseBoardKeys(raw: Record<string, unknown>): Pick<BoardEntry, 'code' | 'number' | 'key'> {
+  return {
+    ...(typeof raw.code === 'string' && raw.code ? { code: raw.code } : {}),
+    ...(typeof raw.number === 'number' && Number.isInteger(raw.number) ? { number: raw.number } : {}),
+    ...(typeof raw.key === 'string' && raw.key && isValidKey(raw.key) ? { key: raw.key } : {}),
+  };
 }
 
 /**
@@ -168,6 +188,7 @@ export function decodeRegistryDocument(value: unknown): RegistryParseResult {
 
     boards.push({
       id,
+      ...parseBoardKeys(rawBoard),
       ...meta.value,
       ...content.board,
       selections: selections ?? [],
@@ -196,6 +217,11 @@ export function encodeRegistryDocument(registry: RegistryData): RegistryData {
       name: board.name,
       ...(board.color ? { color: board.color } : {}),
       ...(board.icon ? { icon: board.icon } : {}),
+      // Ключи deep links переживают кэш localStorage: без них ссылки
+      // пропадали бы при каждом перезапуске (сервер их не перечитывает).
+      ...(board.code ? { code: board.code } : {}),
+      ...(board.number ? { number: board.number } : {}),
+      ...(board.key ? { key: board.key } : {}),
       tracks: board.tracks,
       tasks: board.tasks,
       tags: board.tags,

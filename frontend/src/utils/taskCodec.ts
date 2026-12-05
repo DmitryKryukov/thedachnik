@@ -1,6 +1,7 @@
 import { ITask, TASK_PRIORITIES, TaskStatus } from '../types/task';
 import { DEFAULT_TRACK_ID } from './trackCodec';
 import { normalizeTagList } from './tags';
+import { isValidKey } from './deepLink';
 
 export function isPlainTask(data: unknown): data is Record<string, unknown> {
   return typeof data === 'object' && data !== null && !Array.isArray(data);
@@ -73,6 +74,9 @@ export function parseTask(data: Record<string, unknown>): ITask {
 
   return {
     id: data.id as string,
+    // Ключ deep links опционален и назначается сервером: пустое или битое
+    // значение просто не переносится (URL строится только по чистому ключу).
+    ...(typeof data.key === 'string' && isValidKey(data.key) ? { key: data.key } : {}),
     title: data.title as string,
     description: (data.description as string) || '',
     status: data.status as TaskStatus,

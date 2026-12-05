@@ -448,6 +448,11 @@ export const en: Record<TranslationKey, string> = {
   'toast.assigneeShortcutsCreated': 'A duplicate assignee has been added',
   'toast.draftSaved': 'The draft has been saved',
   'toast.taskArchived': 'The task «{{name}}» has been archived',
+  // Deep links: board and task address errors (see docs/ARCHITECTURE.md).
+  'toast.boardNotFound': 'The board was not found',
+  'toast.taskNotFound': 'The task was not found',
+  'toast.selectionNotFound': 'The selection was not found',
+  'toast.taskArchivedLink': 'The task has been archived',
   'toast.taskCopied': 'The task «{{name}}» has been copied',
   'toast.taskCut': 'The task «{{name}}» has been cut',
   'toast.taskPasted': 'The task «{{name}}» has been pasted',

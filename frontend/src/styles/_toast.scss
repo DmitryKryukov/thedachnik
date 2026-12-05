@@ -9,11 +9,6 @@
   justify-content: flex-end;
 }
 
-// Справочный тост (страница /notifications) — без анимации появления.
-.toast--static {
-  animation: none;
-}
-
 // Тост — инверсия темы (см. --toast-* в _variables.scss): светлая плашка в
 // тёмной теме, тёмная в светлой. Ширина 400px, скругление 12px.
 .toast {

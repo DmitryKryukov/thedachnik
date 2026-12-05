@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/up', fn () => response('OK', 200));
 
 // Собранный SPA раздаётся тем же Laravel (same origin): Vite пишет сборку в
-// public/app, все неизвестные пути (включая /notifications) отдают
+// public/app, все неизвестные пути (включая deep links досок и задач) отдают
 // index.html — маршрутизация целиком клиентская.
 Route::fallback(function () {
     $indexPath = public_path('app/index.html');

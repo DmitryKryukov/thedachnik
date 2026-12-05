@@ -1,0 +1,40 @@
+{
+  "//": "Общие фикстуры транслита для deep links: одна таблица и одни кейсы для JS (слаги, коды) и PHP (коды досок). Обе реализации сверяются с этим файлом своими тестами.",
+  "map": {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya"
+  },
+  "slugCases": [
+    { "value": "Задачи", "slug": "zadachi" },
+    { "value": "Дизайн", "slug": "dizayn" },
+    { "value": "Про Перевод всех СПЕК на MD формат", "slug": "pro-perevod-vsekh-spek-na-md-format" },
+    { "value": "Мои Задачи", "slug": "moi-zadachi" },
+    { "value": "3D модели", "slug": "3d-modeli" },
+    { "value": "Привет, мир!!", "slug": "privet-mir" },
+    { "value": "Ёлка-Ёлка", "slug": "yolka-yolka" },
+    { "value": "Съездить в эфир", "slug": "sezdit-v-efir" },
+    { "value": "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "slug": "abvgdeyozhziyklmnoprstufkhtschshshchyeyuya" },
+    { "value": "12345", "slug": "12345" },
+    { "value": "    ", "slug": "board" },
+    { "value": "aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa", "slug": "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa" }
+  ],
+  "codeCases": [
+    { "value": "Задачи", "code": "ZAD" },
+    { "value": "Дизайн", "code": "DIZ" },
+    { "value": "Про Перевод всех СПЕК на MD формат", "code": "PRO" },
+    { "value": "Мои Задачи", "code": "MOI" },
+    { "value": "3D модели", "code": "DMO" },
+    { "value": "Ёлка", "code": "YOL" },
+    { "value": "Съезд", "code": "SEZ" },
+    { "value": "12345", "code": "BRD" },
+    { "value": "---", "code": "BRD" },
+    { "value": "", "code": "BRD" },
+    { "value": "Ъ", "code": "BRD" },
+    { "value": "Я", "code": "YA" },
+    { "value": "Щ", "code": "SHC" },
+    { "value": "Щука", "code": "SHC" }
+  ]
+}

@@ -18,7 +18,18 @@ class Board extends Model
     protected $fillable = [
         'user_id',
         'id', 'name', 'color', 'icon', 'position',
+        // Ключи deep links: сервер назначает и сохраняет их сам (BoardSerializer).
+        'code', 'number', 'next_task_number',
     ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'number' => 'integer',
+            'next_task_number' => 'integer',
+        ];
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo

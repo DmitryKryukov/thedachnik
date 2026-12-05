@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { commitBoard, createHistory, redoBoard, undoBoard, type BoardHistory } from '../../../domain/board/history';
 import type { BoardOperation, BoardState, BoardUpdate, SelectionData } from '../../../domain/board/types';
 import {
+  getDocumentKeys,
   getRegistry,
   loadBoard,
   mutateRegistry,
+  onDocumentKeys,
+  onRegistryPatched,
   onSyncError,
   saveBoard,
   type BoardLoadResult,
@@ -16,6 +19,7 @@ import {
   type BoardEntry,
   type RegistryData,
 } from '../../../utils/registryCodec';
+import type { ITask } from '../../../types/task';
 import { createSelection, patchSelection, removeSelection } from '../../../domain/board/selectionCommands';
 import { seedTypes } from '../../../utils/typeSeed';
 import { seedAssignees } from '../../../utils/assigneeSeed';
@@ -87,6 +91,13 @@ export function useBoard() {
   // ошибка — отдельное значение, чтобы тост и баннер срабатывали снова.
   useEffect(
     () => onSyncError((error) => setStorageError(error)),
+    [],
+  );
+
+  // Ключи deep links приходят эхом ответов PUT: реестр обновляется по id
+  // (без undo-точек), React-состояние должно догнать его.
+  useEffect(
+    () => onRegistryPatched((next) => setRegistry(next)),
     [],
   );
 
@@ -296,10 +307,45 @@ export function useBoard() {
     return done;
   }, [execute, activeSelectionId]);
 
+  // Ключи deep links (code/number/key досок, key задач): собственность
+  // сервера, приходят эхом PUT. Они держатся отдельно от содержимого доски:
+  // ключи не создают undo-точек и не участвуют в истории (история их не
+  // знает), но адрес задачи нужен и для только что сохранённой задачи.
+  const [documentKeys, setDocumentKeys] = useState(() => getDocumentKeys());
+  useEffect(
+    () => onDocumentKeys(() => setDocumentKeys(getDocumentKeys())),
+    [],
+  );
+  const keys = useMemo(() => {
+    const boardKeyById = new Map<string, string>();
+    const taskKeyById = new Map<string, string>();
+    const boardByKey = new Map<string, BoardEntry>();
+    const taskByKey = new Map<string, { task: ITask; boardId: string }>();
+    for (const entry of registry.boards) {
+      const key = entry.key ?? documentKeys.boards.get(entry.id)?.key;
+      if (key) {
+        boardKeyById.set(entry.id, key);
+        boardByKey.set(key.toUpperCase(), entry);
+      }
+      for (const task of entry.tasks) {
+        const taskKey = task.key ?? documentKeys.tasks.get(task.id);
+        if (taskKey) {
+          taskKeyById.set(task.id, taskKey);
+          taskByKey.set(taskKey.toUpperCase(), { task, boardId: entry.id });
+        }
+      }
+    }
+    return { boardKeyById, taskKeyById, boardByKey, taskByKey };
+  }, [registry, documentKeys]);
+
   const activeBoard: BoardEntry | null = registry.boards.find((entry) => entry.id === registry.activeBoardId) ?? registry.boards[0] ?? null;
 
   return { state: history.board, read, execute, undo, redo, storageError,
     loading: loaded === null,
+    // Документ с сервера авторитетен: только в этом режиме deep links имеют
+    // право решать «не найдено» (AC-006), в офлайне они молчат.
+    serverSynced: loaded?.serverSynced ?? false,
+    keys,
     registry,
     boards: registry.boards,
     activeBoardId: registry.activeBoardId,

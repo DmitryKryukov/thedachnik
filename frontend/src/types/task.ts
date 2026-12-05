@@ -33,6 +33,12 @@ export type TaskCut = (typeof TASK_CUTS)[number];
 
 export interface ITask {
   id: string;
+  /**
+   * Постоянный ключ deep links (`DES-354`) — назначает и сохраняет сервер,
+   * на клиенте он только отображается и попадает в адрес (utils/deepLink.ts).
+   * Пока нет (новая задача до первого сохранения, офлайн) — URL не строится.
+   */
+  key?: string;
   title: string;
   description: string;
   status: TaskStatus;

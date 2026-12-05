@@ -33,6 +33,9 @@ class BoardSerializer
     /** @return array<string, mixed> */
     public function document(User $user): array
     {
+        // Ленивый бэкфилл ключей deep links: на проиндексированном реестре
+        // не пишет в БД ни строки — повторный GET ничего не меняет (AC-004).
+        $this->ensureIndexed($user);
         $boards = Board::where('user_id', $user->id)->orderBy('position')->get();
         $ids = $boards->pluck('id')->all();
         $activeBoardId = in_array($user->active_board_id, $ids, true)
@@ -48,6 +51,11 @@ class BoardSerializer
 
     /**
      * Полностью заменяет реестр досок пользователя содержимым снимка.
+     * Ключи deep links (code/number досок, key задач) принадлежат id и
+     * переживают замену: строки пересоздаются, поэтому карты ключей
+     * снимаются до удаления и восстанавливаются для тех же id. Новые строки
+     * получают новые ключи, номера никогда не переиспользуются; присланные
+     * клиентом ключи игнорируются (клиент присылает их только эхом).
      *
      * @param  array<string, mixed>  $document
      */
@@ -55,6 +63,18 @@ class BoardSerializer
     {
         $parsed = $this->parse($document);
         DB::transaction(function () use ($user, $parsed) {
+            $boardKeys = Board::where('user_id', $user->id)->get()
+                ->mapWithKeys(fn (Board $board) => [$board->id => [
+                    'code' => $board->code,
+                    'number' => $board->number,
+                    'next' => (int) $board->next_task_number,
+                ]])->all();
+            $taskKeys = Task::where('user_id', $user->id)->get()
+                ->mapWithKeys(fn (Task $task) => [$task->id => [
+                    'key' => $task->key,
+                    'board_id' => $task->board_id,
+                ]])->all();
+
             Track::where('user_id', $user->id)->delete();
             Task::where('user_id', $user->id)->delete();
             Tag::where('user_id', $user->id)->delete();
@@ -63,13 +83,44 @@ class BoardSerializer
             Selection::where('user_id', $user->id)->delete();
             Board::where('user_id', $user->id)->delete();
 
+            $boardNumber = (int) $user->next_board_number;
+            $usedCodes = [];
             foreach ($parsed['boards'] as $position => $board) {
-                Board::create($board['meta'] + ['user_id' => $user->id, 'position' => $position]);
-                foreach ($board['tracks'] as $trackPosition => $row) {
-                    Track::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $trackPosition]);
+                $kept = $boardKeys[$board['id']] ?? null;
+                if ($kept !== null && $kept['code'] !== null && $kept['number'] !== null) {
+                    $code = $kept['code'];
+                    $number = $kept['number'];
+                } else {
+                    $number = ++$boardNumber;
+                    $code = BoardCode::unique($board['meta']['name'], $usedCodes);
+                }
+                $usedCodes[] = $code;
+
+                // Номера задач: счётчик доски и выданные ключи только растут.
+                $taskNumber = (int) ($kept['next'] ?? 0);
+                foreach ($board['tasks'] as $row) {
+                    $keptTask = $taskKeys[$row['id']] ?? null;
+                    if ($keptTask !== null && $keptTask['board_id'] === $board['id'] && $keptTask['key']) {
+                        $taskNumber = max($taskNumber, self::keyNumber($keptTask['key']));
+                    }
                 }
                 foreach ($board['tasks'] as $taskPosition => $row) {
+                    $keptTask = $taskKeys[$row['id']] ?? null;
+                    $row['key'] = ($keptTask !== null && $keptTask['board_id'] === $board['id'] && $keptTask['key'])
+                        ? $keptTask['key']
+                        : BoardCode::taskKey($code, ++$taskNumber);
                     Task::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $taskPosition]);
+                }
+
+                Board::create($board['meta'] + [
+                    'user_id' => $user->id,
+                    'position' => $position,
+                    'code' => $code,
+                    'number' => $number,
+                    'next_task_number' => $taskNumber,
+                ]);
+                foreach ($board['tracks'] as $trackPosition => $row) {
+                    Track::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $trackPosition]);
                 }
                 foreach ($board['tags'] as $tagPosition => $row) {
                     Tag::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $tagPosition]);
@@ -85,9 +136,81 @@ class BoardSerializer
                 }
             }
 
+            // Счётчик досок пользователя никогда не откатывается.
+            $user->next_board_number = max((int) $user->next_board_number, $boardNumber);
             $user->active_board_id = $parsed['activeBoardId'] !== '' ? $parsed['activeBoardId'] : null;
             $user->save();
         });
+    }
+
+    /**
+     * Ленивый бэкфилл ключей deep links: существующие доски получают
+     * code/number, задачи — key. На полностью проиндексированном реестре
+     * не выполняет ни одной записи.
+     */
+    public function ensureIndexed(User $user): void
+    {
+        $boards = Board::where('user_id', $user->id)->orderBy('position')->get();
+        $missingBoards = $boards->filter(fn (Board $board) => $board->code === null || $board->number === null);
+        $missingTasks = Task::where('user_id', $user->id)->whereNull('key')->exists();
+        if ($missingBoards->isEmpty() && ! $missingTasks) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $boards) {
+            $usedCodes = $boards->pluck('code')->filter(fn ($code) => $code !== null)->values()->all();
+            $number = (int) $user->next_board_number;
+            foreach ($boards as $board) {
+                if ($board->code === null || $board->number === null) {
+                    $board->number = ++$number;
+                    $board->code = BoardCode::unique($board->name, $usedCodes);
+                    $usedCodes[] = $board->code;
+                    $board->save();
+                }
+                $this->indexBoardTasks($board);
+            }
+            if ($number !== (int) $user->next_board_number) {
+                $user->next_board_number = $number;
+                $user->save();
+            }
+        });
+    }
+
+    /** Проставить ключи задач доски, не переиспользуя выданные номера. */
+    private function indexBoardTasks(Board $board): void
+    {
+        $tasks = Task::where('user_id', $board->user_id)->where('board_id', $board->id)->orderBy('position')->get();
+        $missing = $tasks->filter(fn (Task $task) => $task->key === null || $task->key === '');
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $number = (int) $board->next_task_number;
+        foreach ($tasks as $task) {
+            $number = max($number, self::keyNumber($task->key));
+        }
+        foreach ($missing as $task) {
+            $task->key = BoardCode::taskKey((string) $board->code, ++$number);
+            $task->save();
+        }
+        if ($number !== (int) $board->next_task_number) {
+            $board->next_task_number = $number;
+            $board->save();
+        }
+    }
+
+    /** Номер из ключа задачи (`DES-354` → 354); битый ключ даёт 0. */
+    private static function keyNumber(?string $key): int
+    {
+        if ($key === null) {
+            return 0;
+        }
+        $position = strrpos($key, '-');
+        if ($position === false) {
+            return 0;
+        }
+
+        return (int) substr($key, $position + 1);
     }
 
     /** @param  array<string, mixed>  $document */
@@ -408,6 +531,11 @@ class BoardSerializer
             'name' => $board->name,
             'color' => $board->color,
             'icon' => $board->icon,
+            'code' => $board->code,
+            'number' => $board->number,
+            'key' => $board->code !== null && $board->number !== null
+                ? BoardCode::taskKey($board->code, (int) $board->number)
+                : null,
         ], fn ($value) => $value !== null) + [
             'tracks' => Track::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
                 ->map(fn (Track $t) => $this->trackToDocument($t))->all(),
@@ -444,6 +572,7 @@ class BoardSerializer
     {
         return array_filter([
             'id' => $task->id,
+            'key' => $task->key,
             'title' => $task->title,
             'description' => $task->description,
             'status' => $task->status,

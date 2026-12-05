@@ -32,7 +32,11 @@ function insertBefore(tasks: ITask[], task: ITask, anchor?: string): ITask[] {
 export function cloneTask(task: ITask, id: string, suffix = ''): ITask {
   // Clone the complete data object so future fields and nested data survive
   // every duplicate/clipboard path without sharing mutable references.
-  return { ...structuredClone(task), id, title: task.title + suffix };
+  const clone = { ...structuredClone(task), id, title: task.title + suffix };
+  // Ключ deep links живёт вместе с идентичностью: у копии (новый id) свой
+  // ключ назначит сервер, а локально дубль не должен получить чужой адрес.
+  if (id !== task.id) delete clone.key;
+  return clone;
 }
 
 export function taskFromDraft(draft: TaskDraft, trackId: string, id: string, createdAt: Date, fallbackTitle: string): ITask {
