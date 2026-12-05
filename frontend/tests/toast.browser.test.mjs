@@ -100,39 +100,39 @@ test('страница /notifications: все тосты в дизайне Figma
   await page.goto(new URL('notifications', page.url()).href, { waitUntil: 'domcontentloaded' });
   const items = page.locator('.notifications__item');
   await items.first().waitFor();
-  assert.equal(await items.count(), 50, 'в справочнике 50 тостов');
+  const count = await items.count();
+  assert.ok(count >= 50, `справочник полный: не меньше 50 тостов (сейчас ${count})`);
 
-  const first = items.first();
-  const num = first.locator('.notifications__num');
-  assert.equal(await num.textContent(), '1', 'номер — снаружи, до тоста');
-  const toast = first.locator('.toast');
-  await toast.waitFor();
-  assert.equal(await toast.evaluate((el) => el.classList.contains('toast--static')), true, 'справочный тост без анимации');
-  await toast.locator('.toast__icon svg').waitFor();
-  assert.equal(await toast.locator('.toast__close').count(), 1, 'в справочном тосте виден крест');
-  assert.equal(await first.locator('.toast .notifications__num').count(), 0, 'номер не внутри тоста');
-
-  const danger = [
-    [12, 'Не удалось импортировать доску', null],
-    [13, 'Не удалось импортировать доску', 'Версия файла не поддерживается'],
-    [14, 'Не удалось импортировать доску', 'В файле повторяются айдишники'],
-    [15, 'Не удалось импортировать доску', 'Задача ссылается на отсутствующий трек'],
-    [21, 'Что-то пошло не так', 'Изменения могут потеряться: экспортируйте их перед закрытием'],
-  ];
-  for (const [position, title, detail] of danger) {
-    const item = items.nth(position - 1);
-    const t = item.locator('.toast');
-    assert.equal(await item.locator('.notifications__num').textContent(), String(position), 'нумерация сквозная');
-    assert.equal(await t.locator('.toast__label').textContent(), title, `заголовок ${position}`);
-    assert.equal(await t.evaluate((el) => el.classList.contains('toast--error')), true, `иконка по смыслу ${position}`);
-    await t.locator('.toast__icon svg').waitFor();
-    if (detail) {
-      assert.equal(await t.locator('.toast__detail').textContent(), detail, `вторая строка ${position} — причина`);
-    } else {
-      assert.equal(await t.locator('.toast__detail').count(), 0, `у ${position} нет второй строки`);
-    }
-    assert.equal(await t.locator('.toast__close').count(), 1, 'виден крест');
-    assert.equal(await item.locator('.toast .notifications__num').count(), 0, 'номер не внутри тоста');
+  // Дизайн Figma — для каждого тоста: номер снаружи (сквозной, от 1),
+  // статичная карточка, иконка, крест, номер не внутри тоста.
+  for (let index = 0; index < count; index++) {
+    const item = items.nth(index);
+    const toast = item.locator('.toast');
+    await toast.waitFor();
+    assert.equal(await item.locator('.notifications__num').textContent(), String(index + 1), `сквозная нумерация, позиция ${index + 1}`);
+    assert.equal(await toast.evaluate((el) => el.classList.contains('toast--static')), true, `справочный тост без анимации, позиция ${index + 1}`);
+    await toast.locator('.toast__icon svg').waitFor();
+    assert.equal(await toast.locator('.toast__close').count(), 1, `виден крест, позиция ${index + 1}`);
+    assert.equal(await item.locator('.toast .notifications__num').count(), 0, `номер не внутри тоста, позиция ${index + 1}`);
   }
-  void page;
+
+  // Опасные уведомления (заголовок + подпись, иконка ошибки) ищем по тексту,
+  // а не по позиции — добавление нового тоста в справочник не ломает проверку.
+  const danger = [
+    ['Не удалось импортировать доску', null],
+    ['Не удалось импортировать доску', 'Версия файла не поддерживается'],
+    ['Не удалось импортировать доску', 'В файле повторяются айдишники'],
+    ['Не удалось импортировать доску', 'Задача ссылается на отсутствующий трек'],
+    ['Что-то пошло не так', 'Изменения могут потеряться: экспортируйте их перед закрытием'],
+  ];
+  const rendered = await items.evaluateAll((els) => els.map((el) => ({
+    title: el.querySelector('.toast__label')?.textContent ?? '',
+    detail: el.querySelector('.toast__detail')?.textContent ?? '',
+    error: el.querySelector('.toast')?.classList.contains('toast--error') ?? false,
+  })));
+  for (const [title, detail] of danger) {
+    const found = rendered.filter((row) => row.title === title && row.detail === (detail ?? ''));
+    assert.equal(found.length, 1, `нашёлся ровно один: «${title}» / «${detail ?? 'без подписи'}»`);
+    assert.equal(found[0].error, true, `иконка по смыслу: «${title}» / «${detail ?? 'без подписи'}»`);
+  }
 });
