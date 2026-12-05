@@ -7,17 +7,23 @@ use Illuminate\Support\Facades\Route;
 
 // Все endpoints — под cookie-сессии и CSRF (группа spa). Ошибки валидации
 // возвращаются кодами (name_taken, invalid_credentials, …) — перевод на
-// стороне фронтенда. GET /api/user — boot-проверка сессии: она же выдаёт
-// XSRF-TOKEN cookie для последующих POST/PUT/PATCH/DELETE.
+// стороне фронтенда.
+//
+// GET /api/user — boot-проверка сессии: она же выдаёт XSRF-TOKEN cookie для
+// последующих POST/PUT/PATCH/DELETE. Поэтому роут НЕ завёрнут в `auth`:
+// middleware `auth` отвечает 401 исключением, а ответ, построенный из
+// исключения, не проходит через добавление XSRF-TOKEN cookie — и первый же
+// мутирующий запрос получает 419 («ошибка сервера» на фронте). Вместо этого
+// контроллер сам возвращает 401 обычным JSON, и cookie выдаётся всегда.
 Route::middleware('spa')->group(function () {
     Route::get('/csrf', fn () => response()->noContent());
+    Route::get('/user', [AuthController::class, 'me']);
 
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
-        Route::get('/user', [AuthController::class, 'me']);
 
         Route::get('/board', [BoardController::class, 'show']);
         Route::put('/board', [BoardController::class, 'update']);

@@ -40,6 +40,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Гарантирует XSRF-TOKEN cookie перед мутирующим запросом: без неё Laravel
+ * отвечает 419 (фронт показывает «Ошибка сервера»). Куку выдаёт любой обычный
+ * ответ `/api`; отдельный GET /api/csrf нужен, когда её нет (например, срок
+ * жизни истёк на давно открытой вкладке).
+ */
 async function request(
   method: string,
   path: string,
@@ -49,21 +55,36 @@ async function request(
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const safe = method === 'GET' || method === 'HEAD';
-  const token = readCsrfToken();
-  if (token && !safe) headers['X-XSRF-TOKEN'] = token;
+  const payload = body === undefined ? undefined : JSON.stringify(body);
 
-  let response: Response;
-  try {
-    response = await fetch(API_BASE + path, {
-      method,
-      headers,
-      credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
-      // Keepalive — для flush при закрытии/скрытии вкладки.
-      keepalive,
-    });
-  } catch {
-    throw new ApiError(0, {}, 'network');
+  const send = async (): Promise<Response> => {
+    const token = readCsrfToken();
+    if (token && !safe) headers['X-XSRF-TOKEN'] = token;
+    try {
+      return await fetch(API_BASE + path, {
+        method,
+        headers,
+        credentials: 'same-origin',
+        body: payload,
+        // Keepalive — для flush при закрытии/скрытии вкладки.
+        keepalive,
+      });
+    } catch {
+      throw new ApiError(0, {}, 'network');
+    }
+  };
+
+  let response = await send();
+
+  // 419 = CSRF-кука отсутствует или протухла (например, истекла на давно
+  // открытой вкладке): догружаем свежую и повторяем запрос один раз.
+  if (response.status === 419 && !safe) {
+    try {
+      await fetch(API_BASE + '/csrf', { credentials: 'same-origin' });
+    } catch {
+      // Нет сети — повтор честно упадёт с ошибкой.
+    }
+    response = await send();
   }
 
   if (response.ok) {

@@ -60,8 +60,13 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        /** @var User $user */
+        // Не `auth`-middleware, а собственный 401: ответ из исключения не
+        // выставляет XSRF-TOKEN cookie (см. routes/api.php).
         $user = $request->user();
+
+        if (! $user instanceof User) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
 
         return response()->json(['user' => ['name' => $user->name]]);
     }

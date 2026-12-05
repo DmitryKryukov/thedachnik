@@ -173,3 +173,23 @@ test('sync failures are dispatched to onSyncError listeners', async () => {
   assert.equal(failures.length, 1);
   assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
 });
+
+test('протухшая CSRF-кука (419) догружается и запрос повторяется', async () => {
+  const failures: unknown[] = [];
+  const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
+    { status: 200, body: v4({}) },
+    { status: 419 },
+    { status: 204 },
+    { status: 200, body: v4({}) },
+  ]);
+  await loadBoard();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const unsubscribe = onSyncError((error) => failures.push(error));
+  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  unsubscribe();
+  // GET доски, PUT (419), GET /api/csrf за свежей кукой и повторный PUT.
+  assert.deepEqual(calls.map((call) => call.method), ['GET', 'PUT', 'GET', 'PUT']);
+  assert.ok(calls[2].url.endsWith('/api/csrf'));
+  assert.equal(failures.length, 0);
+});
