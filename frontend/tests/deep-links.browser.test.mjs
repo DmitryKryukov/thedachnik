@@ -170,6 +170,79 @@ test('неизвестная задача и чужая доска: красны
   await page.locator('.toast--error', { hasText: 'Доска не найдена' }).waitFor();
 });
 
+// Первый вход нового пользователя: адрес прошлой сессии не рождает ложного
+// тоста «Доска не найдена». У нового аккаунта ключи выдаются сервером после
+// первого сохранения, и его дефолтная доска «Задачи» — это тот же адрес
+// /ZAD-1-zadachi: раньше роутер успевал объявить его «не найденным» и
+// сбрасывал в корень, создавая ощущение, будто досок ZAD-1-zadachi несколько.
+test('первый вход нового пользователя: адрес прошлой сессии без тостов (AC-006)', async (t) => {
+  const page = await setup(t);
+  await serverBoard(page);
+
+  // Выход и регистрация нового пользователя прямо на адресе доски прошлой
+  // сессии — экран авторизации живёт на том же URL (спецификация §7, задача 16).
+  await page.evaluate(async () => {
+    const token = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1];
+    await fetch('/api/logout', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-XSRF-TOKEN': token ? decodeURIComponent(token) : '', Accept: 'application/json' },
+    });
+  });
+  await page.goto(address(page, 'ZAD-1-zadachi'), { waitUntil: 'domcontentloaded' });
+  await page.locator('.auth').waitFor();
+  // Каждый показанный тост пишется в журнал — ловим и мимолётные.
+  await page.evaluate(() => {
+    const seen = [];
+    new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          const toast = node.classList?.contains('toast') ? node : node.querySelector?.('.toast');
+          if (toast) seen.push(toast.textContent);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    window.__seenToasts = seen;
+  });
+  await page.locator('.auth__toggle').click();
+  // Шаг — карусель: поле берём только из активного шага, иначе во время
+  // перехода можно нацелиться на сворачивающееся поле другого шага. Имя —
+  // с суффиксом: тестовый бэкенд может быть уже знаком с прошлым прогоном.
+  const user = `Первый Вход QA ${Date.now().toString(36)}`;
+  const nameField = page.locator('.auth-step--active input');
+  await nameField.waitFor();
+  await nameField.fill(user);
+  await page.getByRole('button', { name: 'Далее' }).click();
+  const codeField = page.locator('.auth-step--active input');
+  await codeField.waitFor();
+  await codeField.fill('первый-вход');
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  // Либо приложение загрузилось, либо форма объяснила ошибку — второе
+  // перечисляем в тексте падения, а не таймаутом без причин.
+  const outcome = await page.locator('.main-header').or(page.locator('.auth-field__error')).first().waitFor({ timeout: 20000 }).then(() => 'ok').catch(() => 'timeout');
+  if (outcome === 'timeout') throw new Error('после регистрации не показался ни экран приложения, ни ошибка формы');
+  const formError = await page.locator('.auth-field__error').allInnerTexts();
+  assert.deepEqual(formError, [], 'регистрация прошла без ошибок формы');
+
+  // Ключи своему борду сервер выдаёт после первого сохранения: всё это время
+  // ни одного тоста — и когда ключи придут, /ZAD-1-zadachi открывает свою же
+  // доску, а не «не найдено».
+  await page.waitForTimeout(4000);
+  const seen = await page.evaluate(() => window.__seenToasts ?? []);
+  assert.ok(!seen.some((text) => String(text).includes('Доска не найдена')),
+    `нет ложного тоста «Доска не найдена» (показано: ${JSON.stringify(seen)})`);
+  assert.ok(page.url().endsWith('/ZAD-1-zadachi'), `адрес сохранён, а не сброшен: ${page.url()}`);
+  await page.locator('.board-select__trigger-label', { hasText: 'Задачи' }).waitFor();
+
+  // Перезагрузка: сервер уже подтвердил документ — адрес остаётся прежним.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.main-header').waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.toast--error', { hasText: 'Доска не найдена' }).count(), 0,
+    'тостов нет и после перезагрузки');
+  assert.ok(page.url().endsWith('/ZAD-1-zadachi'), `адрес сохранён после перезагрузки: ${page.url()}`);
+});
+
 test('deep link заархивированной задачи: доска и тост про архив', async (t) => {
   const page = await setup(t);
   const board = await serverBoard(page);

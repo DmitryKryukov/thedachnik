@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyDocumentKeys, BOARD_STORAGE_KEY, getRegistry, loadBoard, onSyncError, resetBoardLoad, saveBoard } from '../src/utils/boardRepository';
+import {
+  applyDocumentKeys,
+  BOARD_STORAGE_KEY,
+  getRegistry,
+  isDocumentConfirmed,
+  loadBoard,
+  onDocumentConfirmed,
+  onSyncError,
+  resetBoardLoad,
+  saveBoard,
+} from '../src/utils/boardRepository';
 import type { BoardState } from '../src/domain/board/types';
 import { TaskStatus, type ITask } from '../src/types/task';
 
@@ -213,6 +223,37 @@ test('протухшая CSRF-кука (419) догружается и запр�
   assert.deepEqual(calls.map((call) => call.method), ['GET', 'PUT', 'GET', 'PUT']);
   assert.ok(calls[2].url.endsWith('/api/csrf'));
   assert.equal(failures.length, 0);
+});
+
+// Первый вход нового пользователя: сервер подтверждает пустой реестр, но не
+// ключи — локальная заглушка подтверждением не считается, «не найдено»
+// молчит до выдачи ключей. Эхо PUT с ключами подтверждает документ (AC-006).
+test('пустой сервер не подтверждает заглушку, эхо PUT подтверждает документ', async () => {
+  const empty = { version: 5, activeBoardId: '', boards: [] };
+  const withKeys = {
+    version: 5,
+    activeBoardId: 'legacy',
+    boards: [{
+      id: 'legacy', name: 'Задачи', code: 'ZAD', number: 1, key: 'ZAD-1',
+      tracks: [], tasks: [], tags: [], types: [], assignees: [], selections: [],
+    }],
+  };
+  const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
+    { status: 200, body: empty },
+    { status: 200, body: withKeys },
+  ]);
+  const result = await loadBoard();
+  assert.equal(result.serverSynced, false);
+  assert.equal(isDocumentConfirmed(), false, 'заглушка нового аккаунта не подтверждена');
+
+  const confirmed: boolean[] = [];
+  const unsubscribe = onDocumentConfirmed(() => confirmed.push(isDocumentConfirmed()));
+  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  unsubscribe();
+  assert.deepEqual(confirmed, [true], 'эхо PUT подтверждает документ ровно один раз');
+  assert.equal(isDocumentConfirmed(), true);
+  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
 });
 
 // Ключи deep links: ответ PUT (200 + документ) назначает их только что

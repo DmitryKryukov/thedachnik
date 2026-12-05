@@ -4,8 +4,10 @@ import type { BoardOperation, BoardState, BoardUpdate, SelectionData } from '../
 import {
   getDocumentKeys,
   getRegistry,
+  isDocumentConfirmed,
   loadBoard,
   mutateRegistry,
+  onDocumentConfirmed,
   onDocumentKeys,
   onRegistryPatched,
   onSyncError,
@@ -80,6 +82,9 @@ export function useBoard() {
       setHistory(next);
       // Вид активной доски (выборка) восстанавливается из dk_board_view.
       setActiveSelectionIdState(loadBoardView(result.registry.activeBoardId).selectionId ?? '');
+      // Подтверждённость на момент завершения загрузки; дальше её дополняет
+      // подписка onDocumentConfirmed (эхо PUT).
+      setServerSynced(isDocumentConfirmed());
       if (result.error) setStorageError(result.error);
     });
     return () => {
@@ -91,6 +96,16 @@ export function useBoard() {
   // ошибка — отдельное значение, чтобы тост и баннер срабатывали снова.
   useEffect(
     () => onSyncError((error) => setStorageError(error)),
+    [],
+  );
+
+  // Сервер подтвердил текущий документ (AC-006): только после этого deep
+  // links имеют право решать «не найдено». Подтверждение приходит не только
+  // загрузкой — эхо PUT подтверждает только что выданные ключи, поэтому
+  // значение живое, а не из результата загрузки.
+  const [serverSynced, setServerSynced] = useState(false);
+  useEffect(
+    () => onDocumentConfirmed(() => setServerSynced(isDocumentConfirmed())),
     [],
   );
 
@@ -342,9 +357,10 @@ export function useBoard() {
 
   return { state: history.board, read, execute, undo, redo, storageError,
     loading: loaded === null,
-    // Документ с сервера авторитетен: только в этом режиме deep links имеют
-    // право решать «не найдено» (AC-006), в офлайне они молчат.
-    serverSynced: loaded?.serverSynced ?? false,
+    // Документ подтверждён сервером: только в этом режиме deep links имеют
+    // право решать «не найдено» (AC-006), в офлайне и на заглушке нового
+    // аккаунта они молчат.
+    serverSynced,
     keys,
     registry,
     boards: registry.boards,

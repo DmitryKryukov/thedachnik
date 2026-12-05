@@ -126,15 +126,20 @@ export function useTaskRoute(
   // Шаг «адрес → состояние»: deep link резолвится только по ключам (и по
   // слагу выборки — у выборки нет ключа); слаги канонизируются тихо через
   // replace. «Не найдено» объявляется лишь когда сервер подтвердил документ
-  // (AC-006), поэтому на медленной сети и в офлайне ложных тостов нет.
-  const applyUrl = (pathname: string, parsed: DeepLink) => {
+  // (AC-006), поэтому на медленной сети, в офлайне и на первом входе нового
+  // пользователя (у его только что созданной доски ключи ещё не выданы)
+  // ложных тостов нет. Возвращаемое значение — «адрес решён»: пока ключ
+  // может появиться в ближайшем ответе, резолв откладывается и повторяется
+  // после прихода ключей — так /ZAD-1-… нового аккаунта не шлёпается в
+  // «не найдено», а открывает свою же доску.
+  const applyUrl = (pathname: string, parsed: DeepLink): boolean => {
     const activeBoard = activeBoardEntry();
 
     if (parsed.kind === 'root') {
       // Корень превращается в адрес активной доски, как только есть ключ.
       const path = stateAddress(activeBoard);
       if (path) navigate(path, { replace: true });
-      return;
+      return true;
     }
 
     const boardEntry = parsed.kind === 'invalid'
@@ -142,10 +147,10 @@ export function useTaskRoute(
       : board.keys.boardByKey.get(parsed.board.key);
 
     if (!boardEntry) {
-      if (!board.serverSynced) return;
+      if (!board.serverSynced) return false;
       showToast(t('toast.boardNotFound'), { kind: 'error' });
       navigate(stateAddress(activeBoard) ?? '/', { replace: true });
-      return;
+      return true;
     }
 
     // Задача/выборка лежит не на активной доске: показываем её доску
@@ -158,10 +163,10 @@ export function useTaskRoute(
       : (parsed.kind === 'task' ? parsed.selection : null);
     const selectionEntry = findSelection(boardEntry, selectionSegment);
     if (selectionSegment && !selectionEntry) {
-      if (!board.serverSynced) return;
+      if (!board.serverSynced) return false;
       showToast(t('toast.selectionNotFound'), { kind: 'error' });
       navigate(boardAddress(boardEntry) ?? '/', { replace: true });
-      return;
+      return true;
     }
 
     // Синхронизация вида: слаг выборки в адресе (список или задача внутри
@@ -184,22 +189,22 @@ export function useTaskRoute(
         openTaskIdRef.current = null;
         dialogsRef.current.closeTaskSilently();
       }
-      return;
+      return true;
     }
 
     const found = board.keys.taskByKey.get(parsed.task.key);
     const task = found && found.boardId === boardEntry.id ? found.task : null;
     if (!task) {
-      if (!board.serverSynced) return;
+      if (!board.serverSynced) return false;
       showToast(t('toast.taskNotFound'), { kind: 'error' });
       navigate(selectionEntry ? selectionPathOf(boardEntry, selectionEntry) ?? boardPath : boardPath, { replace: true });
-      return;
+      return true;
     }
 
     if (task.archived) {
       showToast(t('toast.taskArchivedLink'), { kind: 'error' });
       navigate(selectionEntry ? selectionPathOf(boardEntry, selectionEntry) ?? boardPath : boardPath, { replace: true });
-      return;
+      return true;
     }
 
     const taskPath = taskPathOf(boardEntry, { title: task.title, key: board.keys.taskKeyById.get(task.id) ?? task.key },
@@ -214,6 +219,7 @@ export function useTaskRoute(
       instantUsedRef.current = true;
       dialogsRef.current?.openTaskFromRoute(task.id, instant);
     }
+    return true;
   };
 
   // Шаг «состояние → адрес»: адрес догоняет то, что сделало приложение
@@ -268,9 +274,14 @@ export function useTaskRoute(
     // прочие обновления — состояние догоняет адрес правками replace (ключи
     // из PUT, переименования, смена вида выборки, создание и удаление досок).
     if (appliedUrlRef.current !== pathname) {
-      appliedUrlRef.current = pathname;
-      applyUrl(pathname, parsed);
-      return;
+      // Нерешённый адрес (ключ неизвестен, а документ ещё не подтверждён)
+      // не «съедается»: резолв повторится следующим эффектом после прихода
+      // ключей или подтверждения документа (AC-006). До тех пор он не мешает
+      // шагу «состояние → адрес»: на пустом аккаунте у состояния ещё нет
+      // адреса (ключи не выданы), а офлайн-кэш продолжает держать адрес
+      // за видом, как и прежде.
+      appliedUrlRef.current = applyUrl(pathname, parsed) ? pathname : null;
+      if (appliedUrlRef.current === pathname) return;
     }
     applyState(parsed);
     // Намеренно без списка зависимостей: шаг сравнивает прошлые значения сам,

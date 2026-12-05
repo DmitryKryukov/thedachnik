@@ -26,9 +26,12 @@ export interface BoardLoadResult {
   error?: unknown;
   migrated: boolean;
   /**
-   * Сервер ответил и документ авторитетен. Пока false (сервер недоступен,
-   * работаем из кэша) deep links не решают «не найдено» — иначе ложный тост
-   * появится и на медленной сети, и в офлайне.
+   * Сервер подтвердил текущий документ (GET с содержимым или успешный PUT).
+   * Пока false (сервер недоступен или реестр — локальная заглушка пустого
+   * аккаунта) deep links не решают «не найдено» — иначе ложный тост появится
+   * и на медленной сети, и на первом входе нового пользователя, чьи ключи
+   * сервер ещё не выдал. Состояние живёт в isDocumentConfirmed() — оно
+   * обновляется и после загрузки (эхо PUT).
    */
   serverSynced: boolean;
 }
@@ -120,6 +123,34 @@ export function onDocumentKeys(listener: () => void): () => void {
   return () => {
     documentKeyListeners.delete(listener);
   };
+}
+
+// Сервер подтвердил текущий документ (ответ GET с содержимым или успешный
+// PUT): доски и их ключи существуют на сервере. Локальная заглушка пустого
+// аккаунта и офлайн-кэш подтверждения не имеют — их ключи могут появиться
+// в ближайшем ответе (новый аккаунт получает ключ доски первым же
+// сохранением), поэтому deep links не решают «не найдено» по незнакомым
+// ключам, пока подтверждения нет (AC-006).
+let documentConfirmed = false;
+const documentConfirmedListeners = new Set<() => void>();
+
+/** Документ подтверждён сервером (только чтение снаружи). */
+export function isDocumentConfirmed(): boolean {
+  return documentConfirmed;
+}
+
+/** Подписка на смену подтверждённости документа. */
+export function onDocumentConfirmed(listener: () => void): () => void {
+  documentConfirmedListeners.add(listener);
+  return () => {
+    documentConfirmedListeners.delete(listener);
+  };
+}
+
+function setDocumentConfirmed(confirmed: boolean): void {
+  if (documentConfirmed === confirmed) return;
+  documentConfirmed = confirmed;
+  documentConfirmedListeners.forEach((listener) => listener());
 }
 
 /** Добавить ключи к известным: прежние значения не удаляются. */
@@ -216,7 +247,7 @@ export function applyDocumentKeys(document: unknown): RegistryData {
   return patched;
 }
 
-function pushRegistry(registry: RegistryData, keepalive = false): Promise<void> {
+function pushRegistry(registry: RegistryData, keepalive = false): Promise<boolean> {
   // Телом PUT должен быть сам документ (а не строка) — иначе request()
   // закодирует его вторым слоем JSON.
   return apiPut('/board', encodeRegistryDocument(registry), keepalive)
@@ -224,14 +255,18 @@ function pushRegistry(registry: RegistryData, keepalive = false): Promise<void> 
       // PUT отвечает 200 с актуальным документом: сервер назначает ключи
       // deep links только что созданным строкам, и клиент обязан их принять.
       applyDocumentKeys(document);
-      return undefined;
+      // Документ подтверждён: все строки известны серверу и имеют ключи —
+      // «не найдено» получает право прозвучать (AC-006).
+      setDocumentConfirmed(true);
+      return true;
     })
     .catch((error: unknown) => {
       // 401 = сессия истекла: о ней централизованно сообщает api.ts → экран
       // входа. Ошибка доски здесь только дублировала бы ситуацию тостом
       // «изменения могут не сохраниться», остающимся висеть на логине.
-      if (error instanceof ApiError && error.status === 401) return;
+      if (error instanceof ApiError && error.status === 401) return false;
       dispatchSyncError(error);
+      return false;
     });
 }
 
@@ -402,6 +437,7 @@ export function resetBoardLoad(): void {
   loadState = null;
   currentRegistry = emptyRegistry();
   documentKeys = { boards: new Map(), tasks: new Map() };
+  setDocumentConfirmed(false);
 }
 
 export function loadBoard(): Promise<BoardLoadResult> {
@@ -415,6 +451,9 @@ export function loadBoard(): Promise<BoardLoadResult> {
 async function performLoad(user: string | null): Promise<BoardLoadResult> {
   const userName = user;
   const scopedKey = userName ? boardCacheKey(userName) : null;
+  // Каждая загрузка решает подтверждённость заново: прежний ответ сервера
+  // ничего не говорит о документе следующей сессии или другого пользователя.
+  setDocumentConfirmed(false);
 
   let serverDocument: Record<string, unknown>;
   try {
@@ -441,6 +480,10 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
   const decoded = decodeRegistryDocument(serverDocument);
   if (!decoded.ok || !decoded.registry) return failed(scopedKey ?? BOARD_STORAGE_KEY, decoded.issues);
 
+  // Сервер прислал содержимое (бэкфилл ключей выполняется до ответа, у строк
+  // уже есть коды/ключи) — такой документ подтверждён.
+  if (decoded.registry.boards.length) setDocumentConfirmed(true);
+
   // Сервер без досок и без локального снимка → дефолтная доска «Задачи» с
   // базовыми словарями (прежнее поведение emptyBoard() в контракте v4).
   const seeded = decoded.registry.boards.length ? decoded.registry : emptyRegistry();
@@ -455,15 +498,17 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
       await pushRegistry(local.registry);
       const patched = getRegistry();
       const saved = writeRegistryCache(scopedKey, patched);
-      if (!saved.ok) return toResult(patched, saved.error, !local.fromScoped, true);
-      return toResult(patched, undefined, !local.fromScoped, true);
+      if (!saved.ok) return toResult(patched, saved.error, !local.fromScoped, isDocumentConfirmed());
+      return toResult(patched, undefined, !local.fromScoped, isDocumentConfirmed());
     }
   }
 
-  // Сервер выигрывает: кэш перезаписывается серверным снимком.
+  // Сервер выигрывает: кэш перезаписывается серверным снимком. У локальной
+  // заглушки пустого аккаунта подтверждения нет: сервер её ещё не видел и
+  // ключи доске не выдавал — тосты «не найдено» молчат до первого PUT (AC-006).
   const saved = writeRegistryCache(scopedKey, seeded);
-  if (!saved.ok) return toResult(seeded, saved.error, false, true);
-  return toResult(seeded, undefined, false, true);
+  if (!saved.ok) return toResult(seeded, saved.error, false, isDocumentConfirmed());
+  return toResult(seeded, undefined, false, isDocumentConfirmed());
 }
 
 /** Сохранение правок содержимого активной доски (кэш + отложенная синхронизация). */
