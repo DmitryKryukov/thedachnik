@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, assigneeSectionKey } from './helpers/browser.mjs';
-
-// Разрез — вид доски (dk_board_view): в тесте одна доска, берём её запись.
-async function readBoardCut(page) {
-  return page.evaluate(() => {
-    const map = JSON.parse(localStorage.getItem('dk_board_view') ?? '{}');
-    return Object.values(map)[0]?.cut ?? null;
-  });
-}
+import { createBrowserFixture, assigneeSectionKey, readStoredCut } from './helpers/browser.mjs';
 
 const { setup: createPage } = createBrowserFixture({
   motion: true, tracks: [{ id: 'A', name: 'A' }],
@@ -134,7 +126,7 @@ test('board switches on the next frame without fading, blur, movement or input b
   }
   await rendered(page, 'track');
   await aligned(page);
-  assert.equal(await page.evaluate(() => readBoardCut(page)), 'track');
+  assert.equal(await readStoredCut(page), 'track');
   await page.locator('[data-track-id="A"] [data-task-id="task"]').click();
   await page.locator('.modal-wrapper--open .task-modal').waitFor();
 });

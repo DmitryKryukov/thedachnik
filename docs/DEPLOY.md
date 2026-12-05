@@ -55,12 +55,39 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
 
 Скрипт: собирает SPA локально (`npm ci && npm run build` из `frontend` → `backend/public/app`), rsync-ит бэкенд на сервер (без `vendor/`, `.env` и локальных баз), на месте ставит композер-зависимости, гоняет миграции и пересобирает кэши. Пользователь деплоя должен уметь `sudo chown` для `storage/` и `bootstrap/cache/`.
 
+### Деплой без SSH (через панель хостинга)
+
+Если SSH/FTP закрыты (рег.ру, ISPmanager), всё то же самое делается через панель:
+
+1. Локально собрать SPA (`npm run build`) и упаковать `backend/` в архив
+   с исключениями `deploy.sh` (без `vendor/`, `.env`, логов и кэшей), положив
+   внутрь `backend/public/app`.
+2. «Менеджер файлов» → «Ещё» → «Загрузить» (архив в домашний каталог), затем
+   «Shell-клиент»: `cp -a` текущего каталога приложения в бэкап, `tar xzf
+   <архив> -C <каталог> --strip-components=1`.
+3. В шелле тем же порядком, что и `deploy.sh`: `php artisan migrate --force`,
+   `optimize:clear`, `config:cache`, `route:cache`, `view:cache`
+   (CLI PHP 8.3 здесь — `/opt/php/8.3/bin/php`).
+
 ## Что важно знать
+
+- **`public/index.php` на сервере начинается со строки shebang**
+  (`#!/.../php-cgi-wrap`): хостинг исполняет index.php как CGI-скрипт через
+  собственный враппер `php-cgi-wrap` в корне приложения (кладёт PHP 8.3 и
+  снимает `cgi.force_redirect`). Свежая сборка из репозитория этой строки не
+  содержит — после каждого обновления `public/index.php` строку надо
+  восстанавливать (иначе сайт отдаёт 500 «End of script output before
+  headers», при этом artisan и лог молчат). `php-cgi-wrap` и сам shebang —
+  серверная специфика, их деплой-скрипт не трогает.
 
 - **Регистрация открыта** (как в приложении). Закрыть на время — в nginx:
   `location = /api/register { return 403; }`
 - **Бэкапы:** `mysqldump thedachnik | gzip > ~/backups/thedachnik-$(date +%F).sql.gz` по cron.
 - **Логи:** `/var/www/thedachnik/storage/logs/laravel.log`.
 - **Кэш конфига:** после любых правок `.env` на сервере — `php artisan config:cache`.
+- **Устаревший `bootstrap/cache/*.php`** (packages/services/routes) от прошлых
+  деплоев валит и artisan, и веб ещё до старта приложения («Class …
+  ServiceProvider not found»). Если в логе такая ошибка — `rm -f
+  bootstrap/cache/*.php` и пересоздать кэши.
 - **Один origin:** фронт раздаётся тем же Nginx из `public/app`, API — `/api/*`. Никаких отдельных доменов для фронта не нужно.
 - **Docker** — альтернатива, если привычнее: контейнеры nginx + php-fpm + mysql с тем же `nginx.conf`; приложение контейнеризации не требует.

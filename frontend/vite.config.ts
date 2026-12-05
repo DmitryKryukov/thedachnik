@@ -6,9 +6,12 @@ import react from '@vitejs/plugin-react';
 // пути (включая / и /notifications): база должна быть абсолютной, иначе
 // относительные ./assets резолвятся от адреса страницы и промахиваются мимо
 // /app/assets. В dev база относительная — Vite отдаёт приложение от корня.
+// Подпуть развёртывания (например /thedachnik на общем хостинге) задаётся
+// VITE_BASE=/thedachnik/app/ npm run build — вместе с VITE_API_BASE=/thedachnik/api
+// (см. docs/DEPLOY.md), дефолты оставляют деплой в корень домена.
 export default defineConfig(({ command }) => ({
   plugins: [react()],
-  base: command === 'build' ? '/app/' : './',
+  base: process.env.VITE_BASE ?? (command === 'build' ? '/app/' : './'),
   build: {
     outDir: '../backend/public/app',
     emptyOutDir: true,

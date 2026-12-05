@@ -238,8 +238,32 @@ export async function writeStoredBoard(page, patch) {
   }, document);
 }
 
+/** Активный разрез из карты вида dk_board_view (null — ничего не сохранено). */
+export async function readStoredCut(page) {
+  return page.evaluate(() => {
+    try {
+      const raw = localStorage.getItem('dk_board_view');
+      if (raw) {
+        const map = JSON.parse(raw);
+        const user = JSON.parse(localStorage.getItem('dk_user') ?? '{"name":"Browser QA"}');
+        let activeId = null;
+        const boardRaw = localStorage.getItem(`dk_board:${user.name}`) ?? localStorage.getItem('dk_board');
+        if (boardRaw) {
+          const parsed = JSON.parse(boardRaw);
+          if (parsed && typeof parsed === 'object' && typeof parsed.activeBoardId === 'string') {
+            activeId = parsed.activeBoardId;
+          }
+        }
+        const entry = (activeId && map[activeId]) || Object.values(map)[0];
+        if (entry && typeof entry.cut === 'string') return entry.cut;
+      }
+    } catch { /* повреждённая карта — legacy-фолбэк ниже */ }
+    return localStorage.getItem('dk_cut');
+  });
+}
+
 export async function sectionSelector(page, value) {
-  const cut = await page.evaluate(() => localStorage.getItem('dk_cut') ?? 'track');
+  const cut = await readStoredCut(page) ?? 'track';
   if (value === 'none') return `[data-section-id=${JSON.stringify(EMPTY_SECTION_KEY)}]`;
   if (cut === 'tag') return `[data-section-id=${JSON.stringify(tagSectionKey(value))}]`;
   if (cut === 'type') return `[data-section-id=${JSON.stringify(typeSectionKey(value))}]`;

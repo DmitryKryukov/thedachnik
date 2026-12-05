@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard, writeStoredBoard, sectionSelector, tagSectionKey, storedAssigneeNames, runTaskEdit } from './helpers/browser.mjs';
-
-// Разрез — вид доски (dk_board_view): в тесте одна доска, берём её запись.
-async function readBoardCut(page) {
-  return page.evaluate(() => {
-    const map = JSON.parse(localStorage.getItem('dk_board_view') ?? '{}');
-    return Object.values(map)[0]?.cut ?? null;
-  });
-}
+import { createBrowserFixture, readStoredBoard, writeStoredBoard, readStoredCut, sectionSelector, tagSectionKey, storedAssigneeNames, runTaskEdit } from './helpers/browser.mjs';
 
 function task(id, fields = {}) {
   return { id, title: id, trackId: 'A', description: '', status: 'Open', createdAt: '2026-10-22T00:00:00Z', ...fields };
@@ -135,7 +127,7 @@ test('бросок на секцию, где задача уже есть, то�
 test('чипы применяют разрез сразу, персистятся и не создают undo; Shift+C циклит разрезы', async (t) => {
   const page = await setup(t);
   await switchCut(page, 'Исполнители');
-  assert.equal(await page.evaluate(() => readBoardCut(page)), 'assignee');
+  assert.equal(await readStoredCut(page), 'assignee');
   assert.ok(await page.locator('[data-section-id="assignee:asya"]').count());
 
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -144,15 +136,15 @@ test('чипы применяют разрез сразу, персистятс�
   await page.keyboard.press('Shift+KeyC');
   // Цикл следует порядку чипов (треки → теги → типы → исполнители):
   // из «Исполнителей» возвращаемся к «Трекам».
-  assert.equal(await page.evaluate(() => readBoardCut(page)), 'track');
+  assert.equal(await readStoredCut(page), 'track');
   await page.locator('[data-track-id="A"] [data-task-id]').first().waitFor();
   await page.keyboard.press('Shift+KeyC');
-  assert.equal(await page.evaluate(() => readBoardCut(page)), 'tag');
+  assert.equal(await readStoredCut(page), 'tag');
   await page.locator('[data-section-id]').first().waitFor();
   await page.keyboard.press('Shift+KeyC');
   // Разрез по типам: «Без типа» — постоянная первая секция (тип опционален).
   await page.locator('[data-section-id="empty:"]').waitFor();
-  assert.equal(await page.evaluate(() => readBoardCut(page)), 'type');
+  assert.equal(await readStoredCut(page), 'type');
 });
 
 test('разрез по тегам: склейка по регистру, «Без тегов» всегда первая', async (t) => {
@@ -169,7 +161,7 @@ test('разрез по тегам: склейка по регистру, «Бе
 test('выключенный свитч хоткеев глушит Shift+C', async (t) => {
   const page = await setup(t, { settings: { dk_hotkeys_enabled: false } });
   await page.keyboard.press('Shift+KeyC');
-  assert.equal(await page.evaluate(() => readBoardCut(page)), null);
+  assert.equal(await readStoredCut(page), null);
   await page.locator('[data-track-id="A"] [data-task-id]').first().waitFor();
 });
 

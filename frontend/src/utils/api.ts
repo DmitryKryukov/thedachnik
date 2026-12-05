@@ -2,7 +2,9 @@
 // валидации приходят кодами (name_taken, invalid_credentials, …) в
 // пофилдовых списках — перевод выполняет i18n фронтенда.
 
-const API_BASE = '/api';
+// Подпуть API задаётся сборкой (VITE_API_BASE=/thedachnik/api на общем
+// хостинге); дефолт — деплой в корень домена, как в dev-прокси.
+const API_BASE = import.meta.env.VITE_API_BASE ?? '/api';
 const CSRF_COOKIE = 'XSRF-TOKEN';
 
 export type ApiFieldErrors = Record<string, string[]>;
