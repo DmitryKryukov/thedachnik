@@ -36,6 +36,15 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
       const next = { x: option.offsetLeft, y: option.offsetTop, width: option.offsetWidth, height: option.offsetHeight };
       setIndicator((prev) => prev && prev.x === next.x && prev.y === next.y &&
         prev.width === next.width && prev.height === next.height ? prev : next);
+      // Активный чип доскролливается в зону видимости: группа чипов может
+      // скроллиться горизонтально (без видимой полосы), и выбранный разрез
+      // обязан оставаться видимым. Прокрутка только если чип за краем.
+      const pad = 4;
+      if (next.x - pad < root.scrollLeft) {
+        root.scrollLeft = Math.max(0, next.x - pad);
+      } else if (next.x + next.width + pad > root.scrollLeft + root.clientWidth) {
+        root.scrollLeft = next.x + next.width + pad - root.clientWidth;
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);

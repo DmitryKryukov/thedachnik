@@ -47,9 +47,10 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('shared indicator moves between chips and follows wrapped layout and translated widths', async (t) => {
+test('shared indicator moves between chips; one-line cut row scrolls instead of wrapping', async (t) => {
   const page = await setup(t);
   await aligned(page);
+  const wideHeight = await page.locator('.segmented-control').evaluate((el) => el.offsetHeight);
   const initialX = await page.locator('.segmented-control__indicator').evaluate((el) => el.getBoundingClientRect().x);
   await option(page, 'assignee').click();
   const moving = await page.locator('.segmented-control').evaluate((el) => {
@@ -63,8 +64,32 @@ test('shared indicator moves between chips and follows wrapped layout and transl
   await aligned(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await aligned(page);
-  const rects = await page.locator('.segmented-control__option').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
-  assert.ok(Math.max(...rects) > Math.min(...rects), 'chips wrap at narrow widths');
+  const narrow = await page.locator('.segmented-control').evaluate((el) => {
+    const rows = [...el.querySelectorAll('.segmented-control__option')]
+      .map((chip) => Math.round(chip.getBoundingClientRect().y));
+    return {
+      rows: new Set(rows).size,
+      overflows: el.scrollWidth > el.clientWidth,
+      scrollbar: getComputedStyle(el).scrollbarWidth,
+      gutter: el.offsetHeight - el.clientHeight,
+      height: el.offsetHeight,
+    };
+  });
+  assert.equal(narrow.rows, 1, 'chips stay in one line at narrow widths');
+  assert.equal(narrow.height, wideHeight, 'cut row height does not grow');
+  assert.ok(narrow.overflows, 'overflowing chips scroll horizontally');
+  assert.equal(narrow.scrollbar, 'none', 'scrollbar is styled away');
+  assert.equal(narrow.gutter, 0, 'no visible scrollbar gutter');
+  // Активный разрез доскролливается в зону видимости даже при смене чипа
+  // «вслепую» (клик по скрытому радио, без автоскролла Playwright'а).
+  await page.evaluate(() => { document.querySelector('.segmented-control input[value="tag"]').click(); });
+  await aligned(page);
+  const inView = await page.locator('.segmented-control').evaluate((el) => {
+    const chip = el.querySelector('input:checked').parentElement.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return chip.left >= box.left - 1 && chip.right <= box.right + 1;
+  });
+  assert.ok(inView, 'active chip is scrolled into view');
   await page.screenshot({ path: '/tmp/oc-segmented-mobile.png' });
   await page.evaluate(() => { localStorage.setItem('dk_lang', 'en'); });
   await page.reload({ waitUntil: 'domcontentloaded' });

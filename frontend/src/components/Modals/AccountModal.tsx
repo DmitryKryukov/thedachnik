@@ -35,6 +35,9 @@ const EMOTION_LABEL_KEYS: Record<AvatarEmotion, TranslationKey> = {
   smug: 'account.emotionSmug',
 };
 
+/** Маска пароля в поле модалки аккаунта (unreadable по определению bcrypt). */
+const CODE_MASK = '••••••••';
+
 interface AccountModalProps {
   open: boolean;
   userName: string;
@@ -48,11 +51,17 @@ interface AccountModalProps {
 
 // Модалка «Управление аккаунтом»: этажи по раскладке справочника горячих
 // клавиш. Первый этаж — поля (имя без лейбла по макету, плейсхолдер «Ваше
-// имя», и маскированное поле кода входа — как на экране входа); второй —
+// имя», и маскированное поле пароля — как на экране входа); второй —
 // кастомизация цвета интерфейса
 // и эмоции аватара. Цвет и эмоция применяются сразу при выборе (как тумблеры
-// настроек), «Сохранить» применяет имя и код. Escape закрывает без
+// настроек), «Сохранить» применяет имя и пароль. Escape закрывает без
 // сохранения; Shift+S — сохранить и закрыть, Cmd/Ctrl+Shift+S — без закрытия.
+//
+// Поле пароля всегда выглядит заполненным маской CODE_MASK: текущий пароль
+// не знает ни клиент, ни сервер (только bcrypt), поэтому показать его
+// нельзя. Не тронутая маска — «пароль не меняется»; фокус выделяет маску,
+// чтобы новый пароль набирался целиком; очищенное поле возвращает маску
+// при потере фокуса.
 export function AccountModal({
   open,
   userName,
@@ -66,7 +75,8 @@ export function AccountModal({
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(CODE_MASK);
+  const [codeDirty, setCodeDirty] = useState(false);
   const [codeError, setCodeError] = useState('');
 
   const prevOpenRef = useRef(false);
@@ -78,7 +88,8 @@ export function AccountModal({
     if (open && !prevOpenRef.current) {
       setName(userName);
       setNameError('');
-      setCode('');
+      setCode(CODE_MASK);
+      setCodeDirty(false);
       setCodeError('');
     }
     prevOpenRef.current = open;
@@ -91,8 +102,9 @@ export function AccountModal({
       return false;
     }
     setNameError('');
-    // Пустой код — «не менять»: на сервер уходит только заполненное поле.
-    const nextCode = code.trim();
+    // Не тронутая маска и пустой код — «не менять»: на сервер уходит только
+    // реальный новый пароль.
+    const nextCode = codeDirty ? code.trim() : '';
     setCodeError('');
     try {
       // Сервер проверяет уникальность имени; пофилдовая ошибка прилетает
@@ -174,9 +186,22 @@ export function AccountModal({
                 aria-label={t('auth.codeAria')}
                 autoComplete="off"
                 value={code}
+                onFocus={(event) => {
+                  // Маска выделяется целиком: новый пароль набирается сразу,
+                  // без ручной чистки точек.
+                  if (!codeDirty) event.target.select();
+                }}
                 onChange={(event) => {
                   setCode(event.target.value);
+                  setCodeDirty(true);
                   if (codeError) setCodeError('');
+                }}
+                onBlur={() => {
+                  // Ничего не набрано — возвращаем заполненный вид маской.
+                  if (codeDirty && !code.trim()) {
+                    setCode(CODE_MASK);
+                    setCodeDirty(false);
+                  }
                 }}
               />
             </FormField>
