@@ -84,6 +84,11 @@ export function Header({
   const filterRef = useRef<HTMLDivElement>(null);
   const cutRowRef = useRef<HTMLDivElement>(null);
   const cutWrapRef = useRef<HTMLDivElement>(null);
+  // Память режима «покой ⇄ сдвиг» живёт в рефе: эффект перезапускается при
+  // смене выборки (deps), а замыкание стирает локальные let — из-за этого
+  // обратный сдвиг не считался сменой режима и «полёт» тумблера не
+  // стартовал.
+  const cutModeRef = useRef({ wasTight: false, lastFlipAt: 0 });
 
   // Геометрия панели разрезов: обычно она занимает колонку под поиском, но
   // когда сегментед выборки с вкладками «План»/«Задачи» подходит к ней ближе
@@ -104,8 +109,21 @@ export function Header({
     // «покой ⇄ сдвиг» анимируется всегда — даже если её вызвал ресайз.
     let resizing = false;
     let resizeTimer = 0;
-    let wasTight = false;
-    let lastFlipAt = 0;
+    let flightTimer = 0;
+
+    // «Полёт» тумблера (keyframes на 320ms): класс намеренно снимается по
+    // таймеру — иначе его повторное добавление не перезапускает анимацию,
+    // и смена мест выглядит без провала прозрачности.
+    const startToggleFlight = () => {
+      header.classList.remove('main-header--cut-flight');
+      void header.offsetWidth;
+      header.classList.add('main-header--cut-flight');
+      window.clearTimeout(flightTimer);
+      flightTimer = window.setTimeout(
+        () => header.classList.remove('main-header--cut-flight'),
+        340,
+      );
+    };
 
     const apply = () => {
       const wide = window.matchMedia('(min-width: 1024px)').matches;
@@ -124,10 +142,12 @@ export function Header({
       // вызвал ресайз: места не осталось — панель плавно уезжает вправо,
       // места снова достаточно (ресайз или переход на «Вся доска») — плавно
       // возвращается под поиск.
-      const flipped = tight !== wasTight;
+      const mode = cutModeRef.current;
+      const flipped = tight !== mode.wasTight;
       if (flipped) {
-        wasTight = tight;
-        lastFlipAt = Date.now();
+        mode.wasTight = tight;
+        mode.lastFlipAt = Date.now();
+        startToggleFlight();
       }
       // Мгновенно — только «плавающее» дрожание уже уехавшей вбок панели
       // при ресайзе: пока resize идёт, --cut-left/--cut-width
@@ -135,11 +155,12 @@ export function Header({
       // (320ms — длительность анимации плюс хвост) анимация не гасится,
       // чтобы переход успел доиграть.
       header.classList.toggle('main-header--cut-instant',
-        resizing && !flipped && Date.now() - lastFlipAt > 320);
+        resizing && !flipped && Date.now() - mode.lastFlipAt > 320);
       if (!tight) {
         header.style.removeProperty('--cut-left');
         header.style.removeProperty('--cut-width');
         header.style.removeProperty('--cut-shift');
+        header.style.removeProperty('--toggle-shift');
         return;
       }
       // Система координат — колонка фильтра: слева сразу за рядом выборки
@@ -157,11 +178,17 @@ export function Header({
       // Ширины читаем после записи --cut-width (offsetWidth форсирует
       // пересчёт раскладки с новой шириной панели).
       const set = wrap.querySelector<HTMLElement>('.main-header__cut-set');
-      const toggle = wrap.querySelector<HTMLElement>('.cut-toggle');
-      const shift = set && toggle
-        ? Math.max(width, 160) - set.offsetWidth - toggle.offsetWidth - 8
-        : 0;
+      // Обмен местами: в сдвинутом режиме сегментед занимает правый край
+      // панели (линия аватара), а тумблер «Скрыть выполненные» проезжает под
+      // плашкой сегментеда и встаёт левее её на 8px.
+      // Чипы едут к правому краю панели:
+      const shift = set ? Math.max(width, 160) - set.offsetWidth : 0;
+      // Тумблер смещается влево ровно на ширину чипов + зазор (его слот и так
+      // правый: раскладка в обоих режимах одинакова) — траектория пересекает
+      // чипы, поэтому он идёт под их плашкой.
+      const toggleShift = set ? -(set.offsetWidth + 8) : 0;
       header.style.setProperty('--cut-shift', `${Math.round(Math.max(shift, 0))}px`);
+      header.style.setProperty('--toggle-shift', `${Math.round(toggleShift)}px`);
     };
 
     apply();
@@ -188,6 +215,8 @@ export function Header({
       observer.disconnect();
       window.removeEventListener('resize', onResize);
       window.clearTimeout(resizeTimer);
+      window.clearTimeout(flightTimer);
+      header.classList.remove('main-header--cut-flight');
     };
   }, [board.activeSelectionId, selectionPanelEmpty]);
   return (

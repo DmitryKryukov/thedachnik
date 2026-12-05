@@ -271,9 +271,36 @@
     transition: opacity var(--ease-out-quint) 0.3s;
   }
 
-  .main-header__cut-set {
+  .main-header__cut-set,
+  .cut-toggle {
     transition: none;
   }
+}
+
+// «Полёт» тумблера при обмене местами с сегментедом: пока он проезжает под
+// плашкой (смена режима «покой ⇄ сдвиг»), он слегка уменьшается и тускнеет
+// до 0.62, в конце волны снова полный. Класс на 320ms вешает Header и
+// перезапускает на каждом сдвиге; сама траектория — transition transform
+// на .cut-toggle, scale/opacity живут отдельными свойствами и ему не мешают.
+@keyframes cut-toggle-flight {
+  0% {
+    scale: 1;
+    opacity: 1;
+  }
+
+  45% {
+    scale: 0.92;
+    opacity: 0.62;
+  }
+
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+.main-header--cut-flight .cut-toggle {
+  animation: cut-toggle-flight 0.32s var(--ease-out-quint);
 }
 
 // Пустая доска (нет задач): панелька разрезов (чипы и свитч) прозрачна и
@@ -293,9 +320,13 @@
   // Раскладка чипов одинакова во всех режимах (сдвиг даёт transform ниже) —
   // min-width: 0 позволяет группе сжиматься в узкой панели без переносов.
   min-width: 0;
-  // Плавное смещение вслед за тумблером: --cut-shift пишет Header рядом с
-  // --cut-left/--cut-width; изинг и длительность те же, что у панели —
-  // панель, чипы и тумблер движутся одной волной и вправо, и назад.
+  // Обмен местами с тумблером: чипы едут к правому краю панели (линия
+  // аватара), а тумблер проезжает ПОД этой плашкой — у плашки слой выше.
+  // --cut-shift пишет Header рядом с --cut-left/--cut-width; изинг и
+  // длительность те же, что у панели: всё движется одной волной и вправо,
+  // и назад.
+  position: relative;
+  z-index: 2;
   transform: translateX(var(--cut-shift, 0px));
   transition: transform var(--ease-out-quint) 0.3s;
   flex-wrap: nowrap;
@@ -334,6 +365,12 @@
   border: none;
   border-radius: 6px;
   cursor: pointer;
+  // Под плашкой сегментеда: при сдвиге тумблер проезжает под ней и встаёт
+  // левее чипов на 8px (--toggle-shift пишет Header рядом с --cut-shift).
+  position: relative;
+  z-index: 1;
+  transform: translateX(var(--toggle-shift, 0px));
+  transition: transform var(--ease-out-quint) 0.3s;
 }
 
 .cut-toggle__icon {
