@@ -49,6 +49,50 @@ test('Shift+S в поле имени набирает символ, а не со
   await page.locator('.toast').filter({ hasText: 'Доска создана' }).last().waitFor();
 });
 
+// Shift+S сохраняет любую модалку, когда фокус вне полей ввода — даже на
+// крестике шапки (он вне <form>): хоткей ловит всю верхнюю модалку, а не
+// только её форму.
+test('Shift+S с фокусом на крестике модалки создаёт доску', async (t) => {
+  const page = await setup(t);
+  await openBoardsMenu(page);
+  await page.locator('.board-select__add').click();
+  const modal = page.locator('.modal-wrapper--open').filter({ hasText: 'Новая доска' });
+  await modal.waitFor();
+  const nameInput = modal.locator('input[placeholder="Название доски"]');
+  await nameInput.fill('Из хоткея');
+  await nameInput.press('Shift+Tab');
+  await page.keyboard.press('Shift+KeyS');
+  await page.locator('.toast').filter({ hasText: 'Доска создана' }).last().waitFor();
+});
+
+test('Shift+S с фокусом на крестике модалки создаёт выборку', async (t) => {
+  const page = await setup(t);
+  await page.mouse.move(0, 0);
+  await page.locator('.board-select__segments input[value="selection"]').evaluate((el) => el.parentElement.click());
+  await page.locator('.board-select__popover').waitFor();
+  await page.waitForTimeout(250);
+  await page.getByRole('menuitem', { name: 'Создать выборку' }).click();
+  const modal = page.locator('.modal-wrapper--open');
+  await modal.waitFor();
+  const nameInput = modal.locator('input[placeholder="Название выборки"]');
+  await nameInput.fill('Хоткеем');
+  await nameInput.press('Shift+Tab');
+  await page.keyboard.press('Shift+KeyS');
+  await page.locator('.toast', { hasText: 'Выборка создана' }).last().waitFor();
+});
+
+test('Shift+S с фокусом на крестике модалки создаёт колонку', async (t) => {
+  const page = await setup(t);
+  await page.keyboard.press('Shift+KeyT');
+  const modal = page.locator('.modal-wrapper--open').filter({ hasText: 'Новый трек' });
+  await modal.waitFor();
+  const nameInput = modal.locator('input[placeholder="Название трека"]');
+  await nameInput.fill('Хоткеем');
+  await nameInput.press('Shift+Tab');
+  await page.keyboard.press('Shift+KeyS');
+  await page.locator('.toast', { hasText: 'Трек «Хоткеем» создан' }).last().waitFor();
+});
+
 test('создание доски: пустое имя получает «Новая доска», тост, переключение на новую', async (t) => {
   const page = await setup(t);
   await openBoardsMenu(page);

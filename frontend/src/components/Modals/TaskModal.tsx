@@ -26,7 +26,6 @@ import { TaskAssigneeSelect } from '../TaskAssigneeSelect/TaskAssigneeSelect';
 import { TagInput } from '../TagInput/TagInput';
 import { IconTrash } from '../Icons';
 import { useFormShortcuts } from '../../hooks/useFormShortcuts';
-import { useHotkeys } from '../../hooks/useHotkeys';
 import { useToast } from '../Toast/ToastContext';
 import { useTranslation } from '../../i18n/LangContext';
 import {
@@ -35,7 +34,7 @@ import {
   saveBoardDraft,
 } from '../../utils/boardViewStorage';
 import { startTaskEditorSession, taskEditorReducer, taskEditorDraft, taskEditorCloseAction } from './taskEditorSession';
-import { isTopModal, type ModalCloseReason } from '../ModalShell/modalLayers';
+import type { ModalCloseReason } from '../ModalShell/modalLayers';
 
 const MarkdownEditor = lazy(() => import('../MarkdownEditor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })));
 
@@ -89,7 +88,6 @@ export function TaskModal({
 }: TaskModalProps) {
   const { t } = useTranslation();
   const { showToast } = useToast();
-  const { hotkeysEnabled } = useHotkeys();
   const startSession = () => {
     const persistedDraft = !task && open && saveTaskDraftOnClose ? loadBoardDraft(boardId) : null;
     const persistedTrackId = persistedDraft?.trackId;
@@ -223,34 +221,11 @@ export function TaskModal({
     onClose();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
-
-  const submitRef = useRef(handleSubmit);
-  submitRef.current = handleSubmit;
-  const saveKeepOpenRef = useRef(handleSaveKeepOpen);
-  saveKeepOpenRef.current = handleSaveKeepOpen;
-
-  useEffect(() => {
-    if (!open) return;
-    const handleShortcut = (event: globalThis.KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229) return;
-      if (!hotkeysEnabled || !isTopModal(titleInputRef.current?.closest<HTMLElement>('[data-modal-layer]') ?? null)) return;
-      const isCommand = event.metaKey || event.ctrlKey;
-      if (isCommand && event.shiftKey && event.code === 'KeyS') {
-        event.preventDefault();
-        event.stopPropagation();
-        saveKeepOpenRef.current();
-        return;
-      }
-      if (event.shiftKey && event.code === 'KeyS') {
-        event.preventDefault();
-        event.stopPropagation();
-        submitRef.current();
-      }
-    };
-    document.addEventListener('keydown', handleShortcut, true);
-    return () => document.removeEventListener('keydown', handleShortcut, true);
-  }, [open, hotkeysEnabled]);
+  // Хоткеи сохранения общие с остальными модалками: Shift+S в текстовом поле —
+  // ввод символа, вне полей — сохранить и закрыть; Cmd/Ctrl+Shift+S — сохранить
+  // без закрытия. Глобальный обработчик задачи убран: правила и раньше жили в
+  // useFormShortcuts, а расхождение давало «только задача сохраняется из поля».
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell
@@ -263,10 +238,11 @@ export function TaskModal({
       instant={instant}
     >
       <form
+        ref={formShortcuts.ref}
         className="modal-content task-modal"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        onKeyDown={formShortcuts.onKeyDown}
       >
         <FormField>
           <textarea

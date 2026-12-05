@@ -90,7 +90,7 @@ export function TagEditModal({
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('tagEdit.title')} onClose={onClose} divider className="modal--track">
@@ -98,7 +98,7 @@ export function TagEditModal({
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         {/* Секция 1 — имя и внешний вид тега. */}
         <section className="settings-floor hotkeys-floor--first">

@@ -106,7 +106,7 @@ export function TrackEditModal({
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('trackEdit.title')} onClose={onClose} divider className="modal--track">
@@ -114,7 +114,7 @@ export function TrackEditModal({
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         {/* Секция 1 — имя и внешний вид трека, как в модалке аккаунта. */}
         <section className="settings-floor hotkeys-floor--first">

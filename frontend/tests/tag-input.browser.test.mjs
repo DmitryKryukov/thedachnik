@@ -61,7 +61,7 @@ test('вставка/мобильный input без keydown сразу разб
   await input(page).fill(' alpha, , beta,alpha, gamma');
   assert.deepEqual(await chips(page), ['alpha', 'beta']);
   assert.equal(await input(page).inputValue(), 'gamma');
-  await input(page).press('Shift+KeyS');
+  await input(page).press('Control+Shift+KeyS');
   assert.deepEqual((await readTasks(page))[0].tags, ['alpha', 'beta', 'gamma']);
 });
 
@@ -171,20 +171,32 @@ test('Shift+стрелка выделяет текст, Backspace удаляет
   assert.deepEqual((await readTasks(page))[0].tags, ['alph']);
 });
 
-for (const shortcut of ['Shift+KeyS', 'Control+Shift+KeyS', 'Meta+Shift+KeyS']) {
+// Shift+S в текстовом поле — ввод символа, а не сохранение (заглавные «S»/«Ы»
+// иначе не набрать): сохраняют Cmd/Ctrl+Shift+S без потери фокуса.
+for (const shortcut of ['Control+Shift+KeyS', 'Meta+Shift+KeyS']) {
   test(`${shortcut}: сохраняет новый текст и правку без blur`, async (t) => {
     const page = await setup(t, { tasks: [task(['alpha'])] });
     await openTask(page);
     await input(page).fill('beta');
     await input(page).press(shortcut);
     assert.deepEqual((await readTasks(page))[0].tags, ['alpha', 'beta']);
-    if (shortcut === 'Shift+KeyS') await openTask(page);
     await field(page).getByRole('button', { name: 'alpha', exact: true }).click();
     await input(page).fill('renamed');
     await input(page).press(shortcut);
     assert.deepEqual((await readTasks(page))[0].tags, ['renamed', 'beta']);
   });
 }
+
+test('Shift+S в поле тэгов набирает символ, а не сохраняет задачу', async (t) => {
+  const page = await setup(t, { tasks: [task(['alpha'])] });
+  await openTask(page);
+  await input(page).fill('beta');
+  await input(page).press('Shift+KeyS');
+  // Символ «Ы» (рус) / «S» (англ) уходит в поле; задача не сохраняется.
+  assert.match(await input(page).inputValue(), /beta.$/u, 'символ набран');
+  assert.deepEqual((await readTasks(page))[0].tags, ['alpha'], 'сохранения не было');
+  assert.equal(await modal(page).count(), 1, 'модалка не закрылась');
+});
 
 test('сохранение без закрытия создаёт задачу один раз и обновляет базу сравнения', async (t) => {
   const page = await setup(t);
@@ -239,8 +251,11 @@ test('очистка последнего тэга сохраняется хот
   await openTask(page);
   await field(page).getByRole('button', { name: 'alpha', exact: true }).click();
   await input(page).fill('');
-  await input(page).press('Shift+KeyS');
+  // Хоткей формы из поля: Cmd/Ctrl+Shift+S сохраняет без потери фокуса
+  // (Shift+S в поле — ввод символа).
+  await input(page).press('Control+Shift+KeyS');
   assert.deepEqual((await readTasks(page))[0].tags, []);
+  await modal(page).locator('.modal__close').click();
   await openTask(page);
   assert.deepEqual(await chips(page), []);
 });
@@ -250,7 +265,8 @@ test('ошибка обязательного заголовка не теряе
   await openTask(page);
   await modal(page).locator('textarea').fill('');
   await input(page).fill('beta');
-  await input(page).press('Shift+KeyS');
+  // Пустой заголовок блокирует сохранение: ошибка, но незавершённый тэг жив.
+  await saveButton(page);
   assert.equal(await modal(page).count(), 1);
   assert.deepEqual((await readTasks(page))[0].tags, ['alpha']);
   await modal(page).locator('textarea').fill('fixed');
@@ -273,10 +289,12 @@ test('повторное сохранение без правок не меша�
 });
 
 test('сохранение по физической KeyS работает с кириллической раскладкой', async (t) => {
+  // Матч по event.code: «Ы» (key) на физической S вне полей ввода сохраняет
+  // форму; в текстовом поле та же комбинация — ввод символа (docs/HOT-KEYS).
   const page = await setup(t);
   await openNew(page);
   await input(page).fill('работа');
-  await input(page).dispatchEvent('keydown', { key: 'Ы', code: 'KeyS', shiftKey: true, bubbles: true });
+  await modal(page).locator('button[type="submit"]').dispatchEvent('keydown', { key: 'Ы', code: 'KeyS', shiftKey: true, bubbles: true });
   assert.equal(await modal(page).count(), 0);
   assert.deepEqual((await readTasks(page))[0].tags, ['работа']);
 });
@@ -367,7 +385,8 @@ test('IME: разделители и хоткеи не прерывают ком
   await input(page).dispatchEvent('compositionend', { data: '日本,語' });
   assert.deepEqual(await chips(page), ['日本']);
   assert.equal(await input(page).inputValue(), '語');
-  await input(page).press('Shift+KeyS');
+  // Композиция закончена: сохранение кнопкой включает незавершённый тэг.
+  await saveButton(page);
   assert.deepEqual((await readTasks(page))[0].tags, ['日本', '語']);
   await openTask(page, (await readTasks(page))[0].id);
   await field(page).getByRole('button', { name: '日本', exact: true }).click();

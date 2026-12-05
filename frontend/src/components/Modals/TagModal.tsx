@@ -51,7 +51,7 @@ export function TagModal({ open, onClose, onSubmit, onSaveKeepOpen }: TagModalPr
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('tagModal.title')} onClose={onClose} divider className="modal--track">
@@ -59,7 +59,7 @@ export function TagModal({ open, onClose, onSubmit, onSaveKeepOpen }: TagModalPr
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         {/* Секция 1 — имя и внешний вид тега, как в трек-модалке. */}
         <section className="settings-floor hotkeys-floor--first">

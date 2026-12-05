@@ -90,7 +90,7 @@ export function TypeEditModal({
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('typeEdit.title')} onClose={onClose} divider className="modal--track">
@@ -98,7 +98,7 @@ export function TypeEditModal({
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         {/* Секция 1 — имя и внешний вид типа. */}
         <section className="settings-floor hotkeys-floor--first">

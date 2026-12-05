@@ -103,7 +103,7 @@ export function SettingsModal({
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <>
@@ -118,7 +118,7 @@ export function SettingsModal({
           className="modal-content settings-modal"
           autoComplete="off"
           onSubmit={handleFormSubmit}
-          onKeyDown={handleFormKeyDown}
+          ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
         >
           <div className="settings-floor settings-floor--selects">
             <div className="settings-row settings-row--selects">

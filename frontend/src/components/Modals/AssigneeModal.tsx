@@ -58,7 +58,7 @@ export function AssigneeModal({ open, onClose, onSubmit, onSaveKeepOpen }: Assig
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('assigneeModal.title')} onClose={onClose} divider className="modal--track">
@@ -66,7 +66,7 @@ export function AssigneeModal({ open, onClose, onSubmit, onSaveKeepOpen }: Assig
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         <section className="settings-floor hotkeys-floor--first">
           <FormField>

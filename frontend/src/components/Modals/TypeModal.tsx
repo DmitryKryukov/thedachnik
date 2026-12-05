@@ -51,7 +51,7 @@ export function TypeModal({ open, onClose, onSubmit, onSaveKeepOpen }: TypeModal
     handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell firstFieldRef={nameInputRef} open={open} title={t('typeModal.title')} onClose={onClose} divider className="modal--track">
@@ -59,7 +59,7 @@ export function TypeModal({ open, onClose, onSubmit, onSaveKeepOpen }: TypeModal
         className="modal-content"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         {/* Секция 1 — имя и внешний вид типа, как в тег-модалке. */}
         <section className="settings-floor hotkeys-floor--first">

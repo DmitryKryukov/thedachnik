@@ -143,7 +143,7 @@ export function AccountModal({
     void handleSubmit();
   };
 
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <ModalShell
@@ -158,7 +158,7 @@ export function AccountModal({
         className="modal-content hotkeys-modal account-modal"
         autoComplete="off"
         onSubmit={handleFormSubmit}
-        onKeyDown={handleFormKeyDown}
+        ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}
       >
         <section className="settings-floor hotkeys-floor--first">
           <FormField as="div" error={nameError}>

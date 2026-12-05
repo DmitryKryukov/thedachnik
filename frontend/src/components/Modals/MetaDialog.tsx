@@ -102,12 +102,12 @@ export function MetaDialog({
     event.preventDefault();
     handleSubmit();
   };
-  const handleFormKeyDown = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
+  const formShortcuts = useFormShortcuts(handleSubmit, handleSaveKeepOpen);
 
   return (
     <>
       <ModalShell firstFieldRef={nameInputRef} open={open} title={t(titleKey)} onClose={onClose} divider className="modal--track">
-        <form className="modal-content" autoComplete="off" onSubmit={handleFormSubmit} onKeyDown={handleFormKeyDown}>
+        <form className="modal-content" autoComplete="off" onSubmit={handleFormSubmit} ref={formShortcuts.ref} onKeyDown={formShortcuts.onKeyDown}>
           <section className="settings-floor hotkeys-floor--first">
             <FormField error={nameError}>
               <div className="field-fade">
