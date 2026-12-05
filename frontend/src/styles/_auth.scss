@@ -187,6 +187,21 @@
     background-color: var(--auth-field-bg-focus);
   }
 
+  // Автозаполнение браузера красит поле своим подкладом (синева в светлой
+  // теме), и фейд справа начинает с ним спорить. Оформление снимается:
+  // подложка автозаполнения закрашивается нашим фоном поля (включая фокус),
+  // текст и каретка остаются нашими. Прозрачной подложку сделать нельзя:
+  // inset-тень ничего не закрашивает — нужен точный цвет фона.
+  &:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--auth-field-bg) inset;
+    -webkit-text-fill-color: var(--foreground-body);
+    caret-color: var(--foreground-body);
+  }
+
+  &:focus:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--auth-field-bg-focus) inset;
+  }
+
   &::placeholder {
     color: var(--foreground-muted);
     opacity: 1;
