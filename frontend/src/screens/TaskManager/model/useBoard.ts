@@ -99,12 +99,6 @@ export function useBoard() {
     setRegistry(getRegistry());
   }, []);
 
-  useEffect(() => {
-    if (!loaded?.migrated || loaded.error) return;
-    const saved = saveBoard(loaded.board);
-    if (!saved.ok) setStorageError(saved.error);
-  }, [loaded]);
-
   const execute = useCallback((update: BoardUpdate, operation: BoardOperation, recover = false): boolean => {
     const current = historyRef.current;
     const next = commitBoard(current, update, operation);

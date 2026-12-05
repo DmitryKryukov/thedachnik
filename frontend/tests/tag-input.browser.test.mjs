@@ -456,7 +456,13 @@ for (const theme of ['light', 'dark']) {
         await input(page).press('End');
         assert.ok(await input(page).evaluate((el) => el.scrollLeft > 0), 'ввод прокручивается к каретке');
         await input(page).press('Home');
-        assert.equal(await input(page).evaluate((el) => el.scrollLeft), 0, 'начало текста доступно');
+        const start = await input(page).evaluate((el) => ({
+          scrollLeft: el.scrollLeft,
+          indent: parseFloat(getComputedStyle(el).textIndent),
+        }));
+        // Chrome может оставить scrollLeft на величину text-indent: текст
+        // начинается с этого отступа и всё равно виден целиком.
+        assert.ok(start.scrollLeft <= start.indent, 'начало текста доступно');
       }
       await input(page).press('Enter');
       const display = field(page).locator('button.tag');
