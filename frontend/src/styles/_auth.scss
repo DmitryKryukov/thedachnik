@@ -1,0 +1,265 @@
+@use 'fonts' as *;
+
+// Экран входа и регистрации. Компоновка — по макету auth-экранов: логотип
+// по центру, под ним блок шагов (код-пароль / имя). Оба поля — один виджет
+// .auth-field: код-пароль маскируется (type="password"), имя — обычный
+// видимый текст.
+.auth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  // Сдвиг композиции вверх, как в макете: центр блока на ~30px выше центра экрана.
+  padding: 24px 24px 60px;
+}
+
+.auth__logo {
+  width: min(274px, 70vw);
+  height: auto;
+  margin-bottom: 24px;
+}
+
+// Контейнер шагов: оба шага лежат друг на друге абсолютно, активный виден,
+// уходящий улетает в сторону с поворотом и блюром, входящий появляется из
+// противоположной. Высота шага: заголовок 32 + отступ 24 + поле 52 +
+// отступ 36 + кнопка 52.
+.auth-steps {
+  position: relative;
+  width: 100%;
+  height: 196px;
+  // Форма входа выше шага регистрации на одно поле (см. --tall): контейнер
+  // плавно тянется под новый размер, и логотип со ссылкой внизу смещаются
+  // на свои места, а не прыгают. Длительность и изинг — как у вылета шагов.
+  transition: height 0.55s var(--ease-out-quint);
+}
+
+// Режим входа: форма на ряд выше — поле имени над полем кода
+// (ещё поле 52 и зазор 8px между полями).
+.auth-steps--tall {
+  height: 256px;
+}
+
+.auth-step {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  transition:
+    transform 0.55s var(--ease-out-quint),
+    opacity 0.55s var(--ease-out-quint),
+    filter 0.55s var(--ease-out-quint);
+}
+
+// Активный шаг.
+.auth-step--active {
+  transform: none;
+  opacity: 1;
+}
+
+// Стартовая точка входящего шага: он появляется мгновенно в сдвинутом
+// положении (transition: none), затем класс снимается — шаг анимируется на место.
+.auth-step--pre {
+  transition: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// Уходящий шаг: затухание с блюром (по макету блюр есть только у уходящего).
+.auth-step--exit {
+  opacity: 0;
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+// Сдвиг в сторону: назад-влево или вперёд-вправо, с дугой вниз и поворотом 15°.
+.auth-step--left {
+  transform: translate(-200px, 30px) rotate(-15deg);
+}
+
+.auth-step--right {
+  transform: translate(200px, 30px) rotate(15deg);
+}
+
+// Форма шага: поля и кнопка шага растянуты на ширину формы. Отступы:
+// 24px от заголовка до первого поля, 8px между полями и 36px от последнего
+// поля до кнопки.
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(318px, calc(100vw - 48px));
+}
+
+.auth-form > .auth-field + .auth-field {
+  margin-top: 8px;
+}
+
+.auth-title {
+  // Заголовок шире формы и центрирован над ней: поля остаются 318px,
+  // а длинные фразы («Как к вам обращаться?», «Придумайте пароль для
+  // входа») сидят одной строкой строго по центру, не свисая над полями.
+  align-self: center;
+  width: min(480px, calc(100vw - 48px));
+  margin-bottom: 24px;
+  font-size: 32px;
+  line-height: 32px;
+  @include md-weight(500);
+  color: var(--foreground-body);
+  text-align: center;
+  white-space: nowrap;
+}
+
+// Тряска полей при неверном коде и пустом имени —
+// «эпловская»: только по горизонтали, с затухающей амплитудой. Никаких
+// вертикальных кивков.
+.auth-field__box--shake {
+  animation: auth-shake 0.5s var(--ease-out-quint);
+}
+
+@keyframes auth-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-12px, 0);
+  }
+  30% {
+    transform: translate(10px, 0);
+  }
+  45% {
+    transform: translate(-8px, 0);
+  }
+  60% {
+    transform: translate(6px, 0);
+  }
+  75% {
+    transform: translate(-4px, 0);
+  }
+  90% {
+    transform: translate(2px, 0);
+  }
+}
+
+// Зона поля (имя или код-пароль). Внешняя обёртка держит относительное
+// позиционирование для ошибки, внутренняя (.auth-field__box) — само поле:
+// тряска ведёт только его, ошибка под ним остаётся неподвижной.
+.auth-field {
+  position: relative;
+  width: 100%;
+}
+
+.auth-field__box {
+  // Затухание длинного текста справа: фон оверлея .field-fade следует
+  // за фоном поля (кейкапа справа больше нет, оверлей у самого края).
+  --field-fade-bg: var(--auth-field-bg);
+  --field-fade-bg-focus: var(--auth-field-bg-focus);
+  border-radius: 12px;
+  // Невалидное поле обводится красным 2px (модификатор --invalid ниже).
+  // Прозрачная обводка в базе — чтобы красный гас и загорался плавно.
+  outline: 2px solid transparent;
+  transition: outline-color 0.3s var(--ease-out-quint);
+}
+
+.auth-field__box--invalid {
+  outline-color: var(--auth-error-color);
+}
+
+.auth-field__input {
+  font-family: inherit;
+  width: 100%;
+  height: 52px;
+  padding: 14px 16px;
+  background-color: var(--auth-field-bg);
+  color: var(--foreground-body);
+  border: none;
+  border-radius: 12px;
+  font-size: 24px;
+  line-height: 24px;
+  @include md-weight(500);
+  transition: background-color 0.3s var(--ease-out-quint);
+
+  &:focus {
+    transition: none;
+    background-color: var(--auth-field-bg-focus);
+  }
+
+  &::placeholder {
+    color: var(--foreground-muted);
+    opacity: 1;
+  }
+}
+
+// Ошибка поля (пустое имя, неверный код): текст под полем, absolute —
+// композиция шага не сдвигается. Живёт ближе к полю (4px), в зазоре до
+// кнопки шага — так ошибка ничего не перекрывает. У формы входа оба поля
+// делят одну точку ошибок под вторым полем.
+@keyframes auth-error-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.auth-field__error {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(500);
+  color: var(--auth-error-color);
+  text-align: center;
+  white-space: nowrap;
+  animation: auth-error-in 0.3s var(--ease-out-quint);
+}
+
+// Кнопка шага — под полями формы: «Войти» (вход), «Далее» (шаг имени) и
+// «Создать аккаунт» (шаг пароля). Растянута на ширину формы (button--wide),
+// высота и радиус — как у полей над ней; отступ от последнего поля — 36px.
+.auth-submit {
+  margin-top: 36px;
+  height: 52px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 24px;
+  @include md-weight(500);
+}
+
+// Ссылка-переключатель вход ↔ регистрация: приглушённый текст под шагами.
+// Фон прозрачный: -webkit-appearance: button из normalize красит кнопку
+// системным фоном.
+.auth__toggle {
+  margin-top: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 16px;
+  @include md-weight(500);
+  color: var(--foreground-muted);
+  transition: color 0.3s var(--ease-out-quint);
+}
+
+.auth__toggle:hover {
+  color: var(--foreground-body);
+}
+
+
+// Узкие экраны: заголовок шага переносится на две строки.
+@media (max-width: 640px) {
+  .auth-title {
+    font-size: 24px;
+    line-height: 24px;
+    white-space: normal;
+  }
+}

@@ -1,0 +1,74 @@
+// Модалка «Управление аккаунтом». Поле кода-пароля — обычное поле модалки
+// (input--track), как и поле имени: код маскируется, поэтому вводится единым
+// полем type="password".
+.account-modal {
+  // Этаж полей (имя + код): паддинги из макета Account — 16px со всех
+  // сторон. settings-floor по умолчанию прижат к краям на 12px и 7px
+  // снизу — это раскладка «Горячих клавиш», где карточки-этажи идут
+  // от края до края.
+  .hotkeys-floor--first {
+    padding: 16px;
+  }
+
+  // Блок кода отодвинут от поля имени.
+  &__code {
+    padding-top: 28px;
+  }
+
+  // Вертикальный ритм секций «Цвет/Аватар» по макету Account: подпись →
+  // контент 12px (в трек-модалке 10), между секциями 34px (24px отступ +
+  // зазор этажа), от эмоций до края этажа 20px — в макете это невидимые
+  // 1px-спейсеры в конце каждой группы (gap 12 + 1px), поэтому видимых
+  // разделителей здесь нет.
+  .track-appearance__section {
+    gap: 12px;
+
+    + .track-appearance__section {
+      margin-top: 24px;
+    }
+
+    &:last-child {
+      margin-bottom: 12px;
+    }
+  }
+
+  // Серый свотч первого чипа: нейтральный вариант цвета интерфейса,
+  // константен в обеих темах (по макету Account #808080).
+  .track-appearance__chip-swatch--ui-gray {
+    background-color: var(--ui-gray);
+  }
+}
+
+// Эмоции аватара: холдеры 64px (радиус 20) на --background-raised (по макету
+// Account #333). Выделенный холдер без паддинга — аватар заливает его
+// целиком (правило вложенных скруглений: 20 = 16 + 4).
+.account-emotions {
+  display: flex;
+  gap: 4px;
+}
+
+.account-emotion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  background-color: var(--background-raised);
+  border: none;
+  border-radius: 20px;
+  overflow: clip;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.2s var(--ease-out-quint);
+
+  &--selected {
+    padding: 0;
+  }
+}
+
+.account-emotion__avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
