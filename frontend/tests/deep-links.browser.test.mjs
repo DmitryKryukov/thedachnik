@@ -338,8 +338,8 @@ test('слаг выборки в режиме «Задачи»: адрес сп�
 
   // Режим «Задачи» добавляет слаг выборки транслитом имени (без ID).
   await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
-  await page.waitForFunction(() => window.location.pathname.includes('/sprint-planirovanie'));
-  assert.ok(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), `слаг выборки: ${page.url()}`);
+  await page.waitForFunction(() => window.location.pathname.includes('sprint-planirovanie'));
+  assert.ok(new URL(page.url()).pathname.endsWith('-sprint-planirovanie'), `слаг выборки: ${page.url()}`);
 
   // Задача из «Задачи» выборки: трёхуровневый адрес.
   await page.locator('[data-track-id="A"]').hover();
@@ -363,14 +363,14 @@ test('слаг выборки в режиме «Задачи»: адрес сп�
   // кликаем инстанс в колонках.
   await page.locator('[data-board-columns] [data-task-id]', { hasText: 'Первая' }).click();
   await page.locator('.modal-wrapper--open .task-modal').waitFor();
-  assert.ok(page.url().includes(`/sprint-planirovanie/${created.key}-pervaya`),
+  assert.ok(page.url().includes(`-sprint-planirovanie/${created.key}-pervaya`),
     `задача в выборке: ${page.url()}`);
 
   // Крестик: назад к списку выборки (режим «Задачи» сохраняется).
   await page.locator('.modal-wrapper--open .modal__close').click();
   await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
-  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
-  assert.equal(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), true);
+  await page.waitForFunction(() => window.location.pathname.endsWith('-sprint-planirovanie'));
+  assert.equal(new URL(page.url()).pathname.endsWith('-sprint-planirovanie'), true);
 });
 
 test('deep link выборки открывает её «Задачи», чужой слаг даёт тост', async (t) => {
@@ -380,8 +380,8 @@ test('deep link выборки открывает её «Задачи», чуж�
 
   // Слаг выборки канонизируется так же, как слаги досок и задач.
   await page.goto(`${origin(page)}/${board.key}-x/SPRINT-PLANIROVANIE`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
-  assert.equal(new URL(page.url()).pathname.endsWith('/sprint-planirovanie'), true, `слаг в нижнем регистре: ${page.url()}`);
+  await page.waitForFunction(() => window.location.pathname.endsWith('-sprint-planirovanie'));
+  assert.equal(new URL(page.url()).pathname.endsWith('-sprint-planirovanie'), true, `слаг в нижнем регистре: ${page.url()}`);
   await page.locator('.main-header__selection-tabs input[value="tasks"]').waitFor();
   assert.equal(await page.locator('.main-header__selection-tabs input[value="tasks"]').isChecked(), true,
     'открыт режим «Задачи» выборки');
@@ -405,17 +405,99 @@ test('вкладка «План» внутри выборки не перекл�
 
   await createSelection(page, 'Спринт планирование');
   await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
-  await page.waitForFunction(() => window.location.pathname.includes('/sprint-planirovanie'));
+  await page.waitForFunction(() => window.location.pathname.includes('sprint-planirovanie'));
 
   // «План»: адрес канонизируется до доски, но выборка остаётся активной —
   // переключатель вкладок рендерится только у открытой выборки.
   await page.locator('.main-header__selection-tabs label:has-text("План")').click();
-  await page.waitForFunction(() => !window.location.pathname.includes('/sprint-planirovanie'));
+  await page.waitForFunction(() => !window.location.pathname.includes('sprint-planirovanie'));
   assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски: ${page.url()}`);
   assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка остаётся открытой');
 
   // Обратно в «Задачи» — слаг выборки возвращается, выборка открыта.
   await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
-  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
+  await page.waitForFunction(() => window.location.pathname.endsWith('-sprint-planirovanie'));
   assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка всё ещё открыта');
+});
+
+// Удаление задачи (trash) закрывает модалку ровно один раз: закрытие даёт
+// ровно один шаг назад по истории. Двойное закрытие давало второй navigate(-1)
+// — «внезапный» прыжок на лишнюю запись истории без действий пользователя.
+test('удаление задачи: ровно один шаг назад по истории', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  // Счётчик шагов history.go: закрытие модалки задачи — ровно один назад.
+  await page.evaluate(() => {
+    window.__historyGo = 0;
+    const go = history.go.bind(history);
+    history.go = (delta) => { window.__historyGo += delta ?? 0; return go(delta); };
+  });
+
+  // Сценарий пользователя: создать задачу…
+  await page.locator('[data-track-id="A"]').hover();
+  await page.locator('[data-track-id="A"] .track__add-task').click();
+  const modal = page.locator('.modal-wrapper--open').filter({ has: page.locator('.task-modal') });
+  await modal.waitFor();
+  await modal.locator('.input--title').fill('Удаляемая');
+  await modal.locator('button[type="submit"]').click();
+  await modal.waitFor({ state: 'detached' });
+
+  // Сервер присваивает ключ новой задаче и отдаёт его эхом PUT: ждём ключ —
+  // без него у задачи ещё нет адреса.
+  let created;
+  for (let attempt = 0; attempt < 40 && !created; attempt++) {
+    const withTask = await serverBoard(page);
+    created = withTask.tasks.find((item) => item.title === 'Удаляемая' && item.key);
+    if (!created) await page.waitForTimeout(150);
+  }
+  assert.ok(created?.key, 'сервер дал ключ новой задаче');
+
+  // …открыть её (push адреса задачи)…
+  await page.locator('[data-board-columns] [data-task-id]', { hasText: 'Удаляемая' }).first().click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  assert.ok(new URL(page.url()).pathname.includes('udalyaemaya'), `адрес задачи: ${page.url()}`);
+
+  // …и удалить: модалка закрыта, тост есть, назад — ровно один шаг.
+  await page.locator('.modal-wrapper--open .modal-footer__delete').click();
+  await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
+  await page.locator('.toast').filter({ hasText: 'архивирована' }).last().waitFor();
+  await page.waitForFunction(() => !window.location.pathname.includes('udalyaemaya'));
+
+  assert.equal(await page.evaluate(() => window.__historyGo), -1, 'ровно один шаг назад по истории');
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `остались на доске: ${page.url()}`);
+});
+
+// Имена выборок не уникальны: сегмент адреса начинается с короткого
+// идентификатора из id выборки, поэтому одноимённые выборки не сталкиваются.
+test('одинаковые имена выборок: адреса различаются идентификатором', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+  await createSelection(page, 'Дубль');
+  await createSelection(page, 'Дубль');
+
+  const openTasksTab = async (nth) => {
+    await page.mouse.move(0, 0);
+    await page.locator('.board-select__segments input[value="selection"]').evaluate((el) => el.parentElement.click());
+    await page.locator('.board-select__popover').waitFor();
+    await page.waitForTimeout(250);
+    await page.getByRole('menuitem', { name: 'Дубль' }).nth(nth).click();
+    await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
+    await page.waitForFunction(() => window.location.pathname.endsWith('-dubl'));
+    return new URL(page.url()).pathname;
+  };
+
+  const first = await openTasksTab(0);
+  const second = await openTasksTab(1);
+  assert.ok(first.startsWith(`/${board.key}-`), `адрес доски: ${first}`);
+  assert.ok(first.endsWith('-dubl') && second.endsWith('-dubl'), `${first} / ${second}`);
+  assert.notEqual(first, second, 'одноимённые выборки получили разные сегменты');
+
+  // Прямые заходы: канонизация держит именно ту выборку, что в адресе.
+  for (const path of [first, second]) {
+    await page.goto(`${origin(page)}${path}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction((value) => window.location.pathname === value, path);
+    assert.equal(new URL(page.url()).pathname, path, `адрес выборки удержан: ${path}`);
+    await page.locator('.main-header__selection-tabs input[value="tasks"]').waitFor();
+  }
 });

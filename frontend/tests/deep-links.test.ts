@@ -11,6 +11,8 @@ import {
   parseSelectionSegment,
   routerBasename,
   selectionPathOf,
+  selectionSegmentOf,
+  selectionShortId,
   slugify,
   taskPathOf,
 } from '../src/utils/deepLink';
@@ -74,26 +76,36 @@ test('разбор пути: доска, задача, выборка, коре�
   assert.deepEqual(parseDeepLinkPath('/a/b/c/d'), { kind: 'invalid' });
 });
 
-test('выборка в пути: слаг без ID и задача внутри выборки', () => {
+test('выборка в пути: идентификатор и слаг, старый адрес без идентификатора', () => {
+  assert.deepEqual(parseDeepLinkPath('/DES-1-dizayn/472-sprint-planirovanie'), {
+    kind: 'selection', board: { key: 'DES-1', slug: 'dizayn' },
+    selection: { id: '472', slug: 'sprint-planirovanie', segment: '472-sprint-planirovanie' },
+  });
+  assert.deepEqual(parseDeepLinkPath('/DES-1-dizayn/472-sprint/DES-354-perevod'), {
+    kind: 'task', board: { key: 'DES-1', slug: 'dizayn' },
+    selection: { id: '472', slug: 'sprint', segment: '472-sprint' },
+    task: { key: 'DES-354', slug: 'perevod' },
+  });
+  // Старый адрес без идентификатора (только слаг) продолжает разбираться.
   assert.deepEqual(parseDeepLinkPath('/DES-1-dizayn/sprint-planirovanie'), {
     kind: 'selection', board: { key: 'DES-1', slug: 'dizayn' },
-    selection: { slug: 'sprint-planirovanie' },
-  });
-  assert.deepEqual(parseDeepLinkPath('/DES-1-dizayn/sprint/DES-354-perevod'), {
-    kind: 'task', board: { key: 'DES-1', slug: 'dizayn' },
-    selection: { slug: 'sprint' }, task: { key: 'DES-354', slug: 'perevod' },
+    selection: { id: null, slug: 'sprint-planirovanie', segment: 'sprint-planirovanie' },
   });
   // Сегмент, похожий на ключ, — это задача, а не выборка.
   assert.deepEqual(parseDeepLinkPath('/DES-1-dizayn/DES-354-perevod').kind, 'task');
   assert.equal(parseSelectionSegment('DES-354-perevod'), null);
-  assert.deepEqual(parseSelectionSegment('sprint-planirovanie'), { slug: 'sprint-planirovanie' });
+  assert.deepEqual(parseSelectionSegment('sprint-planirovanie'),
+    { id: null, slug: 'sprint-planirovanie', segment: 'sprint-planirovanie' });
   assert.equal(parseSelectionSegment('--x--'), null);
 
-  // Построение: слаг выборки добавляется между доской и задачей.
-  assert.equal(selectionPathOf({ key: 'DES-1', name: 'Дизайн' }, { name: 'Спринт планирование' }),
-    '/DES-1-dizayn/sprint-planirovanie');
-  assert.equal(taskPathOf({ key: 'DES-1', name: 'Дизайн' }, { key: 'DES-354', title: 'Перевод' }, { name: 'Спринт' }),
-    '/DES-1-dizayn/sprint/DES-354-perevod');
+  // Построение: идентификатор (3 цифры из id) стоит перед слагом имени;
+  // одноимённые выборки получают разные сегменты.
+  assert.match(selectionSegmentOf({ id: 's1', name: 'Спринт планирование' }), /^\d{3}-sprint-planirovanie$/u);
+  assert.notEqual(selectionSegmentOf({ id: 's1', name: 'Дубль' }), selectionSegmentOf({ id: 's2', name: 'Дубль' }));
+  assert.equal(selectionPathOf({ key: 'DES-1', name: 'Дизайн' }, { id: 's1', name: 'Спринт планирование' }),
+    `/DES-1-dizayn/${selectionShortId('s1')}-sprint-planirovanie`);
+  assert.equal(taskPathOf({ key: 'DES-1', name: 'Дизайн' }, { key: 'DES-354', title: 'Перевод' }, { id: 's1', name: 'Спринт' }),
+    `/DES-1-dizayn/${selectionShortId('s1')}-sprint/DES-354-perevod`);
   assert.equal(taskPathOf({ key: 'DES-1', name: 'Дизайн' }, { key: 'DES-354', title: 'Перевод' }, null),
     '/DES-1-dizayn/DES-354-perevod');
 });

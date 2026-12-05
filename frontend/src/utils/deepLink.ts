@@ -13,9 +13,13 @@ export const SLUG_LIMIT = 60;
 const KEY_RE = /^([A-Z]{2,3}\d*)-(\d+)$/iu;
 // Сегмент URL доски/задачи: ключ и необязательный слаг (может содержать дефисы).
 const SEGMENT_RE = /^([A-Z]{2,3}\d*-\d+)(?:-(.*))?$/iu;
-// Сегмент выборки — только слаг транслитом имени (без ID):
-// `sprint-planirovanie`, ранее — `DES-1-…`. Пустой сегмент недопустим.
+// Сегмент выборки: короткий идентификатор (3 цифры) и слаг имени —
+// `472-sprint-planirovanie`. Имена выборок не уникальны, поэтому резолв
+// идёт по идентификатору (как у досок и задач — по ключам); слаг —
+// оформление и уточняет идентификатор при его редком совпадении. Старые
+// адреса без идентификатора (только слаг) продолжают открываться.
 const SELECTION_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/iu;
+const SELECTION_ID_RE = /^\d{3}$/u;
 const DASH_RUN = /-+/gu;
 
 export function isValidKey(key: string): boolean {
@@ -54,9 +58,14 @@ export interface DeepLinkSegment {
   slug: string;
 }
 
-/** Сегмент выборки: только слаг транслитом имени, без идентификатора. */
+/** Сегмент выборки: короткий идентификатор и слаг имени. */
 export interface DeepLinkSelection {
+  /** Короткий идентификатор выборки (3 цифры); null — старый адрес без него. */
+  id: string | null;
+  /** Слаг имени (без идентификатора). */
   slug: string;
+  /** Сегмент целиком: для старых адресов без идентификатора совпадает со слагом. */
+  segment: string;
 }
 
 /**
@@ -70,14 +79,29 @@ export function parseDeepLinkSegment(segment: string): DeepLinkSegment | null {
   return { key: match[1].toUpperCase(), slug: match[2] ?? '' };
 }
 
+/** Короткий идентификатор выборки (3 цифры) из её id: стабилен и детерминирован. */
+export function selectionShortId(id: string): string {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) % 1000;
+  return String(hash).padStart(3, '0');
+}
+
 /**
- * Сегмент выборки: `sprint-planirovanie` — только слаг транслитом имени
- * (без ID). Ключевой сегмент (`DIZ-1-…`) выборкой не является: если сегмент
+ * Сегмент выборки: `472-sprint-planirovanie` — идентификатор и слаг
+ * имени. Ключевой сегмент (`DIZ-1-…`) выборкой не является: если сегмент
  * похож на ключ, он рассматривается как задача (см. parseDeepLinkPath).
+ * Старые адреса без идентификатора (только слаг) тоже разбираются.
  */
 export function parseSelectionSegment(segment: string): DeepLinkSelection | null {
   if (SEGMENT_RE.test(segment)) return null;
-  return SELECTION_SLUG_RE.test(segment) ? { slug: segment.toLowerCase() } : null;
+  const value = segment.toLowerCase();
+  if (!SELECTION_SLUG_RE.test(value)) return null;
+  const dash = value.indexOf('-');
+  const head = dash > 0 ? value.slice(0, dash) : '';
+  if (SELECTION_ID_RE.test(head) && dash + 1 < value.length) {
+    return { id: head, slug: value.slice(dash + 1), segment: value };
+  }
+  return { id: null, slug: value, segment: value };
 }
 
 export type DeepLink =
@@ -123,14 +147,20 @@ export function boardPathOf(board: { key?: string; name: string }): string | nul
   return segment ? `/${segment}` : null;
 }
 
-/** Сегмент выборки: только слаг транслитом имени (без ID). */
-export function selectionSegmentOf(selection: { name: string }): string {
-  return slugify(selection.name, 'selection');
+/** Слаг имени выборки: транслит имени (без идентификатора). */
+export function selectionSlugOf(name: string): string {
+  return slugify(name, 'selection');
+}
+
+/** Сегмент выборки: идентификатор и слаг имени (`472-sprint-planirovanie`). */
+export function selectionSegmentOf(selection: { id?: string; name: string }): string {
+  const slug = selectionSlugOf(selection.name);
+  return selection.id ? `${selectionShortId(selection.id)}-${slug}` : slug;
 }
 
 export function selectionPathOf(
   board: { key?: string; name: string },
-  selection: { name: string },
+  selection: { id?: string; name: string },
 ): string | null {
   const boardSegment = boardSegmentOf(board);
   return boardSegment ? `/${boardSegment}/${selectionSegmentOf(selection)}` : null;
@@ -144,7 +174,7 @@ export function taskSegmentOf(task: { key?: string; title: string }): string | n
 export function taskPathOf(
   board: { key?: string; name: string },
   task: { key?: string; title: string },
-  selection?: { name: string } | null,
+  selection?: { id?: string; name: string } | null,
 ): string | null {
   const boardSegment = boardSegmentOf(board);
   const taskSegment = taskSegmentOf(task);

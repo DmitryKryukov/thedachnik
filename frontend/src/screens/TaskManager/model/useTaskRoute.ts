@@ -3,8 +3,10 @@
 // источник истины адреса после создания/импорт/удаления досок, выборки
 // вкладки и переименований. Разбор и построение адресов — utils/deepLink.ts:
 //   /{boardKey}-{boardSlug}                   — доска целиком;
-//   /{boardKey}-{boardSlug}/{selectionSlug}   — режим «Задачи» активной
-//                                               выборки (слаг без ID);
+//   /{boardKey}-{boardSlug}/{selId}-{selectionSlug} — режим «Задачи» активной
+//                                               выборки (короткий идентификатор
+//                                               и слаг; имена выборок не
+//                                               уникальны, резолв — по id);
 //   /{boardKey}-{boardSlug}/…/{taskKey}-{slug} — задача.
 // Ключи (code/number/key) назначает сервер и присылает эхом PUT
 // (см. boardRepository.applyDocumentKeys); слаги игнорируются при резолве.
@@ -17,7 +19,8 @@ import {
   canonicalPath,
   parseDeepLinkPath,
   selectionPathOf,
-  selectionSegmentOf,
+  selectionShortId,
+  selectionSlugOf,
   taskPathOf,
   type DeepLink,
   type DeepLinkSelection,
@@ -58,9 +61,9 @@ export function useTaskRoute(
   const activeSelectionEntry = (): SelectionData | null =>
     board.selections.find((item) => item.id === board.activeSelectionId) ?? null;
 
-  // Слаг выборки живёт в адресе только у режима «Задачи» активной выборки:
-  // из «Плана» и «Вся доска» задача адресуется через доску.
-  const selectionForUrl = (): { name: string } | null =>
+  // Сегмент выборки появляется в адресе только у режима «Задачи» активной
+  // выборки: из «Плана» и «Вся доска» задача адресуется через доску.
+  const selectionForUrl = (): { id: string; name: string } | null =>
     selection.tab === 'tasks' ? activeSelectionEntry() : null;
 
   // Адреса строятся по карте ключей (useBoard.keys): у задачи в состоянии её
@@ -127,10 +130,19 @@ export function useTaskRoute(
     else writeAddress(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
   };
 
-  // Сегмент выборки адреса (слаг без ID) → выборка целевой доски.
+  // Сегмент выборки (идентификатор и слаг) → выборка целевой доски.
   const findSelection = (boardEntry: BoardEntry, segment: DeepLinkSelection | null): SelectionData | null => {
     if (!segment) return null;
-    return boardEntry.selections.find((item) => selectionSegmentOf(item) === segment.slug) ?? null;
+    // Резолв по идентификатору — как у ключей досок и задач: имена выборок не
+    // уникальны. Слаг уточняет идентификатор при его редком совпадении; старые
+    // адреса без идентификатора догоняются матчем по слагу имени.
+    const byId = segment.id
+      ? boardEntry.selections.filter((item) => selectionShortId(item.id) === segment.id)
+      : [];
+    return byId.find((item) => selectionSlugOf(item.name) === segment.slug)
+      ?? byId[0]
+      ?? boardEntry.selections.find((item) => selectionSlugOf(item.name) === segment.segment)
+      ?? null;
   };
 
   // Шаг «адрес → состояние»: deep link резолвится только по ключам (и по
@@ -167,7 +179,7 @@ export function useTaskRoute(
     // (персистентно) и оставшуюся часть адреса разбираем уже для неё.
     if (boardEntry.id !== board.activeBoardId) board.switchBoard(boardEntry.id);
 
-    // Слаг выборки без ID: режим «Задачи» этой выборки.
+    // Сегмент выборки: режим «Задачи» этой выборки (резолв по идентификатору).
     const selectionSegment = parsed.kind === 'selection'
       ? parsed.selection
       : (parsed.kind === 'task' ? parsed.selection : null);
@@ -218,7 +230,7 @@ export function useTaskRoute(
     }
 
     const taskPath = taskPathOf(boardEntry, { title: task.title, key: board.keys.taskKeyById.get(task.id) ?? task.key },
-      selectionEntry ? { name: selectionEntry.name } : null) ?? boardPath;
+      selectionEntry) ?? boardPath;
     if (!canonicalPath(pathname, taskPath)) navigate(taskPath, { replace: true });
 
     if (openTaskIdRef.current !== task.id) {
