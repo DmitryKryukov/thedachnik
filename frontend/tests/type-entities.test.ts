@@ -18,7 +18,7 @@ function task(id: string, trackId = 'A', fields: Partial<ITask> = {}): ITask {
   return { id, trackId, title: id, description: '', status: TaskStatus.Open, createdAt: new Date('2026-10-20'), ...fields };
 }
 function board(tasks: ITask[] = [], types: BoardState['types'] = []): BoardState {
-  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types, assignees: [] };
+  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types, assignees: [], selections: [] };
 }
 
 test('имя типа — идентичность без регистра, числитель продолжает занятый номер', () => {
@@ -163,7 +163,8 @@ test('пустая доска засеивается шестью типами, 
 });
 
 test('кодек читает версии 1 и 2: типы засеиваются, значения enum переписываются в имена', () => {
-  const legacy = decodeBoardDocument({ tracks: [{ id: 'A', name: 'A' }],
+  const legacy = decodeBoardDocument({
+  selections: [], tracks: [{ id: 'A', name: 'A' }],
     tasks: [{ id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', type: 'new-component' }] });
   assert.equal(legacy.ok, true);
   if (!legacy.ok) return;

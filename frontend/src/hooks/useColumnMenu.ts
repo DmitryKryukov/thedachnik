@@ -75,11 +75,13 @@ export function useColumnMenu() {
   const [sortAnchor, setSortAnchor] = useState<AnchorRect | null>(null);
   const [editAnchor, setEditAnchor] = useState<AnchorRect | null>(null);
   const [moveAnchor, setMoveAnchor] = useState<AnchorRect | null>(null);
+  const [scopeAnchor, setScopeAnchor] = useState<AnchorRect | null>(null);
   const reset = useCallback(() => {
     setContextAnchor(null);
     setSortAnchor(null);
     setEditAnchor(null);
     setMoveAnchor(null);
+    setScopeAnchor(null);
   }, []);
   const popover = usePopover({ hoverDelayMs: 500, onClose: reset });
   const { targetRef, style } = useSmartAnchor({
@@ -100,6 +102,7 @@ export function useColumnMenu() {
     setSortAnchor(null);
     setEditAnchor(null);
     setMoveAnchor(null);
+    setScopeAnchor(null);
     popover.open();
   };
 
@@ -113,24 +116,15 @@ export function useColumnMenu() {
   };
 
   const openCascade = (
-    kind: 'sort' | 'edit' | 'move',
+    kind: 'sort' | 'edit' | 'move' | 'scope',
     rect: AnchorRect,
     point: Point | null,
   ) => {
     aimPointRef.current = point;
-    if (kind === 'sort') {
-      setSortAnchor(rect);
-      setEditAnchor(null);
-      setMoveAnchor(null);
-    } else if (kind === 'edit') {
-      setEditAnchor(rect);
-      setSortAnchor(null);
-      setMoveAnchor(null);
-    } else {
-      setMoveAnchor(rect);
-      setEditAnchor(null);
-      setSortAnchor(null);
-    }
+    setSortAnchor(kind === 'sort' ? rect : null);
+    setEditAnchor(kind === 'edit' ? rect : null);
+    setMoveAnchor(kind === 'move' ? rect : null);
+    setScopeAnchor(kind === 'scope' ? rect : null);
   };
 
   // Переключение на соседний пункт блокируется, пока курсор движется внутри
@@ -138,13 +132,15 @@ export function useColumnMenu() {
   // Клик — явное намерение, треугольник его не блокирует.
   const isSwitchBlocked = (x: number, y: number, isClick: boolean): boolean => {
     if (isClick) return false;
-    const anchor = sortAnchor ?? editAnchor ?? moveAnchor;
+    const anchor = sortAnchor ?? editAnchor ?? moveAnchor ?? scopeAnchor;
     if (!anchor || !aimPointRef.current) return false;
     const selector = sortAnchor
       ? '.track-sort-menu'
       : editAnchor
         ? '.track-edit-menu'
-        : '.track-move-menu';
+        : moveAnchor
+          ? '.track-move-menu'
+          : '.track-scope-menu';
     const submenu = popover.rootRef.current?.querySelector(selector);
     if (!submenu) return false;
     const triangle = aimTriangleFor(aimPointRef.current, submenu.getBoundingClientRect(), anchor);
@@ -158,10 +154,10 @@ export function useColumnMenu() {
     if (!(target instanceof Element)) return;
     const item = target.closest('.track-menu__item');
     if (!(item instanceof HTMLElement)) return;
-    if (item.closest('.track-sort-menu, .track-edit-menu, .track-move-menu')) return;
+    if (item.closest('.track-sort-menu, .track-edit-menu, .track-move-menu, .track-scope-menu')) return;
     const rect = item.getBoundingClientRect();
     const kind = item.dataset.menuCascade;
-    if (kind === 'sort' || kind === 'edit' || kind === 'move') {
+    if (kind === 'sort' || kind === 'edit' || kind === 'move' || kind === 'scope') {
       openCascade(kind, rect, null);
     }
   };
@@ -173,18 +169,22 @@ export function useColumnMenu() {
   // мгновенно; родительское меню при этом остаётся открытым («меню не
   // закрывается при уводе мыши»).
   useEffect(() => {
-    const anchor = sortAnchor ?? editAnchor ?? moveAnchor;
+    const anchor = sortAnchor ?? editAnchor ?? moveAnchor ?? scopeAnchor;
     if (!anchor) return;
     const submenuSelector = sortAnchor
       ? '.track-sort-menu'
       : editAnchor
         ? '.track-edit-menu'
-        : '.track-move-menu';
+        : moveAnchor
+          ? '.track-move-menu'
+          : '.track-scope-menu';
     const dismiss = sortAnchor
       ? () => setSortAnchor(null)
       : editAnchor
         ? () => setEditAnchor(null)
-        : () => setMoveAnchor(null);
+        : moveAnchor
+          ? () => setMoveAnchor(null)
+          : () => setScopeAnchor(null);
     const handlePointerMove = (event: PointerEvent) => {
       const x = event.clientX;
       const y = event.clientY;
@@ -223,7 +223,7 @@ export function useColumnMenu() {
     };
     document.addEventListener('pointermove', handlePointerMove);
     return () => document.removeEventListener('pointermove', handlePointerMove);
-  }, [sortAnchor, editAnchor, moveAnchor, popover.rootRef]);
+  }, [sortAnchor, editAnchor, moveAnchor, scopeAnchor, popover.rootRef]);
 
   return {
     ...popover,
@@ -234,6 +234,7 @@ export function useColumnMenu() {
     sortAnchor,
     editAnchor,
     moveAnchor,
+    scopeAnchor,
     openContextMenu,
     handleTriggerClick,
     openSortMenu: (event: MouseEvent<HTMLElement>) => {
@@ -251,16 +252,23 @@ export function useColumnMenu() {
       if (isSwitchBlocked(event.clientX, event.clientY, event.type === 'click')) return;
       openCascade('move', event.currentTarget.getBoundingClientRect(), point);
     },
+    openScopeMenu: (event: MouseEvent<HTMLElement>) => {
+      const point = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null;
+      if (isSwitchBlocked(event.clientX, event.clientY, event.type === 'click')) return;
+      openCascade('scope', event.currentTarget.getBoundingClientRect(), point);
+    },
     // Scrolling the parent changes its item's viewport coordinates. Dismiss
     // only the child; scrolling inside the child itself keeps both open.
     closeSortMenu: () => setSortAnchor(null),
     closeEditMenu: () => { setEditAnchor(null); setMoveAnchor(null); },
     closeMoveMenu: () => setMoveAnchor(null),
-    // Any submenu (sort, edit or move) closes when the popover scrolls.
+    closeScopeMenu: () => setScopeAnchor(null),
+    // Any submenu (sort, edit, move or scope) closes when the popover scrolls.
     closeSubmenu: () => {
       setSortAnchor(null);
       setEditAnchor(null);
       setMoveAnchor(null);
+      setScopeAnchor(null);
     },
   };
 }

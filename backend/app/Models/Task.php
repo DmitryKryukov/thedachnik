@@ -17,6 +17,7 @@ class Task extends Model
 
     protected $fillable = [
         'user_id',
+        'board_id',
         'id', 'track_id', 'title', 'description', 'status', 'created_at',
         'type', 'priority', 'tags', 'assignees', 'archived', 'position',
     ];

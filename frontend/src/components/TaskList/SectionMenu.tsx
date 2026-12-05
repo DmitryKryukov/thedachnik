@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { useTranslation } from '../../i18n/LangContext';
+import { ScopeMenuButton } from '../Track/TrackScopeMenu';
 import { IconChevronRight, IconPlusBold } from '../Icons';
 
 interface SectionMenuProps {
@@ -50,6 +51,7 @@ export function SectionMenu({
           <IconChevronRight className="track-menu__item-icon icon-16" />
         </button>
       )}
+      <ScopeMenuButton />
       {!isEmpty && onExportColumn && (
         <>
           <div className="track-menu__divider track-menu__divider--invisible" aria-hidden="true" />

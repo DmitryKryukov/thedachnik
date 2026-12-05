@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { ITrack } from '../../types/track';
 import { useTranslation } from '../../i18n/LangContext';
+import { ScopeMenuButton } from '../Track/TrackScopeMenu';
 import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 
 interface TrackMenuProps {
@@ -58,6 +59,7 @@ export function TrackMenu({
           <IconChevronRight className="track-menu__item-icon icon-16" />
         </button>
       )}
+      <ScopeMenuButton />
       <div className="track-menu__divider" aria-hidden="true" />
       <button
         type="button"

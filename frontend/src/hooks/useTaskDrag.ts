@@ -2,7 +2,7 @@ import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITask } from '../types/task';
 import type { TaskPosition } from '../domain/board/types';
-import { getNaturalRect, rotationAngle, findColumnElementAtPoint, findDropPosition,
+import { getNaturalRect, rotationAngle, findDropElementAtPoint, findDropPosition,
   findDuplicateDrop, findDropTarget, findMergeTarget, type DropTarget } from './taskDrag/geometry';
 import { syncMergeGhost } from './taskDrag/ghostGeometry';
 import { startDragAutoScroll } from './dragAutoScroll';
@@ -17,6 +17,8 @@ interface DragInfo {
   offsetY: number;
   /** Секция-источник инстанса в альтернативном разрезе (для тинта госта). */
   sourceSectionKey: string | null;
+  /** Драг из панели скоупа: гост инвертируется (тёмная подложка панели). */
+  inverted?: boolean;
 }
 
 const DRAG_THRESHOLD_PX = 6;
@@ -64,6 +66,9 @@ interface UseTaskDragOptions {
   // Позиция/rotate синхронизируются с гостом в handleMove.
   mergeGhostRef?: RefObject<HTMLDivElement | null>;
   mergeLabelRef?: RefObject<HTMLDivElement | null>;
+  // Бросок прямо на «пузырь» скоупа (плюс к обычному переносу): пузырь
+  // «проглатывает» задачу с дрожью счётчика.
+  onDropOnScopeBubble?: (task: ITask) => void;
 }
 
 // Секция-источник инстанса: дубли дают несколько [data-task-id] в DOM,
@@ -71,6 +76,8 @@ interface UseTaskDragOptions {
 // секции-источнику, а не к запросу по id.
 export interface DragSourceSection {
   sectionKey: string;
+  /** Источник — панель скоупа: гост рендерится в инверсии. */
+  inverted?: boolean;
 }
 
 export function useTaskDrag({
@@ -86,10 +93,14 @@ export function useTaskDrag({
   onMergeTasks,
   mergeGhostRef,
   mergeLabelRef,
+  onDropOnScopeBubble,
 }: UseTaskDragOptions) {
   const [drag, setDrag] = useState<DragInfo | null>(null);
   const [targetTrackId, setTargetTrackId] = useState<string | null>(null);
   const [targetSectionId, setTargetSectionId] = useState<string | null>(null);
+  // Курсор драга — живая позиция для магнита «пузыря» скоупа.
+  const pointerRef = useRef({ x: 0, y: 0 });
+  const [targetIsScopeBubble, setTargetIsScopeBubble] = useState(false);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
   const [cmdAddSectionId, setCmdAddSectionId] = useState<string | null>(null);
@@ -134,6 +145,7 @@ export function useTaskDrag({
         setDrag(null);
         setTargetTrackId(null);
         setTargetSectionId(null);
+        setTargetIsScopeBubble(false);
         setDropTarget(null);
         setMergeTargetId(null);
         setCmdAddSectionId(null);
@@ -141,6 +153,7 @@ export function useTaskDrag({
 
       const handleMove = (e: PointerEvent) => {
         pointer = { clientX: e.clientX, clientY: e.clientY };
+        pointerRef.current = { x: e.clientX, y: e.clientY };
         modifiers = { altKey: e.altKey, shiftKey: e.shiftKey, metaKey: e.metaKey };
         if (!moved) {
           if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) {
@@ -157,6 +170,7 @@ export function useTaskDrag({
             offsetX: startX - rect.left,
             offsetY: startY - rect.top,
             sourceSectionKey: source?.sectionKey ?? null,
+            inverted: source?.inverted ?? false,
           });
           onDragStart?.();
           stopAutoScroll = startDragAutoScroll({
@@ -187,9 +201,11 @@ export function useTaskDrag({
         const altActive = allowAltDuplicate && e.altKey;
         document.body.classList.toggle('is-alt-copy', altActive);
         const shiftActive = allowShiftMerge && e.shiftKey;
-        const columnElement = findColumnElementAtPoint(clientX, clientY);
+        const columnElement = findDropElementAtPoint(clientX, clientY);
         const nextTrackId = columnElement?.dataset.trackId ?? null;
         const nextSectionId = columnElement?.dataset.sectionId ?? null;
+        const nextBubble = columnElement?.hasAttribute('data-scope-bubble') ?? false;
+        setTargetIsScopeBubble((prev) => (prev === nextBubble ? prev : nextBubble));
         setTargetTrackId((prev) => (prev === nextTrackId ? prev : nextTrackId));
         setTargetSectionId((prev) => (prev === nextSectionId ? prev : nextSectionId));
         if (columnElement) {
@@ -245,7 +261,7 @@ export function useTaskDrag({
         finish();
         if (moved) {
           lastDragEndRef.current = Date.now();
-          const columnElement = findColumnElementAtPoint(e.clientX, e.clientY);
+          const columnElement = findDropElementAtPoint(e.clientX, e.clientY);
           const sectionKey = columnElement?.dataset.sectionId;
           const trackId = columnElement?.dataset.trackId;
           const sourceSectionKey = source?.sectionKey ?? null;
@@ -280,6 +296,7 @@ export function useTaskDrag({
             } else {
               const index = findDropPosition(columnElement, e.clientY, task.id);
               if (sectionKey !== sourceSectionKey || findDropTarget(columnElement, e.clientY, task.id)) {
+                if (columnElement.hasAttribute('data-scope-bubble')) onDropOnScopeBubble?.(task);
                 onCutMove?.(task, sourceSectionKey, sectionKey, index);
               }
             }
@@ -366,6 +383,8 @@ export function useTaskDrag({
     drag,
     targetTrackId,
     targetSectionId,
+    targetIsScopeBubble,
+    pointerRef,
     dropTarget,
     mergeTargetId,
     cmdAddSectionId,

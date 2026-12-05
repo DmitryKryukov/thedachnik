@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 import type { TaskCut } from '../../../types/task';
 import { loadTaskCut, saveTaskCut, loadHideCompleted, saveHideCompleted } from '../../../utils/cutStorage';
+import { loadSelectionTab, saveSelectionTab, type SelectionTab } from '../../../utils/selectionStorage';
 import * as settings from '../../../utils/settingsStorage';
 
 const definitions = {
   cut: [loadTaskCut, saveTaskCut],
   hideCompleted: [loadHideCompleted, saveHideCompleted],
+  selectionTab: [loadSelectionTab, saveSelectionTab],
   altDuplicateEnabled: [settings.loadAltDuplicateEnabled, settings.saveAltDuplicateEnabled],
   shortcutDuplicateEnabled: [settings.loadShortcutDuplicateEnabled, settings.saveShortcutDuplicateEnabled],
   shiftMergeEnabled: [settings.loadShiftMergeEnabled, settings.saveShiftMergeEnabled],
@@ -20,6 +22,7 @@ const definitions = {
 export interface BoardPreferences {
   cut: TaskCut;
   hideCompleted: boolean;
+  selectionTab: SelectionTab;
   altDuplicateEnabled: boolean;
   shortcutDuplicateEnabled: boolean;
   shiftMergeEnabled: boolean;
@@ -35,6 +38,7 @@ export function useBoardPreferences() {
   const [state, setState] = useState<{ values: BoardPreferences; emptyCutOverride: boolean | null }>(() => ({
     values: {
       cut: definitions.cut[0](), hideCompleted: definitions.hideCompleted[0](),
+      selectionTab: definitions.selectionTab[0](),
       altDuplicateEnabled: definitions.altDuplicateEnabled[0](),
       shortcutDuplicateEnabled: definitions.shortcutDuplicateEnabled[0](),
       shiftMergeEnabled: definitions.shiftMergeEnabled[0](), cmdAddEnabled: definitions.cmdAddEnabled[0](),
@@ -51,6 +55,7 @@ export function useBoardPreferences() {
       emptyCutOverride: ['cut', 'showEmptyCutSections', 'cmdToggleEmptyCutsEnabled'].includes(key) ? null : previous.emptyCutOverride,
     }));
     if (key === 'cut') saveTaskCut(value as TaskCut);
+    else if (key === 'selectionTab') saveSelectionTab(value as SelectionTab);
     else (definitions[key][1] as (value: boolean) => void)(value as boolean);
   }, []);
   const selectCut = useCallback((cut: TaskCut, metaKey = false) => {

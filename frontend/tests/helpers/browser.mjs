@@ -135,7 +135,7 @@ export async function useTestPage(t, {
   // смигрирует её клиентским кодеком (имена исполнителей/тегов → сущности,
   // сид справочников) и зальёт наверх. Так сиды тестов остаются в том же
   // формате, что и раньше.
-  assert.equal((await api('PUT', 'api/board', { version: 4, tracks: [], tasks: [], tags: [], types: [], assignees: [] })).status(), 204, 'пустая доска на сервере');
+  assert.equal((await api('PUT', 'api/board', { version: 5, activeBoardId: '', boards: [] })).status(), 204, 'пустая доска на сервере');
 
   await page.addInitScript(({ settings, theme, motion, username, storage, tasks, tracks, tags }) => {
     if (localStorage.getItem('dk_browser_test_seeded')) return;
@@ -199,12 +199,22 @@ export function createBrowserFixture(defaults = {}) {
 }
 
 export async function readStoredBoard(page) {
-  // Кэш доски скоупится по имени сессии (dk_user); legacy-ключи остаются
-  // только у тестов миграции до первого подхвата.
+  // Кэш доски скоупится по имени сессии (dk_user) и хранит реестр v5 —
+  // тестам нужно содержимое активной доски (контент без меты реестра).
+  // Legacy-ключи остаются только у тестов миграции до первого подхвата.
   return page.evaluate(() => {
     const user = JSON.parse(localStorage.getItem('dk_user') ?? '{"name":"Browser QA"}');
     const scoped = localStorage.getItem(`dk_board:${user.name}`);
-    return scoped !== null ? JSON.parse(scoped) : {
+    if (scoped !== null) {
+      const document = JSON.parse(scoped);
+      if (Array.isArray(document.boards)) {
+        return document.boards.find((entry) => entry.id === document.activeBoardId)
+          ?? document.boards[0]
+          ?? { tracks: [], tasks: [], tags: [], types: [], assignees: [], selections: [] };
+      }
+      return document;
+    }
+    return {
       version: 1,
       tracks: JSON.parse(localStorage.getItem('dk_tracks') ?? '[]'),
       tasks: JSON.parse(localStorage.getItem('tasks') ?? '[]'),
@@ -215,14 +225,17 @@ export async function readStoredBoard(page) {
 // Use for explicit reload scenarios: перезапись через API страницы — сервер
 // авторитетен, локальная правка кэша пережила бы только офлайн.
 export async function writeStoredBoard(page, patch) {
-  const board = { version: 4, tracks: [], tasks: [], tags: [], types: [], assignees: [], ...await readStoredBoard(page), ...patch };
+  const content = { tracks: [], tasks: [], tags: [], types: [], assignees: [], ...await readStoredBoard(page), ...patch };
+  delete content.version;
+  delete content.selections;
+  const document = { version: 5, activeBoardId: 'legacy', boards: [{ id: 'legacy', name: 'Задачи', ...content, selections: [] }] };
   await page.evaluate(async (value) => {
     const entry = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='));
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (entry) headers['X-XSRF-TOKEN'] = decodeURIComponent(entry.slice('XSRF-TOKEN='.length));
     const response = await fetch('/api/board', { method: 'PUT', credentials: 'same-origin', headers, body: JSON.stringify(value) });
     if (!response.ok) throw new Error(`writeStoredBoard: ${response.status}`);
-  }, board);
+  }, document);
 }
 
 export async function sectionSelector(page, value) {

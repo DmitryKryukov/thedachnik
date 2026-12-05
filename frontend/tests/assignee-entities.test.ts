@@ -16,7 +16,7 @@ function task(id: string, trackId = 'A', fields: Partial<ITask> = {}): ITask {
   return { id, trackId, title: id, description: '', status: TaskStatus.Open, createdAt: new Date('2026-10-20'), ...fields };
 }
 function board(tasks: ITask[] = [], assignees: BoardState['assignees'] = []): BoardState {
-  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees };
+  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees, selections: [] };
 }
 
 const PEOPLE: IAssignee[] = [
@@ -203,7 +203,8 @@ test('кодек хранит справочник и отклоняет ссы�
 });
 
 test('кодек мигрирует имена исполнителей в id: сид совпадает по имени, прочие досоздаются', () => {
-  const decoded = decodeBoardDocument({ tracks: [{ id: 'A', name: 'A' }],
+  const decoded = decodeBoardDocument({
+  selections: [], tracks: [{ id: 'A', name: 'A' }],
     tasks: [
       { id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', assignees: ['Ася', 'Пётр', 'ПЁТР'] },
       { id: 'two', title: 'two', trackId: 'A', status: 'Open', createdAt: '2026-10-20', assignee: 'Оля' },

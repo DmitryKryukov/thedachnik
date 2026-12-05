@@ -4,29 +4,29 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Персональная доска пользователя: колонки-треки в порядке ленты.
+// Справочник исполнителей доски. id — идентичность (имена могут
+// повторяться); портрет — data URL в longText.
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tracks', function (Blueprint $table) {
+        Schema::create('assignees', function (Blueprint $table) {
             $table->foreignId('user_id');
+            $table->string('board_id', 64);
             $table->string('id', 64);
             $table->string('name', 191);
             $table->string('color', 191)->nullable();
-            $table->string('icon', 191)->nullable();
-            $table->boolean('archived')->default(false);
             $table->boolean('separator')->default(false);
-            $table->boolean('excluded_from_cuts')->default(false);
-            $table->boolean('complete_on_move')->default(false);
+            $table->longText('avatar')->nullable();
+            $table->boolean('archived')->default(false);
             $table->unsignedInteger('position');
-            $table->primary(['user_id', 'id']);
+            $table->primary(['user_id', 'board_id', 'id']);
             $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('tracks');
+        Schema::dropIfExists('assignees');
     }
 };

@@ -5,6 +5,7 @@ import { createBrowserFixture } from './helpers/browser.mjs';
 const task = (id) => ({ id, title: id, trackId: 'A', description: '', status: 'Open',
   createdAt: '2026-10-24T00:00:00Z', assignees: ['Ася', 'Влад'] });
 const { setup: createPage } = createBrowserFixture({
+  selections: [],
   tracks: [{ id: 'A', name: 'A' }],
   tasks: [task('one')],
 });

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Board;
 use App\Models\Task;
 use App\Models\User;
 use Tests\ApiTestCase;
@@ -50,8 +51,10 @@ class ProfileTest extends ApiTestCase
     {
         $this->postJson('/api/register', ['name' => 'Ася', 'code' => '123456']);
         $user = User::where('name', 'Ася')->firstOrFail();
+        Board::create(['user_id' => $user->id, 'id' => 'board-1', 'name' => 'Задачи', 'position' => 0]);
         Task::create([
             'user_id' => $user->id,
+            'board_id' => 'board-1',
             'id' => 't1',
             'track_id' => 'default',
             'title' => 'Полить',
@@ -65,6 +68,7 @@ class ProfileTest extends ApiTestCase
 
         $this->deleteJson('/api/account')->assertStatus(204);
         $this->assertDatabaseMissing('users', ['name' => 'Ася']);
+        $this->assertDatabaseMissing('boards', ['id' => 'board-1']);
         $this->assertDatabaseCount('tasks', 0);
         $this->getJson('/api/board')->assertUnauthorized();
 

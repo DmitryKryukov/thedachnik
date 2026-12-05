@@ -368,7 +368,8 @@ test('меню шапки секции исполнителя — зеркало
 });
 
 test('пустая доска: панелька разрезов прозрачна и некликабельна, после появления трека выводится из прозрачности', async (t) => {
-  const page = await setup(t, { tracks: [], tasks: [], readySelector: '.main-header' });
+  const page = await setup(t, {
+  selections: [], tracks: [], tasks: [], readySelector: '.main-header' });
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.main-header__cut-set--empty').count(), 1, 'на пустой доске панелька прозрачна');
 
@@ -588,6 +589,7 @@ test('настройка «Показывать пустые треки в ра�
 test('наложенный скроллбар: высота треков не прыгает при появлении и пропадании переполнения', async (t) => {
   const initialTracks = [{ id: 'A', name: 'A', color: 'blue' }, { id: 'B', name: 'B', color: 'violet' }, { id: 'C', name: 'C', color: 'green' }];
   const page = await setup(t, {
+    selections: [],
     tracks: initialTracks,
     tasks: [
       task('t1', { trackId: 'A' }),
@@ -613,7 +615,8 @@ test('наложенный скроллбар: высота треков не п
 
   // Переполнение пропадает (один трек): высота трека остаётся той же.
   const originalBoard = await readStoredBoard(page);
-  await writeStoredBoard(page, { tracks: [initialTracks[0]], tasks: originalBoard.tasks.filter((task) => task.trackId === 'A') });
+  await writeStoredBoard(page, {
+  selections: [], tracks: [initialTracks[0]], tasks: originalBoard.tasks.filter((task) => task.trackId === 'A') });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-task-id]').first().waitFor();
   await page.waitForTimeout(300);

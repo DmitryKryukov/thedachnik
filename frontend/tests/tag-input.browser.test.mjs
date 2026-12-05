@@ -7,6 +7,7 @@ function task(tags, id = 'existing') {
 }
 
 const { setup } = createBrowserFixture({
+  selections: [],
   tracks: [{ id: 'qa', name: 'QA' }], tasks: [], username: 'Tag QA',
   height: 1100, readySelector: '.track__add-task', storage: 'legacy',
 });

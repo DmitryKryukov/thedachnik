@@ -24,6 +24,7 @@ import { isSeparatorName } from '../../../utils/separatorName';
 import { useTranslation } from '../../../i18n/LangContext';
 import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
+import type { MetaDialogValue } from '../../../components/Modals/MetaDialog';
 
 type EntityDialog = { kind: 'closed' }
   | { kind: 'createTask'; trackId?: string; prefill?: Partial<TaskDraft> }
@@ -31,10 +32,14 @@ type EntityDialog = { kind: 'closed' }
   | { kind: 'createTrack' } | { kind: 'editTrack'; trackId: string }
   | { kind: 'createTag' } | { kind: 'editTag'; tagName: string; tagId?: string }
   | { kind: 'createType' } | { kind: 'editType'; typeName: string; typeId?: string }
-  | { kind: 'createAssignee' } | { kind: 'editAssignee'; assigneeId: string };
+  | { kind: 'createAssignee' } | { kind: 'editAssignee'; assigneeId: string }
+  | { kind: 'createBoard' } | { kind: 'editBoard'; boardId: string }
+  | { kind: 'createSelection' } | { kind: 'editSelection'; selectionId: string };
 type UtilityDialog = 'settings' | 'account' | 'hotkeys' | 'help' | null;
 
-export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) {
+export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
+  // Создание выборки показывает её «План» (эталон ноябрьской сборки).
+  onSelectionCreated?: () => void) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [entity, setEntity] = useState<EntityDialog>({ kind: 'closed' });
@@ -309,11 +314,69 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean) 
       else if (board.execute(assigneeCommands.archive(id), 'archiveAssignee')) showToast(t('toast.assigneeArchived'), { kind: 'archived' });
     },
   };
+  // Доски и выборки (реестр v5): диалоги меты с общим компонентом MetaDialog.
+  const openCreateBoard = () => setEntity({ kind: 'createBoard' });
+  const openEditBoard = (boardId: string) => setEntity({ kind: 'editBoard', boardId });
+  const openCreateSelection = () => setEntity({ kind: 'createSelection' });
+  const openEditSelection = (selectionId: string) => setEntity({ kind: 'editSelection', selectionId });
+
+  const boardMetaProps = {
+    open: entity.kind === 'createBoard' || entity.kind === 'editBoard',
+    editing: entity.kind === 'editBoard'
+      ? (() => {
+          const entry = board.boards.find((item) => item.id === entity.boardId);
+          return entry ? { id: entry.id, name: entry.name, icon: entry.icon, color: entry.color } : undefined;
+        })()
+      : undefined,
+    titleKey: entity.kind === 'editBoard' ? 'board.titleEdit' : 'board.titleNew',
+    placeholderKey: 'board.namePlaceholder',
+    errorKey: 'board.nameError',
+    submitKey: 'board.create',
+    confirmTitleKey: 'confirm.titleBoard',
+    confirmTextKey: 'confirm.textBoard',
+    deleteAriaKey: 'board.deleteBoard',
+    deleteDisabled: entity.kind === 'editBoard' && board.boards.length <= 1,
+    disabledDeleteTooltipKey: 'board.lastBoardTooltip',
+    onSubmit: (value: MetaDialogValue) => {
+      if (entity.kind === 'editBoard') board.updateBoardMeta(entity.boardId, value);
+      else board.createBoard(value.name, value);
+    },
+    onDelete: entity.kind === 'editBoard' ? () => board.deleteBoard(entity.boardId) : undefined,
+    onClose: closeEntity,
+  } as const;
+
+  const selectionMetaProps = {
+    open: entity.kind === 'createSelection' || entity.kind === 'editSelection',
+    editing: entity.kind === 'editSelection'
+      ? (() => {
+          const selection = board.selections.find((item) => item.id === entity.selectionId);
+          return selection ? { id: selection.id, name: selection.name, icon: selection.icon, color: selection.color } : undefined;
+        })()
+      : undefined,
+    titleKey: entity.kind === 'editSelection' ? 'selection.titleEdit' : 'selection.titleNew',
+    placeholderKey: 'selection.namePlaceholder',
+    errorKey: 'selection.nameError',
+    submitKey: 'selection.create',
+    confirmTitleKey: 'confirm.titleSelection',
+    confirmTextKey: 'confirm.textSelection',
+    deleteAriaKey: 'selection.deleteSelection',
+    onSubmit: (value: MetaDialogValue) => {
+      if (entity.kind === 'editSelection') board.updateSelection(entity.selectionId, value);
+      else {
+        board.createSelection(value.name, { icon: value.icon, color: value.color });
+        onSelectionCreated?.();
+      }
+    },
+    onDelete: entity.kind === 'editSelection' ? () => board.deleteSelection(entity.selectionId) : undefined,
+    onClose: closeEntity,
+  } as const;
+
   return { entity, utility, setUtility, closeUtility, isOpen: entity.kind !== 'closed' || utility !== null,
     openTask, openTaskInSection, openTrack, editTask, editTrack, openTag, editTag, openType, editType,
     openAssignee, editAssignee, deleteTrack, deleteTagById, deleteTypeById, deleteAssigneeById,
+    openCreateBoard, openEditBoard, openCreateSelection, openEditSelection,
     taskProps, trackProps, trackEditProps, tagProps, tagEditProps, typeProps, typeEditProps,
-    assigneeProps, assigneeEditProps };
+    assigneeProps, assigneeEditProps, boardMetaProps, selectionMetaProps };
 }
 
 export type BoardDialogsApi = ReturnType<typeof useBoardDialogs>;

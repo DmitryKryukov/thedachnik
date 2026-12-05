@@ -12,6 +12,9 @@ import { tagCommands } from '../../domain/board/tagCommands';
 import { typeCommands } from '../../domain/board/typeCommands';
 import { assigneeCommands } from '../../domain/board/assigneeCommands';
 import { matchesCut } from '../../domain/cuts/membership';
+import * as selectionCommands from '../../domain/board/selectionCommands';
+import { SELECTION_BACKLOG_KEY, SELECTION_SCOPE_KEY } from '../../domain/cuts/keys';
+import type { TaskPosition } from '../../domain/board/types';
 import { CUT_NONE_KEY } from '../../utils/taskCuts';
 import type { ITask, TaskStatus } from '../../types/task';
 import type { ThemeMode } from '../../types/theme';
@@ -24,6 +27,9 @@ import { useBoardDialogs } from './model/useBoardDialogs';
 import { useTaskFocus } from './model/useTaskFocus';
 import { useBoardDrag } from './model/useBoardDrag';
 import { useBoardShortcuts } from './model/useBoardShortcuts';
+import { useScopePlanning } from './model/useScopePlanning';
+import { ScopeBubble } from '../../components/Scope/ScopeBubble';
+import { ScopeDrawer } from '../../components/Scope/ScopeDrawer';
 import { BoardColumns } from './ui/BoardColumns';
 import { BoardDialogs } from './ui/BoardDialogs';
 import { BoardDragLayer } from './ui/BoardDragLayer';
@@ -48,10 +54,129 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   const [searchValue, setSearchValue] = useState('');
   const [status, setStatus] = useState<TaskStatus | ''>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const view = useBoardView(board.state, { ...prefs, showEmptyCutSections: preferences.showEmptyCutSections }, searchValue, status);
-  const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose);
+  // Состав активной выборки: вкладка «Задачи» показывает только задачи
+  // выборки, «План» — всю доску (эталон ноябрьской сборки).
+  // Активная выборка и её скоуп (эталон ноябрьской сборки): «План» — вся
+  // доска с «пузырём» и панелью скоупа, «Задачи» — только состав выборки.
+  const selection = board.activeSelectionId
+    ? board.state.selections.find((item) => item.id === board.activeSelectionId) ?? null
+    : null;
+  // Удалённая выборка не должна «висеть» активной.
+  useEffect(() => {
+    if (board.activeSelectionId && !selection) board.setActiveSelectionId('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.activeSelectionId, selection]);
+  const scopeMode = !!selection && prefs.selectionTab === 'scope';
+  const removeMode = !!selection && prefs.selectionTab === 'tasks';
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Уход панели влево после «Готово» и её скрытие до следующего входа.
+  const [planningExit, setPlanningExit] = useState(false);
+  const [drawerSuppressed, setDrawerSuppressed] = useState(false);
+  const scopeIds = selection && prefs.selectionTab === 'tasks'
+    ? new Set(selection.taskIds)
+    : null;
+  const view = useBoardView(board.state, { ...prefs, showEmptyCutSections: preferences.showEmptyCutSections }, searchValue, status, scopeIds);
+  // Состав скоупа — в порядке списка выборки, через фильтры доски (поиск,
+  // статус, «Скрыть выполненные»).
+  const scopeTasks = (selection?.taskIds ?? [])
+    .map((taskId) => view.filteredTasks.find((task) => task.id === taskId))
+    .filter((task): task is ITask => !!task);
+
+  const [acceptTick, setAcceptTick] = useState(0);
+  const [removeTick, setRemoveTick] = useState(0);
+  const [wobbleTick, setWobbleTick] = useState(0);
+  const bumpAccept = () => { setAcceptTick((tick) => tick + 1); setWobbleTick((tick) => tick + 1); };
+  const bumpRemove = () => { setRemoveTick((tick) => tick + 1); setWobbleTick((tick) => tick + 1); };
+
+  // Скоуп-операции: дроп задач в зоны скоупа и пункты меню.
+  const handleScopeDrop = (task: ITask, source: string | null, target: string, position?: TaskPosition) => {
+    const id = board.activeSelectionId;
+    if (!id) return;
+    if (target === SELECTION_SCOPE_KEY && source !== SELECTION_SCOPE_KEY) {
+      if (board.execute(selectionCommands.addToScope(id, task.id, position), 'moveToScope')) bumpAccept();
+      return;
+    }
+    if (target === SELECTION_BACKLOG_KEY && source === SELECTION_SCOPE_KEY) {
+      if (board.execute(selectionCommands.removeFromScope(id, task.id), 'moveFromScope')) bumpRemove();
+      return;
+    }
+    if (target === SELECTION_SCOPE_KEY && source === SELECTION_SCOPE_KEY) {
+      board.execute(selectionCommands.moveInScope(id, task.id, position), 'sortScope');
+    }
+  };
+  const addTasksToScope = (taskIds: string[]) => {
+    const id = board.activeSelectionId;
+    if (!id || taskIds.length === 0) return;
+    const inScope = new Set(board.read().selections.find((item) => item.id === id)?.taskIds ?? []);
+    const added = [...new Set(taskIds)].filter((taskId) => !inScope.has(taskId));
+    if (added.length && board.execute(selectionCommands.addToScope(id, added), 'moveToScope')) bumpAccept();
+  };
+  const removeTasksFromScope = (taskIds: string[]): boolean => {
+    const id = board.activeSelectionId;
+    if (!id || taskIds.length === 0) return false;
+    const inScope = new Set(board.read().selections.find((item) => item.id === id)?.taskIds ?? []);
+    const removing = [...new Set(taskIds)].filter((taskId) => inScope.has(taskId));
+    if (removing.length === 0) return false;
+    if (!board.execute(selectionCommands.removeFromScope(id, removing), 'moveFromScope')) return false;
+    bumpRemove();
+    return true;
+  };
+  const handleBubbleDrop = (task: ITask) => {
+    const current = board.read().selections.find((item) => item.id === board.activeSelectionId);
+    if (current && !current.taskIds.includes(task.id)) bumpAccept();
+  };
+
+  const planning = useScopePlanning({
+    scopeTaskIds: scopeTasks.map((task) => task.id),
+    tasks: board.state.tasks,
+    onAssignBoard: (taskId, assigneeId) => board.execute(selectionCommands.assignTaskTo(taskId, assigneeId), 'assignTask'),
+    onRemoveBoard: (taskId) => removeTasksFromScope([taskId]),
+    onUndoBoard: board.undo,
+    onRedoBoard: board.redo,
+  });
+
+  // Скоуп-режим держит панель и сессию: выход из выборки закрывает всё,
+  // «Готово» уводит панель влево, переключает на «Задачи» и прячет её.
+  useEffect(() => {
+    if (!scopeMode) {
+      setDrawerOpen(false);
+      planning.exit();
+    }
+  }, [scopeMode, planning.exit]);
+  useEffect(() => {
+    if (scopeMode) {
+      setPlanningExit(false);
+      setDrawerSuppressed(false);
+    }
+  }, [scopeMode]);
+  const onPlanningDone = () => {
+    setPlanningExit(true);
+    setDrawerOpen(false);
+    planning.exit();
+    preferences.set('selectionTab', 'tasks');
+    window.setTimeout(() => {
+      setPlanningExit(false);
+      setDrawerSuppressed(true);
+    }, 450);
+  };
+
+  // «Пузырь» живёт дольше закрытия выборки — короткий отъезд вместо обрыва.
+  const [bubbleMounted, setBubbleMounted] = useState(!!selection);
+  useEffect(() => {
+    if (selection) {
+      setBubbleMounted(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setBubbleMounted(false), 650);
+    return () => window.clearTimeout(timer);
+  }, [selection]);
+
+  const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose, () => preferences.set('selectionTab', 'scope'));
   const focus = useTaskFocus();
-  const drag = useBoardDrag(board, view, prefs, focus.close);
+  const drag = useBoardDrag(board, view, prefs, focus.close, {
+    onMove: handleScopeDrop,
+    onBubbleDrop: handleBubbleDrop,
+  });
   const clipboard = useBoardClipboard(board);
   const transfer = useBoardTransfer(board);
   const { uiColor, setUiColor } = useUiColor();
@@ -83,12 +208,25 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   };
 
   useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag || !!drag.tagDrag.drag || !!drag.typeDrag.drag || !!drag.assigneeDrag.drag,
+    planning: planning.open,
     searchRef: searchInputRef, cut: view.cut, hideCompleted: prefs.hideCompleted,
     onCut: selectCut, onHideCompleted: (next) => preferences.set('hideCompleted', next),
     onNewTask: () => dialogs.openTask(), onNewTrack: dialogs.openTrack, onNewTag: dialogs.openTag,
     onNewType: dialogs.openType,
-    onUndo: () => { const operation = board.undo(); if (operation) showToast(t(`undo.${operation}`), { kind: 'undo' }); },
-    onRedo: () => { const operation = board.redo(); if (operation) showToast(t(`redo.${operation}`), { kind: 'redo' }); },
+    // В планировании Ctrl+Z ходит по шагам сессии; шаг с правкой доски
+    // сквозь сессию зовёт историю доски («queue» — тоста нет).
+    onUndo: () => {
+      const planned = planning.open ? planning.undo() : null;
+      if (planned === 'queue') return;
+      const operation = planned ?? board.undo();
+      if (operation) showToast(t(`undo.${operation}` as Parameters<typeof t>[0]), { kind: 'undo' });
+    },
+    onRedo: () => {
+      const planned = planning.open ? planning.redo() : null;
+      if (planned === 'queue') return;
+      const operation = planned ?? board.redo();
+      if (operation) showToast(t(`redo.${operation}` as Parameters<typeof t>[0]), { kind: 'redo' });
+    },
   });
 
   const withFocus = (action: (task: ITask) => void) => () => {
@@ -104,10 +242,13 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   }
 
   return <>
-    <Header userName={userName} avatarEmotion={avatarEmotion} searchValue={searchValue} status={status}
+    <Header board={board} selectionTab={prefs.selectionTab} userName={userName} avatarEmotion={avatarEmotion} searchValue={searchValue} status={status}
       cut={view.cut} hideCompleted={prefs.hideCompleted} cutPanelEmpty={!view.contentTracks.length}
       onSearchChange={setSearchValue} onStatusChange={setStatus}
       onCutChange={selectCut} onHideCompletedChange={(next) => preferences.set('hideCompleted', next)}
+      onSelectionTabChange={(tab) => preferences.set('selectionTab', tab)}
+      onCreateBoard={dialogs.openCreateBoard} onEditBoard={dialogs.openEditBoard}
+      onCreateSelection={dialogs.openCreateSelection} onEditSelection={dialogs.openEditSelection}
       onOpenSettings={() => dialogs.setUtility('settings')} onOpenSubscription={() => dialogs.setUtility('account')}
       onOpenHotkeys={() => dialogs.setUtility('hotkeys')} onOpenHelp={() => dialogs.setUtility('help')}
       onLogout={onLogout} onImportBoard={transfer.importBoard} onExportBoard={transfer.exportBoard} searchInputRef={searchInputRef} />
@@ -134,6 +275,8 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onStripAssigneeTasks={(id) => { if (board.execute(assigneeCommands.strip(id), 'stripAssignee')) showToast(t('toast.assigneeStripped'), { kind: 'stripped' }); }}
       onExportColumn={transfer.exportColumn}
       onExportNone={transfer.exportNone}
+      scopeMode={scopeMode} scopeRemoveMode={removeMode}
+      onAddTasksToScope={addTasksToScope} onRemoveTasksFromScope={removeTasksFromScope}
       onMoveColumnTasks={(cut, source, target) => {
         if (board.execute(taskCommands.moveColumn(cut, source, target), 'moveColumnTasks')) {
           showToast(t('toast.tasksMoved', { name: target.title }), { kind: 'moved' });
@@ -154,10 +297,59 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onDeleteAllData,
     }} account={{ userName, uiColor, avatarEmotion, onUiColorChange: setUiColor,
       onAvatarEmotionChange: setAvatarEmotion, onSave: onUpdateUser }} />
+    {bubbleMounted && (
+      <>
+        <ScopeBubble
+          mode={drag.taskDrag.drag && selection?.taskIds.includes(drag.taskDrag.drag.task.id)
+            ? 'drop-skip'
+            : drag.taskDrag.drag ? 'drop-new' : 'idle'}
+          taskCount={scopeTasks.length}
+          acceptTick={acceptTick} removeTick={removeTick} wobbleTick={wobbleTick}
+          pointerRef={drag.taskDrag.pointerRef}
+          dragging={!!drag.taskDrag.drag}
+          onOpen={() => setDrawerOpen((open) => !open)}
+          visible={scopeMode}
+          instantExit={planningExit}
+        />
+        {!drawerSuppressed && (
+          <ScopeDrawer
+            open={scopeMode && drawerOpen}
+            planning={planning.open || planningExit}
+            exitLeft={planningExit}
+            tasks={scopeTasks}
+            tags={board.state.tags} types={board.state.types} tracks={board.state.tracks} assignees={board.state.assignees}
+            emptyMessage={t('scope.drawerEmpty')}
+            draggingTaskId={drag.taskDrag.drag?.task.id ?? null}
+            taskDropTarget={drag.taskDrag.drag && drag.taskDrag.targetSectionId === SELECTION_SCOPE_KEY ? drag.taskDrag.dropTarget : null}
+            onEdit={(task) => { if (!drag.taskDrag.wasDragging()) dialogs.editTask(task); }}
+            onCardPointerDown={(event, task) => {
+              drag.taskDrag.startDrag(event, task, event.currentTarget, { sectionKey: SELECTION_SCOPE_KEY, inverted: true });
+            }}
+            onClose={() => setDrawerOpen(false)}
+            onEnterPlanning={planning.enter}
+            onExitPlanning={planning.exit}
+            planQueue={planning.queue}
+            onPlanAssign={(task, assigneeId) => planning.assign(task.id, assigneeId)}
+            onPlanManual={(task) => planning.markManual(task.id)}
+            onPlanSkip={(task) => planning.skip(task.id)}
+            onPlanRemove={(task) => planning.removeFromScope(task.id)}
+            onPlanPassRoundEnd={planning.passRoundEnd}
+            onPlanDone={onPlanningDone}
+          />
+        )}
+      </>
+    )}
     <BoardDragLayer state={board.state} view={view} dragApi={drag} />
     <TaskFocusLayer state={board.state} focus={focus.state} cut={view.cut} drag={drag} onToggleStatus={toggleStatus}
       menu={{ canPaste: clipboard.canPaste, withClipboard: view.cut !== 'type', onClose: focus.close,
         onEdit: withFocus((task) => dialogs.editTask(task, true)), onCopy: withFocus(clipboard.copyTask),
+        scopeAction: selection ? {
+          inScope: !!(focus.state && selection.taskIds.includes(focus.state.taskId)),
+          onSelect: withFocus((task) => {
+            if (selection.taskIds.includes(task.id)) removeTasksFromScope([task.id]);
+            else addTasksToScope([task.id]);
+          }),
+        } : undefined,
         onCut: withFocus(clipboard.cutTask), onPaste: withFocus(clipboard.pasteTask), onDuplicate: withFocus(drag.duplicateTask),
         onExport: withFocus((task) => transfer.exportTask(task)),
         onArchive: withFocus((task) => {

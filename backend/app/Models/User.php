@@ -66,6 +66,18 @@ class User extends Authenticatable
         return $this->hasMany(Assignee::class);
     }
 
+    /** @return HasMany<Board> */
+    public function boards(): HasMany
+    {
+        return $this->hasMany(Board::class);
+    }
+
+    /** @return HasMany<Selection> */
+    public function selections(): HasMany
+    {
+        return $this->hasMany(Selection::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *

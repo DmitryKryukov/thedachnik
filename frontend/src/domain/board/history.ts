@@ -1,4 +1,5 @@
 import { sameBoard } from './equality';
+import { pruneSelections } from './selectionCommands';
 import type { BoardOperation, BoardState, BoardUpdate } from './types';
 
 interface HistoryEntry { board: BoardState; operation: BoardOperation }
@@ -14,7 +15,9 @@ export function createHistory(board: BoardState): BoardHistory {
 }
 
 export function commitBoard(history: BoardHistory, update: BoardUpdate, operation: BoardOperation): BoardHistory {
-  const board = update(history.board);
+  // Подчистка членства выборок — после каждой операции: удалённые задачи
+  // выпадают из скоупа, дубли срезаются (согласованность данных).
+  const board = pruneSelections(update(history.board));
   if (sameBoard(history.board, board)) return history;
   return { board, past: [...history.past, { board: history.board, operation }].slice(-MAX_UNDO_STEPS), future: [] };
 }

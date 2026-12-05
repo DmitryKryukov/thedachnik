@@ -1,0 +1,10 @@
+// Доски и выборки (реестр v5): меню досок, вкладки выборки, скоуп-панель,
+// «пузырь», планирование, каскадное меню трека. Правила — эталон ноябрьской
+// сборки; порядок partials единый для всей фичи.
+@use 'selection/board-select';
+@use 'selection/selection-tabs';
+@use 'selection/scope-bubble';
+@use 'selection/scope-drawer';
+@use 'selection/scope-planning';
+@use 'selection/track-scope-menu';
+@use 'selection/scope-drag';

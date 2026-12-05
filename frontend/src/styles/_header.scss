@@ -2,18 +2,20 @@
 
 .main-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px;
   z-index: 2;
 
   @media (max-width: 1023px) {
-    // Логотип и блок кнопок (уведомления, аватар) — в одной строке; поиск
-    // и разрез переезжают под них. Grid, а не flex-wrap: так строки заданы
-    // явно, а логотип сжимается в своей ячейке, вместо переноса кнопок.
+    // Логотип и блок кнопок (уведомления, аватар) — в одной строке; поиск,
+    // разрез и ряд выборок переезжают под них. Grid, а не flex-wrap: так
+    // строки заданы явно, а логотип сжимается в своей ячейке, вместо
+    // переноса кнопок.
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'logo aside' 'filter filter';
+    grid-template-areas: 'logo aside' 'filter filter' 'cut cut';
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
@@ -31,6 +33,10 @@
 
     .main-header__filter-wrapper {
       grid-area: filter;
+    }
+
+    .main-header__cut-row {
+      grid-area: cut;
     }
   }
 }
@@ -257,6 +263,44 @@
   .segmented-control__text {
     white-space: nowrap;
   }
+}
+
+// Переключатели досок и выборок (реестр досок v5): текстовая кнопка-чип
+// рядом с логотипом (доска) и в строке разрезов (выборка).
+.board-switcher {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.board-switcher__trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  height: 48px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background-color: var(--background-base);
+  color: var(--foreground-body);
+  cursor: pointer;
+  transition: background-color var(--ease-out-quint) 0.3s;
+
+  &:hover {
+    background-color: var(--background-card);
+  }
+}
+
+.board-switcher__trigger--selection {
+  height: 40px;
+  background-color: var(--background-card);
+}
+
+.board-switcher__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .main-header__cut-set .segmented-control__icon {

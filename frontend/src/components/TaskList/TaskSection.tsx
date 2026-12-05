@@ -9,6 +9,7 @@ import { trackIconComponents } from '../Icons/trackIconRegistry';
 import { assigneePortrait, assigneeRotate } from '../../utils/assigneeAvatars';
 import { ColumnShell } from '../Column/ColumnShell';
 import { ColumnMenu, type EditTasks } from '../Column/ColumnMenu';
+import type { ScopeMenuPlanning } from '../Track/TrackScopeMenu';
 import type { MoveTasks } from './SectionMoveMenu';
 import { useColumnMenu } from '../../hooks/useColumnMenu';
 import { SectionMenu } from './SectionMenu';
@@ -61,6 +62,7 @@ interface TaskSectionProps {
   editTasks?: EditTasks;
   /** Каскад «Перенести задачи»: список колонок-целей для текущей секции. */
   moveTasks?: MoveTasks;
+  scopePlanning?: ScopeMenuPlanning;
   /** Буфер и архив для секции «Без …»: меню получает пункты вырезать/
       копировать/вставить/архивировать задачи по аналогии с сущностями.
       Экспорт колонки возможен, пока в ней есть задачи. */
@@ -118,6 +120,7 @@ export function TaskSection({
   noneMenu,
   editTasks,
   moveTasks,
+  scopePlanning,
   onTaskContextMenu,
 }: TaskSectionProps) {
   // Оттенок секции — цвет сущности (исполнителя, тега, типа); «Без …»
@@ -216,7 +219,7 @@ export function TaskSection({
       onContextMenu={(event, task) => onTaskContextMenu(event, task, section.key)}
       onAddTask={onAddTask}
       menu={(
-        <ColumnMenu controller={menuController} isSection hiddenSorts={hiddenSorts} editTasks={columnEditTasks} moveTasks={moveTasks} onSort={(sort) => onSortSection(section.key, sort)}>
+        <ColumnMenu controller={menuController} isSection hiddenSorts={hiddenSorts} editTasks={columnEditTasks} moveTasks={moveTasks} scopePlanning={scopePlanning} onSort={(sort) => onSortSection(section.key, sort)}>
           {menu ? menu(menuController) : section.key === CUT_NONE_KEY && noneMenu ? (
             <SectionMenu
               taskCount={tasks.length}

@@ -13,6 +13,7 @@ class Type extends Model
 
     protected $fillable = [
         'user_id',
+        'board_id',
         'name', 'color', 'icon', 'client_id', 'separator',
         'complete_on_add', 'archived', 'position',
     ];

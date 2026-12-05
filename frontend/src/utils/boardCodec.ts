@@ -1,8 +1,9 @@
 import type { ITask } from '../types/task';
-import type { ITrack } from '../types/track';
+import { TRACK_COLORS, TRACK_ICONS, type ITrack, type TrackColor, type TrackIcon } from '../types/track';
 import type { ITag } from '../types/tag';
 import type { IType } from '../types/type';
 import type { IAssignee } from '../types/assignee';
+import type { SelectionData } from '../domain/board/types';
 import { isPlainTask, isValidTask, parseTask } from './taskCodec';
 import { isValidTrack, normalizeTrack } from './trackCodec';
 import { isValidTag, normalizeTag } from './tagCodec';
@@ -30,11 +31,14 @@ export interface BoardData {
   tags: ITag[];
   types: IType[];
   assignees: IAssignee[];
+  /** Выборки доски (документы v5 и фрагменты с выборками). */
+  selections?: SelectionData[];
   fragment?: BoardFragment;
 }
 
 export interface BoardIssue {
-  code: 'json' | 'structure' | 'version' | 'track' | 'task' | 'tag' | 'type' | 'assignee'
+  code: 'json' | 'structure' | 'version' | 'board' | 'selection'
+    | 'track' | 'task' | 'tag' | 'type' | 'assignee'
     | 'duplicate-id' | 'track-reference' | 'assignee-reference';
   path: string;
   message: string;
@@ -43,6 +47,74 @@ export interface BoardIssue {
 export type BoardParseResult =
   | { ok: true; board: BoardData; fragment: BoardFragment }
   | { ok: false; issues: BoardIssue[] };
+
+/**
+ * Разбор списка выборок для документов с выборками (v5 и их фрагменты):
+ * обязательные id/имя, уникальность id, белые списки иконок/цветов и
+ * канонизация членства — только существующие задачи, порядок сохраняется,
+ * дубли срезаются. Общий код реестра и фрагментов: правила не дублируются.
+ */
+export function decodeSelectionList(
+  raw: unknown,
+  aliveTaskIds: ReadonlySet<string>,
+  path: string,
+  issues: BoardIssue[],
+): SelectionData[] | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    issues.push({ code: 'structure', path: `${path}.selections`, message: 'Выборки должны быть массивом' });
+    return null;
+  }
+  const selections: SelectionData[] = [];
+  const seenIds = new Set<string>();
+  for (const item of raw) {
+    const selectionPath = `${path}.selections`;
+    if (!isPlainTask(item)) {
+      issues.push({ code: 'selection', path: selectionPath, message: 'Выборка должна быть объектом' });
+      continue;
+    }
+    const id = item.id;
+    if (typeof id !== 'string' || !id) {
+      issues.push({ code: 'selection', path: `${selectionPath}.id`, message: 'У выборки должен быть идентификатор' });
+      continue;
+    }
+    if (seenIds.has(id)) {
+      issues.push({ code: 'duplicate-id', path: `${selectionPath}.id`, message: 'Повторяющийся идентификатор выборки' });
+      continue;
+    }
+    const name = item.name;
+    if (typeof name !== 'string' || !name.trim()) {
+      issues.push({ code: 'selection', path: `${selectionPath}.name`, message: 'У выборки должно быть имя' });
+      continue;
+    }
+    const icon = item.icon;
+    if (icon !== undefined && (typeof icon !== 'string' || !TRACK_ICONS.includes(icon as TrackIcon))) {
+      issues.push({ code: 'selection', path: `${selectionPath}.icon`, message: 'Неизвестная иконка' });
+      continue;
+    }
+    const color = item.color;
+    if (color !== undefined && (typeof color !== 'string' || !TRACK_COLORS.includes(color as TrackColor))) {
+      issues.push({ code: 'selection', path: `${selectionPath}.color`, message: 'Неизвестный цвет' });
+      continue;
+    }
+    const rawTaskIds = item.taskIds;
+    if (rawTaskIds !== undefined && !Array.isArray(rawTaskIds)) {
+      issues.push({ code: 'selection', path: `${selectionPath}.taskIds`, message: 'Список задач выборки должен быть массивом' });
+      continue;
+    }
+    const seenTasks = new Set<string>();
+    seenIds.add(id);
+    selections.push({
+      id,
+      name: name.trim(),
+      ...(typeof icon === 'string' ? { icon: icon as TrackIcon } : {}),
+      ...(typeof color === 'string' ? { color: color as TrackColor } : {}),
+      taskIds: ((rawTaskIds as unknown[]) ?? []).filter((taskId): taskId is string =>
+        typeof taskId === 'string' && aliveTaskIds.has(taskId) && !seenTasks.has(taskId) && (seenTasks.add(taskId), true)),
+    });
+  }
+  return selections;
+}
 
 // Сущности тегов появились в версии 2. Файл версии 1 (и хранилище до
 // миграции) справочник тегов не содержит — он выводится из тегов задач:
@@ -317,6 +389,8 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
     if (flag) assignee.separator = true;
     else delete assignee.separator;
   }
+  const selections = decodeSelectionList(value.selections, new Set(tasks.map((task) => task.id)), '', issues);
+  if (selections === null) return { ok: false, issues };
   return {
     ok: true,
     fragment: (rawFragment as BoardFragment) ?? 'board',
@@ -327,6 +401,9 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
       tags: dedupeTagNames(hasTagList ? tags : deriveTags(tasks)),
       types: dedupeTypeNames(types),
       assignees,
+      // Поле появляется, только если было в документе: снимки без выборок
+      // не обрастают пустым списком.
+      ...(selections !== undefined ? { selections } : {}),
     },
   };
 }

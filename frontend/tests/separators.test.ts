@@ -20,7 +20,7 @@ function task(id: string, trackId = 'A', fields: Partial<ITask> = {}): ITask {
   return { id, trackId, title: id, description: '', status: TaskStatus.Open, createdAt: new Date('2026-10-20'), ...fields };
 }
 function board(tasks: ITask[] = [], fields: Partial<BoardState> = {}): BoardState {
-  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees: [], ...fields };
+  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees: [], selections: [], ...fields } as BoardState;
 }
 // Сырая задача для кодека: кодек принимает строку ISO, а не Date.
 function rawTask(id: string, trackId: string, fields: Record<string, unknown> = {}) {

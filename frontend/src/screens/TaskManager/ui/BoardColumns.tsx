@@ -9,6 +9,7 @@ import { IconTagAdd, IconTrackAdd } from '../../../components/Icons';
 import { IconConstructorPlus } from '../../../components/Icons';
 import { IconCourierBackpackPlus } from '../../../components/Icons';
 import type { MoveTasks, MoveEntry } from '../../../components/TaskList/SectionMoveMenu';
+import type { ScopeMenuPlanning } from '../../../components/Track/TrackScopeMenu';
 import { trackIconComponents } from '../../../components/Icons/trackIconRegistry';
 import { typeSectionKey, assigneeSectionValue, separatorSectionValue, cutSectionKeysEqual, type CutSection } from '../../../utils/taskCuts';
 import { useGrabScroll } from '../../../hooks/useGrabScroll';
@@ -49,14 +50,31 @@ interface Props {
   onExportNone: (cut: TaskCut) => void;
   /** «Перенести задачи» колонки: перенос всех задач секции-источника в цель. */
   onMoveColumnTasks: (cut: TaskCut, source: CutSection, target: CutSection) => void;
+  /** Режим выборки «План»: меню колонки предлагает внести/убрать задачи. */
+  scopeMode: boolean;
+  /** Режим выборки «Задачи»: только «Убрать из скоупа». */
+  scopeRemoveMode: boolean;
+  onAddTasksToScope: (taskIds: string[]) => void;
+  onRemoveTasksFromScope: (taskIds: string[]) => void;
 }
 
 export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, onContextMenu,
   onSortTrack, onSortSection, onArchiveTrack, onArchiveTasks, onArchiveTag, onArchiveTagTasks, onStripTagTasks,
   onArchiveType, onArchiveTypeTasks, onStripTypeTasks,
   onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks, onExportColumn, onExportNone,
-  onMoveColumnTasks }: Props) {
+  onMoveColumnTasks, scopeMode, scopeRemoveMode, onAddTasksToScope, onRemoveTasksFromScope }: Props) {
   const { t } = useTranslation();
+  // Пункт «Планирование скоупа»: действия над всеми задачами колонки/секции
+  // (эталон ноябрьской сборки).
+  const scopePlanningFor = (tasks: ITask[]): ScopeMenuPlanning | undefined => {
+    const ids = tasks.map((task) => task.id);
+    if (scopeMode) return {
+      onAddAll: () => onAddTasksToScope(ids),
+      onRemoveAll: () => onRemoveTasksFromScope(ids),
+    };
+    if (scopeRemoveMode && ids.length > 0) return { onRemoveAll: () => onRemoveTasksFromScope(ids) };
+    return undefined;
+  };
   const scroller = useGrabScroll<HTMLDivElement>();
   const scrollbar = useTracksScrollbar(scroller.ref);
   const taskDrag = drag.taskDrag;
@@ -162,6 +180,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
               onCopyTrackTasks={clipboard.copyTrack} onPasteTrackTasks={clipboard.pasteTrack} canPaste={clipboard.canPaste}
               onSortTrack={onSortTrack} onArchiveTrack={onArchiveTrack} onArchiveTasks={onArchiveTasks}
               moveTasks={buildMoveTasks({ key: track.id, title: track.name })}
+              scopePlanning={scopePlanningFor(view.tasksByTrack.get(track.id) ?? [])}
             />            ) : view.visibleCutSections.map((section) => {
               // Линия-сепаратор в альтернативном разрезе: та же колонка без
               // задач — цели драга колонок; модалка и меню берутся из
@@ -264,6 +283,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                 noneMenu={noneMenu}
                 editTasks={entityEditTasks}
                 moveTasks={buildMoveTasks(section)}
+                scopePlanning={scopePlanningFor(view.cutInstances.get(section.key) ?? [])}
                 onEditTag={tag ? (item) => { if (!drag.tagDrag.wasDragging()) dialogs.editTag(item); } : undefined}
                 onEditType={type ? (item) => { if (!drag.typeDrag.wasDragging()) dialogs.editType(item); } : undefined}
                 onEditAssignee={assignee ? (item) => { if (!drag.assigneeDrag.wasDragging()) dialogs.editAssignee(item); } : undefined}

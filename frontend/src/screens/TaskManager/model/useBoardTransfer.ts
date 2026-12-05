@@ -20,11 +20,11 @@ export function useBoardTransfer(board: BoardApi) {
   const exportBoard = useCallback(() => {
     const current = exportableBoard(read());
     downloadBoard(FALLBACK_EXPORT_NAME,
-      serializeBoard(current.tracks, current.tasks, current.tags, current.types, current.assignees, 'board'));
+      serializeBoard(current.tracks, current.tasks, current.tags, current.types, current.assignees, 'board', current.selections));
   }, [read]);
   const downloadFragment = useCallback((file: BoardFragmentFile, filename: string) => {
     downloadBoard(sanitizeFilename(filename),
-      serializeBoard(file.tracks, file.tasks, file.tags, file.types, file.assignees, file.fragment));
+      serializeBoard(file.tracks, file.tasks, file.tags, file.types, file.assignees, file.fragment, file.selections));
   }, []);
   const exportTask = useCallback((task: ITask) => {
     const file = buildTaskFragment(exportableBoard(read()), task.id);
@@ -59,7 +59,7 @@ export function useBoardTransfer(board: BoardApi) {
       }
       const { fragment } = result;
       if (fragment === 'board') {
-        execute(boardCommands.replace(exportableBoard(result.board)), 'importBoard', true);
+        execute(boardCommands.replace(exportableBoard({ ...result.board, selections: result.board.selections ?? [] })), 'importBoard', true);
         showToast(t('toast.boardImported'), { kind: 'imported' });
         return;
       }

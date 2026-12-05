@@ -1,5 +1,11 @@
 import type { TaskCut } from '../../types/task';
 
+// Ключи зон скоупа выборки: карточки списка скоупа, «пузырь» и оверлей
+// «вернуть в бэклог» — такие же дроп-цели, как секции разрезов (эталон
+// ноябрьской сборки).
+export const SELECTION_SCOPE_KEY = 'selection:scope';
+export const SELECTION_BACKLOG_KEY = 'selection:backlog';
+
 // Ключ постоянной секции «Без …» (без исполнителя / без типа / без тегов).
 // Она всегда первая в наборе и всегда видима — даже пустая.
 export const CUT_NONE_KEY = 'empty:';

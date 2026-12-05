@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Track } from '../../../components/Track/Track';
 import { Separator } from '../../../components/Column/Separator';
 import { TaskCard } from '../../../components/TaskList/TaskCard';
+import { ScopeTaskCard } from '../../../components/Scope/ScopeTaskCard';
+import { TaskStatus } from '../../../types/task';
 import { TaskSection } from '../../../components/TaskList/TaskSection';
 import { syncMergeGhost } from '../../../hooks/useTaskDrag';
 import { CUT_NONE_KEY, assigneeSectionKey, tagSectionKey, typeSectionKey, assigneeSectionValue,
@@ -184,9 +186,17 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
                 : { ['--track-color' as string]: 'var(--track-placeholder)' }
             }
           >
-            <div className="task task--drag-source">
-              <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} tags={view.tags} types={view.types} assignees={view.assignees} />
-            </div>
+            {drag.inverted ? (
+              // Гост из панели скоупа: карточка панели в инверсии (тёмная
+              // подложка скоупа под светлой карточкой).
+              <div className={`scope-drawer__task scope-drawer__task--inverted${drag.task.status === TaskStatus.Closed ? ' scope-drawer__task--closed' : ''}`}>
+                <ScopeTaskCard task={drag.task} tags={view.tags} types={view.types} assignees={view.assignees} />
+              </div>
+            ) : (
+              <div className="task task--drag-source">
+                <TaskCard task={drag.task} track={cut !== 'track' ? taskSourceTrack : undefined} tags={view.tags} types={view.types} assignees={view.assignees} />
+              </div>
+            )}
           </div>
         </div>
       )}

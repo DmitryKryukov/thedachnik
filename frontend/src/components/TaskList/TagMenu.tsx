@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { ITag } from '../../types/tag';
 import { useTranslation } from '../../i18n/LangContext';
+import { ScopeMenuButton } from '../Track/TrackScopeMenu';
 import { IconChevronRight, IconPencilFill, IconPlusBold } from '../Icons';
 
 interface TagMenuProps {
@@ -61,6 +62,7 @@ export function TagMenu({
         <span className="track-menu__item-label">{t('menu.moveTasks')}</span>
         <IconChevronRight className="track-menu__item-icon icon-16" />
       </button>
+      <ScopeMenuButton />
       {!isEmpty && (
         <button
           type="button"

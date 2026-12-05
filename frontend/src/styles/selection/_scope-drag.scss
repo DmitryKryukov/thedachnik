@@ -1,0 +1,2 @@
+// Дроп в скоуп: курсор запрета на задаче, уже лежащей в скоупе.
+body.is-dragging.is-scope-skip,body.is-dragging.is-scope-skip * {cursor:not-allowed}

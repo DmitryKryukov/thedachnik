@@ -17,6 +17,7 @@ class Track extends Model
 
     protected $fillable = [
         'user_id',
+        'board_id',
         'id', 'name', 'color', 'icon', 'archived', 'separator',
         'excluded_from_cuts', 'complete_on_move', 'position',
     ];

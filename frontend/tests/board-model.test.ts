@@ -13,13 +13,14 @@ function task(id: string, trackId = 'A', fields: Partial<ITask> = {}): ITask {
   return { id, trackId, title: id, description: '', status: TaskStatus.Open, createdAt: new Date('2026-10-20'), ...fields };
 }
 function board(tasks: ITask[] = []): BoardState {
-  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees: [] };
+  return { tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks, tags: [], types: [], assignees: [], selections: [] };
 }
 
 test('empty import replaces both collections and one undo restores the entire board', () => {
   const before = board([task('old')]);
   const initial = createHistory(before);
-  const imported = commitBoard(initial, boardCommands.replace({ tracks: [{ id: 'A', name: 'Imported' }], tasks: [], tags: [], types: [], assignees: [] }), 'importBoard');
+  const imported = commitBoard(initial, boardCommands.replace({
+  selections: [], tracks: [{ id: 'A', name: 'Imported' }], tasks: [], tags: [], types: [], assignees: [] }), 'importBoard');
   assert.deepEqual(imported.board.tasks, []);
   assert.equal(imported.past.length, 1);
   const undo = undoBoard(imported)!;

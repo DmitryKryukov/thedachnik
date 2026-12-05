@@ -1,24 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { commitBoard, createHistory, redoBoard, undoBoard, type BoardHistory } from '../../../domain/board/history';
-import type { BoardOperation, BoardUpdate } from '../../../domain/board/types';
-import { loadBoard, onSyncError, saveBoard, type BoardLoadResult } from '../../../utils/boardRepository';
+import type { BoardOperation, BoardState, BoardUpdate, SelectionData } from '../../../domain/board/types';
+import {
+  getRegistry,
+  loadBoard,
+  mutateRegistry,
+  onSyncError,
+  saveBoard,
+  type BoardLoadResult,
+} from '../../../utils/boardRepository';
+import {
+  createBoardEntry,
+  DEFAULT_BOARD_ICON,
+  DEFAULT_SELECTION_ICON,
+  type BoardEntry,
+  type RegistryData,
+} from '../../../utils/registryCodec';
+import { createSelection, patchSelection, removeSelection } from '../../../domain/board/selectionCommands';
+import { seedTypes } from '../../../utils/typeSeed';
+import { seedAssignees } from '../../../utils/assigneeSeed';
+
+/** Мета доски: имя/иконка/цвет (правки вне истории содержимого). */
+export interface BoardMetaPatch {
+  name?: string;
+  icon?: typeof DEFAULT_BOARD_ICON;
+  color?: BoardEntry['color'];
+}
+
+const emptyContent = (): BoardState => ({
+  tracks: [], tasks: [], tags: [], types: seedTypes(), assignees: seedAssignees(), selections: [],
+});
 
 export function useBoard() {
   // Доска грузится с сервера: до резолва экран не рисуется (гейт в
   // TaskManager), кэш служит только офлайн-фолбэком.
   const [loaded, setLoaded] = useState<BoardLoadResult | null>(null);
-  const [history, setHistory] = useState<BoardHistory>(() => createHistory({ tracks: [], tasks: [], tags: [], types: [], assignees: [] }));
+  const [history, setHistory] = useState<BoardHistory>(() => createHistory(emptyContent()));
+  // История скоупится по каждой доске (контракт реестра v5): переключение
+  // досок не выбрасывает undo.
+  const historiesRef = useRef<Map<string, BoardHistory>>(new Map());
   const historyRef = useRef(history);
   const [storageError, setStorageError] = useState<unknown>(undefined);
+  // Реестр досок (v5): мета досок и выборок активной доски.
+  const [registry, setRegistry] = useState<RegistryData>(() => getRegistry());
+  // Активная выборка («Вся доска» — пустая строка): состояние показа.
+  const [activeSelectionId, setActiveSelectionId] = useState('');
 
   useEffect(() => {
     let stale = false;
     loadBoard().then((result) => {
       if (stale) return;
       setLoaded(result);
+      setRegistry(result.registry);
+      // Каждая доска получает собственную историю из содержимого реестра;
+      // активная стартует выбранной.
+      const histories = new Map<string, BoardHistory>();
+      for (const board of result.registry.boards) {
+        histories.set(board.id, createHistory({
+          tracks: board.tracks, tasks: board.tasks, tags: board.tags,
+          types: board.types, assignees: board.assignees, selections: board.selections,
+        }));
+      }
+      historiesRef.current = histories;
+      const active = histories.get(result.registry.activeBoardId) ?? histories.values().next().value;
+      const next = active ?? createHistory(emptyContent());
       // historyRef должен перейти на загруженную доску вместе со стейтом:
       // иначе execute читает пустой реф и все команды — no-op.
-      const next = createHistory(result.board);
       historyRef.current = next;
       setHistory(next);
       if (result.error) setStorageError(result.error);
@@ -39,7 +86,9 @@ export function useBoard() {
     const saved = saveBoard(next.board, recover);
     setStorageError(saved.ok ? undefined : saved.error);
     historyRef.current = next;
+    historiesRef.current.set(getRegistry().activeBoardId, next);
     setHistory(next);
+    setRegistry(getRegistry());
   }, []);
 
   useEffect(() => {
@@ -73,8 +122,136 @@ export function useBoard() {
   }, [persist]);
   const read = useCallback(() => historyRef.current.board, []);
 
+  // Реестр досок/меты: правки мгновенно персистятся mutateRegistry (кэш +
+  // PUT). Содержимое активной доски при этом уважает её историю: обновление
+  // меты реестра не пересобирает накопленные undo.
+  const applyMeta = useCallback((updater: (registry: RegistryData) => RegistryData) => {
+    const next = mutateRegistry(updater);
+    setRegistry(next);
+  }, []);
+
+  const syncHistoriesWithRegistry = useCallback((next: RegistryData) => {
+    const histories = historiesRef.current;
+    for (const board of next.boards) {
+      if (!histories.has(board.id)) {
+        histories.set(board.id, createHistory({
+          tracks: board.tracks, tasks: board.tasks, tags: board.tags,
+          types: board.types, assignees: board.assignees, selections: board.selections,
+        }));
+      }
+    }
+    for (const id of [...histories.keys()]) {
+      if (!next.boards.some((board) => board.id === id)) histories.delete(id);
+    }
+  }, []);
+
+  const createBoard = useCallback((name: string, meta: BoardMetaPatch = {}) => {
+    const id = crypto.randomUUID();
+    applyMeta((current) => {
+      const updated: RegistryData = {
+        ...current,
+        boards: [...current.boards, {
+          ...createBoardEntry(id, name),
+          ...meta.icon ? { icon: meta.icon } : { icon: DEFAULT_BOARD_ICON },
+          ...meta.color ? { color: meta.color } : {},
+          ...emptyContent(),
+        }],
+        activeBoardId: id,
+      };
+      syncHistoriesWithRegistry(updated);
+      return updated;
+    });
+  }, [applyMeta, syncHistoriesWithRegistry]);
+
+  // Переключение доски: сохраняет активную выборку на новой доске пустой
+  // (у каждой доски свой набор выборок) и разворачивает историю доски.
+  const switchBoard = useCallback((id: string) => {
+    const next = mutateRegistry((current) => (current.boards.some((entry) => entry.id === id)
+      ? { ...current, activeBoardId: id }
+      : current));
+    setRegistry(next);
+    setActiveSelectionId('');
+    const history = historiesRef.current.get(id);
+    if (history) {
+      historyRef.current = history;
+      setHistory(history);
+    }
+  }, []);
+
+  const updateBoardMeta = useCallback((id: string, patch: BoardMetaPatch) => {
+    applyMeta((current) => ({
+      ...current,
+      boards: current.boards.map((entry) => {
+        if (entry.id !== id) return entry;
+        const updated = { ...entry, ...patch };
+        return updated;
+      }),
+    }));
+  }, [applyMeta]);
+
+  // Последнюю доску удалить нельзя — меню показывает уведомление («Нельзя
+  // удалить последнюю доску»), так что правило дублируется здесь.
+  const deleteBoard = useCallback((id: string) => {
+    let activateId = '';
+    const next = mutateRegistry((current) => {
+      if (current.boards.length <= 1) return current;
+      const boards = current.boards.filter((entry) => entry.id !== id);
+      activateId = current.activeBoardId === id ? boards[0].id : current.activeBoardId;
+      return { ...current, boards, activeBoardId: activateId };
+    });
+    setRegistry(next);
+    syncHistoriesWithRegistry(next);
+    if (activateId) {
+      setActiveSelectionId('');
+      const history = historiesRef.current.get(activateId);
+      if (history) {
+        historyRef.current = history;
+        setHistory(history);
+      }
+    }
+  }, [syncHistoriesWithRegistry]);
+
+  // Выборки: содержимое доски проходит общую историю (операции undoable).
+  const createBoardSelection = useCallback((name: string, meta: { icon?: SelectionData['icon']; color?: SelectionData['color'] } = {}) => {
+    const id = crypto.randomUUID();
+    const done = execute(createSelection({
+      id, name,
+      ...meta.icon ? { icon: meta.icon } : { icon: DEFAULT_SELECTION_ICON },
+      ...meta.color ? { color: meta.color } : {},
+      taskIds: [],
+    }), 'createSelection');
+    if (done) setActiveSelectionId(id);
+    return done;
+  }, [execute]);
+
+  const updateBoardSelection = useCallback((id: string, patch: Partial<Omit<SelectionData, 'id' | 'taskIds'>>) => {
+    return execute(patchSelection(id, patch), 'updateSelection');
+  }, [execute]);
+
+  const deleteBoardSelection = useCallback((id: string) => {
+    const done = execute(removeSelection(id), 'removeSelection');
+    if (done && activeSelectionId === id) setActiveSelectionId('');
+    return done;
+  }, [execute, activeSelectionId]);
+
+  const activeBoard: BoardEntry | null = registry.boards.find((entry) => entry.id === registry.activeBoardId) ?? registry.boards[0] ?? null;
+
   return { state: history.board, read, execute, undo, redo, storageError,
     loading: loaded === null,
+    registry,
+    boards: registry.boards,
+    activeBoardId: registry.activeBoardId,
+    activeBoard,
+    selections: activeBoard?.selections ?? [],
+    activeSelectionId,
+    setActiveSelectionId,
+    createBoard,
+    switchBoard,
+    updateBoardMeta,
+    deleteBoard,
+    createSelection: createBoardSelection,
+    updateSelection: updateBoardSelection,
+    deleteSelection: deleteBoardSelection,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0 };
 }
 

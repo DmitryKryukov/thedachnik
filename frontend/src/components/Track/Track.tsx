@@ -5,6 +5,7 @@ import type { ITag } from '../../types/tag';
 import type { IType } from '../../types/type';
 import type { IAssignee } from '../../types/assignee';
 import { ColumnShell } from '../Column/ColumnShell';
+import type { ScopeMenuPlanning } from './TrackScopeMenu';
 import { ColumnMenu } from '../Column/ColumnMenu';
 import type { MoveTasks } from '../TaskList/SectionMoveMenu';
 import { useColumnMenu } from '../../hooks/useColumnMenu';
@@ -45,6 +46,7 @@ interface TrackProps {
   canPaste?: boolean;
   /** Каскад «Перенести задачи»: список колонок-целей для текущего трека. */
   moveTasks?: MoveTasks;
+  scopePlanning?: ScopeMenuPlanning;
 }
 
 export function Track({
@@ -77,6 +79,7 @@ export function Track({
   onArchiveTasks,
   canPaste = true,
   moveTasks,
+  scopePlanning,
 }: TrackProps) {
   const menu = useColumnMenu();
   const className = [
@@ -125,7 +128,7 @@ export function Track({
           onCut: () => onCutTrackTasks(track),
           onCopy: () => onCopyTrackTasks(track),
           onPaste: () => onPasteTrackTasks(track),
-        }} moveTasks={moveTasks}>
+        }} moveTasks={moveTasks} scopePlanning={scopePlanning}>
           <TrackMenu
             track={track}
             taskCount={tasks.length}

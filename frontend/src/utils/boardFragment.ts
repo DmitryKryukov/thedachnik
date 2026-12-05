@@ -4,7 +4,7 @@ import type { ITag } from '../types/tag';
 import type { IType } from '../types/type';
 import type { IAssignee } from '../types/assignee';
 import type { BoardFragment } from './boardCodec';
-import type { BoardState } from '../domain/board/types';
+import type { BoardState, SelectionData } from '../domain/board/types';
 import { CUT_NONE_KEY } from '../domain/cuts/keys';
 import { matchesCut } from '../domain/cuts/membership';
 
@@ -21,6 +21,8 @@ export interface BoardFragmentFile {
   tags: ITag[];
   types: IType[];
   assignees: IAssignee[];
+  /** Выборки с членством, сузившимся до задач фрагмента. */
+  selections: SelectionData[];
 }
 
 export type ColumnExportKind = 'track' | 'tag' | 'type' | 'assignee';
@@ -86,6 +88,15 @@ function collectAssignees(tasks: ITask[], assignees: IAssignee[]): IAssignee[] {
   return result;
 }
 
+// Выборки фрагмента: членство сужается до выгружаемых задач; выборки без
+// них не выгружаются (пустые членства не размножаются при импорте).
+const collectSelections = (tasks: ITask[], selections: SelectionData[]): SelectionData[] => {
+  const ids = new Set(tasks.map((task) => task.id));
+  return selections
+    .map((selection) => ({ ...selection, taskIds: selection.taskIds.filter((taskId) => ids.has(taskId)) }))
+    .filter((selection) => selection.taskIds.length > 0);
+};
+
 const subgraph = (board: BoardState, tasks: ITask[], extra: Partial<BoardFragmentFile> = {}): BoardFragmentFile => ({
   fragment: 'none',
   tracks: collectTracks(tasks, board.tracks),
@@ -93,6 +104,7 @@ const subgraph = (board: BoardState, tasks: ITask[], extra: Partial<BoardFragmen
   tags: collectTags(tasks, board.tags ?? []),
   types: collectTypes(tasks, board.types ?? []),
   assignees: collectAssignees(tasks, board.assignees ?? []),
+  selections: collectSelections(tasks, board.selections ?? []),
   ...extra,
 });
 

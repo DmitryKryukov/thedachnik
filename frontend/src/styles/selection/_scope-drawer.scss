@@ -1,0 +1,116 @@
+// Панель скоупа (scope-drawer): оверлей, шапка, список задач, кнопка планирования.
+.scope-drawer__overlay {position:fixed;top:0;right:0;bottom:0;left:0;z-index:2;background-color:var(--modal-overlay);opacity:0;pointer-events:none;transition:opacity .3s var(--ease-out-quint)}
+
+.scope-drawer__overlay--open {opacity:1;pointer-events:auto}
+
+.scope-drawer__overlay--planned {opacity:0;pointer-events:none}
+
+.scope-drawer,.scope-drawer__task--inverted {--scope-drawer-bg: var(--foreground-body);--scope-drawer-fg: var(--background-base);--scope-drawer-card: #0d0d0d;--scope-drawer-card-hover: #212121;--scope-drawer-border: #333;--task-tag-bg: #3e3e3e;--task-tag-text: #808080;--empty-state-foreground: rgba(255, 255, 255, .14);--scrollbar-thumb: #323232}
+
+.scope-drawer {--scope-drawer-w: 280px;position:fixed;top:0;right:0;z-index:2;width:var(--scope-drawer-w);height:100vh;display:flex;flex-direction:column;align-items:flex-start;overflow:visible;background-color:var(--scope-drawer-bg);color:var(--scope-drawer-fg);transform:translate(calc(100% + 41px));transition:transform .4s var(--ease-out-quint),width .5s var(--ease-out-quint),background-color .3s var(--ease-out-quint)}
+
+:root[data-theme=dark] .scope-drawer,:root[data-theme=dark] .scope-drawer__task--inverted {--scope-drawer-card: #f5f5f5;--scope-drawer-card-hover: #e5e6e5;--scope-drawer-border: #dedede;--task-tag-bg: #e3e4e3;--task-tag-text: #404040;--empty-state-foreground: rgba(0, 0, 0, .2);--scrollbar-thumb: #b2b2b2}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme]) .scope-drawer,:root:not([data-theme]) .scope-drawer__task--inverted {--scope-drawer-card: #f5f5f5;--scope-drawer-card-hover: #e5e6e5;--scope-drawer-border: #dedede;--task-tag-bg: #e3e4e3;--task-tag-text: #404040;--empty-state-foreground: rgba(0, 0, 0, .2);--scrollbar-thumb: #b2b2b2}
+}
+
+.scope-drawer--open {transform:translate(0)}
+
+.scope-drawer--exit-left {transform:translate(calc(-100% - 41px))}
+
+.scope-drawer--planning {width:100%;--scope-drawer-bg: var(--background-body);--scope-drawer-fg: var(--foreground-body);--scope-drawer-card: var(--background-raised);--scope-drawer-card-hover: color-mix(in srgb, var(--foreground-body) 12%, var(--background-raised));--scope-drawer-border: color-mix(in srgb, var(--foreground-body) 16%, transparent);--task-tag-bg: #e3e4e3;--task-tag-text: #404040;--empty-state-foreground: rgba(0, 0, 0, .2);--scrollbar-thumb: #323232}
+
+:root[data-theme=dark] .scope-drawer--planning {--scope-drawer-bg: var(--background-body);--scope-drawer-fg: var(--foreground-body);--scope-drawer-card: var(--background-raised);--scope-drawer-card-hover: color-mix(in srgb, var(--foreground-body) 12%, var(--background-raised));--scope-drawer-border: color-mix(in srgb, var(--foreground-body) 16%, transparent);--task-tag-bg: #3e3e3e;--task-tag-text: #808080;--empty-state-foreground: rgba(255, 255, 255, .14);--scrollbar-thumb: #b2b2b2}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme]) .scope-drawer--planning {--scope-drawer-bg: var(--background-body);--scope-drawer-fg: var(--foreground-body);--scope-drawer-card: var(--background-raised);--scope-drawer-card-hover: color-mix(in srgb, var(--foreground-body) 12%, var(--background-raised));--scope-drawer-border: color-mix(in srgb, var(--foreground-body) 16%, transparent);--task-tag-bg: #3e3e3e;--task-tag-text: #808080;--empty-state-foreground: rgba(255, 255, 255, .14);--scrollbar-thumb: #b2b2b2}
+}
+
+.scope-drawer__header {display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;flex-shrink:0}
+
+.scope-drawer__holder {display:flex;align-items:center;gap:6px;flex:1 0 0;min-width:0}
+
+.scope-drawer__icon-holder {position:relative;width:24px;height:24px;flex-shrink:0}
+
+.scope-drawer__icon {width:24px;height:24px;color:currentColor;transform:rotate(-5deg)}
+
+.scope-drawer__title {flex:1 0 0;min-width:0;font-size:24px;font-weight:400;font-variation-settings:"wght" 500,"wdth" 100;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.scope-drawer__aside {display:flex;align-items:center;justify-content:flex-end;height:32px;gap:8px;margin-left:8px;flex-shrink:0}
+
+.scope-drawer__count {box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:4px 8px;border:2px solid var(--scope-drawer-border);border-radius:8px;color:var(--foreground-muted);font-size:14px;font-weight:400;font-variation-settings:"wght" 400,"wdth" 100;line-height:14px;flex-shrink:0}
+
+.scope-drawer__close {position:absolute;left:-57px;top:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;padding:8px;border:none;border-radius:20px;background-color:var(--scope-drawer-bg);color:var(--scope-drawer-fg);cursor:pointer;transform:translateY(-50%);transition:background-color .2s var(--ease-out-quint),left .5s var(--ease-out-quint);--foreground-dim: var(--foreground-muted)}
+
+.scope-drawer__close:hover {background-color:var(--scope-drawer-card-hover)}
+
+.scope-drawer--planning .scope-drawer__close {left:-4px;background-color:var(--background-base)}
+
+.scope-drawer__close-icon {position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);transition:opacity .45s var(--ease-out-quint),filter .45s var(--ease-out-quint)}
+
+.scope-drawer__close-icon--cross {opacity:1;filter:blur(0)}
+
+.scope-drawer__close-icon--arrow,.scope-drawer--planning .scope-drawer__close-icon--cross {opacity:0;filter:blur(6px)}
+
+.scope-drawer--planning .scope-drawer__close-icon--arrow {opacity:1;filter:blur(0)}
+
+.scope-drawer--planning .scope-drawer__icon,.scope-drawer--planning .scope-drawer__title,.scope-drawer--planning .scope-drawer__count {opacity:0;filter:blur(6px);pointer-events:none}
+
+.scope-drawer__body {flex:1 0 0;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:4px;padding:4px;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent}
+
+.scope-drawer__body::-webkit-scrollbar {width:8px}
+
+.scope-drawer__body::-webkit-scrollbar-track {background:transparent}
+
+.scope-drawer__body::-webkit-scrollbar-thumb {background-color:var(--scrollbar-thumb);border-radius:999px;border:2px solid transparent}
+
+.scope-drawer:not(.scope-drawer--planning) .scope-drawer__header {align-self:stretch;width:auto}
+
+.scope-drawer:not(.scope-drawer--planning) .scope-drawer__body,.scope-drawer:not(.scope-drawer--planning) .scope-drawer__footer-divider,.scope-drawer:not(.scope-drawer--planning) .scope-drawer__plan {width:var(--scope-drawer-w);flex-shrink:0}
+
+.scope-drawer__body--planning {position:absolute;top:0;right:0;bottom:0;left:0;display:flex;overflow:hidden;padding:0;gap:0}
+
+.scope-drawer--planning .scope-drawer__header {position:absolute;top:0;left:0;right:0;z-index:2;background-color:transparent;pointer-events:none}
+
+.scope-drawer__footer-divider {height:1px;min-width:1px;flex-shrink:0;background-color:var(--scope-drawer-border);opacity:.62}
+
+.scope-drawer__list {list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+
+.scope-drawer .scope-drawer__plan {mix-blend-mode:normal}
+
+.scope-drawer .scope-drawer__plan .track__add-task-label {color:var(--scope-drawer-fg)}
+
+.scope-drawer .scope-drawer__plan .track__add-task-icon-btn {color:var(--foreground-muted)}
+
+.scope-drawer .scope-drawer__plan:hover,.scope-drawer .scope-drawer__plan:focus-visible {background-color:var(--scope-drawer-card-hover)}
+
+.scope-drawer .scope-drawer__plan:hover .track__add-task-icon-btn,.scope-drawer .scope-drawer__plan:focus-visible .track__add-task-icon-btn {color:var(--scope-drawer-fg)}
+
+:root[data-theme=dark] .scope-drawer .scope-drawer__plan {mix-blend-mode:normal}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme]) .scope-drawer .scope-drawer__plan {mix-blend-mode:normal}
+}
+
+.scope-drawer__task {--task-bg: var(--scope-drawer-card);position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 10px 11px 12px;background-color:var(--scope-drawer-card);color:var(--scope-drawer-fg);border-radius:16px;overflow:hidden;cursor:pointer;transition:background-color .45s var(--ease-out-quint)}
+
+.scope-drawer__task:hover {--task-bg: var(--scope-drawer-card-hover);background-color:var(--scope-drawer-card-hover)}
+
+.scope-drawer__task--drag-source {opacity:.4;pointer-events:none}
+
+.scope-drawer__task--drop-gap {margin-top:16px}
+
+.scope-drawer__task--drop-gap-end {margin-bottom:16px}
+
+.scope-drawer__task-title {font-size:16px;line-height:18px;font-weight:400;font-variation-settings:"wght" 500,"wdth" 100;overflow-wrap:break-word}
+
+.scope-drawer__task--closed .scope-drawer__task-title {text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--accent-danger)}
+
+.scope-drawer__task-type {display:flex;align-items:center;gap:4px;min-width:0;min-height:18px;color:var(--foreground-muted)}
+
+.scope-drawer__task-type-icon {width:12px;height:12px;flex-shrink:0}
+
+.scope-drawer__task-type-label {min-width:0;font-size:14px;line-height:14px;font-weight:400;font-variation-settings:"wght" 400,"wdth" 100;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.scope-drawer__empty-list {list-style:none;margin:0;padding:0;flex:1;min-height:0;display:flex}

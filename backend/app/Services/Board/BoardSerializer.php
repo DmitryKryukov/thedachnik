@@ -3,6 +3,8 @@
 namespace App\Services\Board;
 
 use App\Models\Assignee;
+use App\Models\Board;
+use App\Models\Selection;
 use App\Models\Tag;
 use App\Models\Task;
 use App\Models\Track;
@@ -14,11 +16,11 @@ use Illuminate\Support\Facades\DB;
 class BoardValidationException extends \RuntimeException {}
 
 /**
- * Мост между v4-снимком доски (то, что хранит и шлёт фронтенд) и строками
- * БД. Валидация минимально-строгая: обязательные поля и типы проверяются,
- * значения enum сверяются, дубли id/имён отклоняются — мусор никогда не
- * попадает в БД. Replace всегда транзакционный: snapshot целиком заменяет
- * все строки пользователя.
+ * Мост между v5-снимком реестра досок (то, что хранит и шлёт фронтенд)
+ * и строками БД. Валидация минимально-строгая: обязательные поля и типы
+ * проверяются, значения enum сверяются, дубли id/имён отклоняются — мусор
+ * никогда не попадает в БД. Replace всегда транзакционный: снимок целиком
+ * заменяет все строки пользователя (все доски, содержимое и выборки).
  */
 class BoardSerializer
 {
@@ -26,26 +28,26 @@ class BoardSerializer
 
     private const PRIORITIES = ['minor', 'normal', 'major'];
 
+    private const VERSION = 5;
+
     /** @return array<string, mixed> */
     public function document(User $user): array
     {
+        $boards = Board::where('user_id', $user->id)->orderBy('position')->get();
+        $ids = $boards->pluck('id')->all();
+        $activeBoardId = in_array($user->active_board_id, $ids, true)
+            ? $user->active_board_id
+            : ($ids[0] ?? '');
+
         return [
-            'version' => 4,
-            'tracks' => Track::where('user_id', $user->id)->orderBy('position')->get()
-                ->map(fn (Track $t) => $this->trackToDocument($t))->all(),
-            'tasks' => Task::where('user_id', $user->id)->orderBy('position')->get()
-                ->map(fn (Task $t) => $this->taskToDocument($t))->all(),
-            'tags' => Tag::where('user_id', $user->id)->orderBy('position')->get()
-                ->map(fn (Tag $t) => $this->tagOrTypeToDocument($t->name, $t->color, $t->icon, $t->client_id, $t->separator, $t->complete_on_add, $t->archived))->all(),
-            'types' => Type::where('user_id', $user->id)->orderBy('position')->get()
-                ->map(fn (Type $t) => $this->tagOrTypeToDocument($t->name, $t->color, $t->icon, $t->client_id, $t->separator, $t->complete_on_add, $t->archived))->all(),
-            'assignees' => Assignee::where('user_id', $user->id)->orderBy('position')->get()
-                ->map(fn (Assignee $a) => $this->assigneeToDocument($a))->all(),
+            'version' => self::VERSION,
+            'activeBoardId' => $activeBoardId,
+            'boards' => $boards->map(fn (Board $board) => $this->boardToDocument($user, $board))->all(),
         ];
     }
 
     /**
-     * Полностью заменяет доску пользователя содержимым снимка.
+     * Полностью заменяет реестр досок пользователя содержимым снимка.
      *
      * @param  array<string, mixed>  $document
      */
@@ -58,45 +60,96 @@ class BoardSerializer
             Tag::where('user_id', $user->id)->delete();
             Type::where('user_id', $user->id)->delete();
             Assignee::where('user_id', $user->id)->delete();
+            Selection::where('user_id', $user->id)->delete();
+            Board::where('user_id', $user->id)->delete();
 
-            foreach ($parsed['tracks'] as $position => $row) {
-                Track::create($row + ['user_id' => $user->id, 'position' => $position]);
+            foreach ($parsed['boards'] as $position => $board) {
+                Board::create($board['meta'] + ['user_id' => $user->id, 'position' => $position]);
+                foreach ($board['tracks'] as $trackPosition => $row) {
+                    Track::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $trackPosition]);
+                }
+                foreach ($board['tasks'] as $taskPosition => $row) {
+                    Task::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $taskPosition]);
+                }
+                foreach ($board['tags'] as $tagPosition => $row) {
+                    Tag::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $tagPosition]);
+                }
+                foreach ($board['types'] as $typePosition => $row) {
+                    Type::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $typePosition]);
+                }
+                foreach ($board['assignees'] as $assigneePosition => $row) {
+                    Assignee::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $assigneePosition]);
+                }
+                foreach ($board['selections'] as $selectionPosition => $row) {
+                    Selection::create($row + ['user_id' => $user->id, 'board_id' => $board['id'], 'position' => $selectionPosition]);
+                }
             }
-            foreach ($parsed['tasks'] as $position => $row) {
-                Task::create($row + ['user_id' => $user->id, 'position' => $position]);
-            }
-            foreach ($parsed['tags'] as $position => $row) {
-                Tag::create($row + ['user_id' => $user->id, 'position' => $position]);
-            }
-            foreach ($parsed['types'] as $position => $row) {
-                Type::create($row + ['user_id' => $user->id, 'position' => $position]);
-            }
-            foreach ($parsed['assignees'] as $position => $row) {
-                Assignee::create($row + ['user_id' => $user->id, 'position' => $position]);
-            }
+
+            $user->active_board_id = $parsed['activeBoardId'] !== '' ? $parsed['activeBoardId'] : null;
+            $user->save();
         });
     }
 
     /** @param  array<string, mixed>  $document */
     private function parse(array $document): array
     {
-        if (($document['version'] ?? null) !== 4) {
-            $this->fail('version must be 4');
+        if (($document['version'] ?? null) !== self::VERSION) {
+            $this->fail('version must be '.self::VERSION);
         }
 
-        $tracks = $this->parseTracks($this->list($document, 'tracks'));
-        $tasks = $this->parseTasks($this->list($document, 'tasks'));
-        $tags = $this->parseTagsOrTypes($this->list($document, 'tags'), 'tag');
-        $types = $this->parseTagsOrTypes($this->list($document, 'types'), 'type');
-        $assignees = $this->parseAssignees($this->list($document, 'assignees'));
+        $rawBoards = $this->documentList($document, 'boards');
+        // Пустой список досок допустим: это «сервер без данных» — replace
+        // в таком виде стирает реестр пользователя (сброс перед сидом).
+
+        $boards = [];
+        $seenIds = [];
+        foreach ($rawBoards as $index => $item) {
+            $label = "boards[$index]";
+            $entity = $this->entity($item, $label);
+            $id = $this->str($entity, 'id', $label);
+            if (isset($seenIds[$id])) {
+                $this->fail("duplicate board id $id");
+            }
+            $seenIds[$id] = true;
+
+            $boards[] = [
+                'id' => $id,
+                'meta' => [
+                    'id' => $id,
+                    'name' => $this->str($entity, 'name', $label),
+                    'color' => $this->optStr($entity, 'color'),
+                    'icon' => $this->optStr($entity, 'icon'),
+                ],
+                'tracks' => $this->parseTracks($this->list($entity, 'tracks'), $label),
+                'tasks' => $this->parseTasks($this->list($entity, 'tasks'), $label),
+                'tags' => $this->parseTagsOrTypes($this->list($entity, 'tags'), 'tag', $label),
+                'types' => $this->parseTagsOrTypes($this->list($entity, 'types'), 'type', $label),
+                'assignees' => $this->parseAssignees($this->list($entity, 'assignees'), $label),
+                'selections' => $this->parseSelections($this->list($entity, 'selections'), $label),
+            ];
+        }
+
+        $activeBoardId = $this->optStr($document, 'activeBoardId');
+        if ($activeBoardId === null || ! isset($seenIds[$activeBoardId])) {
+            // Вид реестра сходится с фронтом: неизвестная активная доска
+            // падает на первую в порядке реестра (пустой реестр — '').
+            $activeBoardId = $boards[0]['id'] ?? '';
+        }
 
         return [
-            'tracks' => $tracks,
-            'tasks' => $tasks,
-            'tags' => $tags,
-            'types' => $types,
-            'assignees' => $assignees,
+            'boards' => $boards,
+            'activeBoardId' => $activeBoardId,
         ];
+    }
+
+    /** @param  array<string, mixed>  $document */
+    private function documentList(array $document, string $key): array
+    {
+        if (! array_key_exists($key, $document)) {
+            $this->fail("$key must be an array");
+        }
+
+        return $this->list($document, $key);
     }
 
     /** @param  array<string, mixed>  $document */
@@ -114,20 +167,21 @@ class BoardSerializer
     }
 
     /** @param  array<mixed>  $items */
-    private function parseTracks(array $items): array
+    private function parseTracks(array $items, string $boardLabel): array
     {
         $rows = [];
         $seenIds = [];
         foreach ($items as $index => $item) {
-            $entity = $this->entity($item, "tracks[$index]");
-            $id = $this->str($entity, 'id', "tracks[$index]");
+            $label = "$boardLabel.tracks[$index]";
+            $entity = $this->entity($item, $label);
+            $id = $this->str($entity, 'id', $label);
             if (isset($seenIds[$id])) {
                 $this->fail("duplicate track id $id");
             }
             $seenIds[$id] = true;
             $rows[] = [
                 'id' => $id,
-                'name' => $this->str($entity, 'name', "tracks[$index]"),
+                'name' => $this->str($entity, 'name', $label),
                 'color' => $this->optStr($entity, 'color'),
                 'icon' => $this->optStr($entity, 'icon'),
                 'archived' => $this->bool($entity, 'archived'),
@@ -141,12 +195,12 @@ class BoardSerializer
     }
 
     /** @param  array<mixed>  $items */
-    private function parseTasks(array $items): array
+    private function parseTasks(array $items, string $boardLabel): array
     {
         $rows = [];
         $seenIds = [];
         foreach ($items as $index => $item) {
-            $label = "tasks[$index]";
+            $label = "$boardLabel.tasks[$index]";
             $entity = $this->entity($item, $label);
             $id = $this->str($entity, 'id', $label);
             if (isset($seenIds[$id])) {
@@ -188,12 +242,12 @@ class BoardSerializer
     }
 
     /** @param  array<mixed>  $items */
-    private function parseTagsOrTypes(array $items, string $kind): array
+    private function parseTagsOrTypes(array $items, string $kind, string $boardLabel): array
     {
         $rows = [];
         $seenNames = [];
         foreach ($items as $index => $item) {
-            $label = "{$kind}s[$index]";
+            $label = "$boardLabel.{$kind}s[$index]";
             $entity = $this->entity($item, $label);
             $name = $this->str($entity, 'name', $label);
             $separator = $this->bool($entity, 'separator');
@@ -222,12 +276,12 @@ class BoardSerializer
     }
 
     /** @param  array<mixed>  $items */
-    private function parseAssignees(array $items): array
+    private function parseAssignees(array $items, string $boardLabel): array
     {
         $rows = [];
         $seenIds = [];
         foreach ($items as $index => $item) {
-            $label = "assignees[$index]";
+            $label = "$boardLabel.assignees[$index]";
             $entity = $this->entity($item, $label);
             $id = $this->str($entity, 'id', $label);
             if (isset($seenIds[$id])) {
@@ -242,6 +296,32 @@ class BoardSerializer
                 'separator' => $this->bool($entity, 'separator'),
                 'avatar' => $this->optStr($entity, 'avatar'),
                 'archived' => $this->bool($entity, 'archived'),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @param  array<mixed>  $items */
+    private function parseSelections(array $items, string $boardLabel): array
+    {
+        $rows = [];
+        $seenIds = [];
+        foreach ($items as $index => $item) {
+            $label = "$boardLabel.selections[$index]";
+            $entity = $this->entity($item, $label);
+            $id = $this->str($entity, 'id', $label);
+            if (isset($seenIds[$id])) {
+                $this->fail("duplicate selection id $id");
+            }
+            $seenIds[$id] = true;
+
+            $rows[] = [
+                'id' => $id,
+                'name' => $this->str($entity, 'name', $label),
+                'color' => $this->optStr($entity, 'color'),
+                'icon' => $this->optStr($entity, 'icon'),
+                'task_ids' => $this->strList($entity, 'taskIds', $label),
             ];
         }
 
@@ -319,6 +399,32 @@ class BoardSerializer
     }
 
     /** @return array<string, mixed> */
+    private function boardToDocument(User $user, Board $board): array
+    {
+        // Содержимое доски всегда присутствует ключами — даже пустое:
+        // фронт-кодек ждёт массивы tracks/tasks/… на месте.
+        return array_filter([
+            'id' => $board->id,
+            'name' => $board->name,
+            'color' => $board->color,
+            'icon' => $board->icon,
+        ], fn ($value) => $value !== null) + [
+            'tracks' => Track::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Track $t) => $this->trackToDocument($t))->all(),
+            'tasks' => Task::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Task $t) => $this->taskToDocument($t))->all(),
+            'tags' => Tag::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Tag $t) => $this->tagOrTypeToDocument($t->name, $t->color, $t->icon, $t->client_id, $t->separator, $t->complete_on_add, $t->archived))->all(),
+            'types' => Type::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Type $t) => $this->tagOrTypeToDocument($t->name, $t->color, $t->icon, $t->client_id, $t->separator, $t->complete_on_add, $t->archived))->all(),
+            'assignees' => Assignee::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Assignee $a) => $this->assigneeToDocument($a))->all(),
+            'selections' => Selection::where('user_id', $user->id)->where('board_id', $board->id)->orderBy('position')->get()
+                ->map(fn (Selection $s) => $this->selectionToDocument($s))->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
     private function trackToDocument(Track $track): array
     {
         return array_filter([
@@ -375,6 +481,18 @@ class BoardSerializer
             'separator' => $assignee->separator ?: null,
             'avatar' => $assignee->avatar,
             'archived' => $assignee->archived ?: null,
+        ], fn ($value) => $value !== null);
+    }
+
+    /** @return array<string, mixed> */
+    private function selectionToDocument(Selection $selection): array
+    {
+        return array_filter([
+            'id' => $selection->id,
+            'name' => $selection->name,
+            'color' => $selection->color,
+            'icon' => $selection->icon,
+            'taskIds' => $selection->task_ids ?? [],
         ], fn ($value) => $value !== null);
     }
 }

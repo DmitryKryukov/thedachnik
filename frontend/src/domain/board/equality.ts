@@ -3,7 +3,7 @@ import type { ITrack } from '../../types/track';
 import type { ITag } from '../../types/tag';
 import type { IType } from '../../types/type';
 import type { IAssignee } from '../../types/assignee';
-import type { BoardState } from './types';
+import type { BoardState, SelectionData } from './types';
 
 // Persisted entity data consists of primitives, records, arrays and Dates.
 // Compare the full object so a future field cannot become an invisible edit.
@@ -53,20 +53,27 @@ function sameAssignee(a: IAssignee, b: IAssignee): boolean {
   return a === b || sameData(normalized(a), normalized(b));
 }
 
+function sameSelection(a: SelectionData, b: SelectionData): boolean {
+  return a.id === b.id && a.name === b.name && a.icon === b.icon && a.color === b.color &&
+    a.taskIds.length === b.taskIds.length && a.taskIds.every((taskId, index) => taskId === b.taskIds[index]);
+}
+
 export function sameBoard(a: BoardState, b: BoardState): boolean {
   // Дефолтные прочтения справочников: доскам без справочников из старых
   // путей соответствуют пустые.
   const aTags = a.tags ?? [], bTags = b.tags ?? [];
   const aTypes = a.types ?? [], bTypes = b.types ?? [];
   const aAssignees = a.assignees ?? [], bAssignees = b.assignees ?? [];
+  const aSelections = a.selections ?? [], bSelections = b.selections ?? [];
   return a === b || (a.tasks.length === b.tasks.length && a.tracks.length === b.tracks.length &&
     aTags.length === bTags.length && aTypes.length === bTypes.length &&
-    aAssignees.length === bAssignees.length &&
+    aAssignees.length === bAssignees.length && aSelections.length === bSelections.length &&
     a.tasks.every((task, index) => sameTask(task, b.tasks[index])) &&
     a.tracks.every((track, index) => sameTrack(track, b.tracks[index])) &&
     aTags.every((tag, index) => sameTag(tag, bTags[index])) &&
     aTypes.every((type, index) => sameType(type, bTypes[index])) &&
-    aAssignees.every((assignee, index) => sameAssignee(assignee, bAssignees[index])));
+    aAssignees.every((assignee, index) => sameAssignee(assignee, bAssignees[index])) &&
+    aSelections.every((selection, index) => sameSelection(selection, bSelections[index])));
 }
 
 export function isSameTaskOrder(a: ITask[], b: ITask[]): boolean {

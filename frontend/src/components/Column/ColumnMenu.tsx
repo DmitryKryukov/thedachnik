@@ -6,6 +6,7 @@ import { IconDotsVertical } from '../Icons';
 import { SectionSortMenu } from '../TaskList/SectionSortMenu';
 import { SectionEditTasksMenu } from '../TaskList/SectionEditTasksMenu';
 import { SectionMoveMenu, type MoveTasks } from '../TaskList/SectionMoveMenu';
+import { ScopeMenuContext, TrackScopeMenu, type ScopeMenuPlanning } from '../Track/TrackScopeMenu';
 
 /** Буферные операции каскада «Правка задач» для текущей колонки. */
 export interface EditTasks {
@@ -25,11 +26,20 @@ interface ColumnMenuProps {
   editTasks?: EditTasks;
   /** Каскад «Перенести задачи» (список колонок-целей разреза). */
   moveTasks?: MoveTasks;
+  /** Пункт «Планирование скоупа» (состав активной выборки). */
+  scopePlanning?: ScopeMenuPlanning;
   onSort: (sort: TrackSort) => void;
 }
 
-export function ColumnMenu({ controller: menu, children, isSection = false, hiddenSorts, editTasks, moveTasks, onSort }: ColumnMenuProps) {
+export function ColumnMenu({ controller: menu, children, isSection = false, hiddenSorts, editTasks, moveTasks, scopePlanning, onSort }: ColumnMenuProps) {
   const { t } = useTranslation();
+  // Меню скоупа достаёт действия из контекста — как и прочие пункты меню
+  // колонки/секции, они общие для всех пяти разрезов.
+  const scopeContext = {
+    openScopeMenu: menu.openScopeMenu,
+    closeMenu: menu.close,
+    planning: scopePlanning ?? null,
+  };
   return (
     <div
       className={isSection ? 'task-section__menu' : 'track-menu'}
@@ -58,7 +68,7 @@ export function ColumnMenu({ controller: menu, children, isSection = false, hidd
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
             onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}
-          >{children}</div>
+          ><ScopeMenuContext.Provider value={scopeContext}>{children}</ScopeMenuContext.Provider></div>
           {menu.sortAnchor && (
             <SectionSortMenu
               anchor={menu.sortAnchor}
@@ -82,6 +92,14 @@ export function ColumnMenu({ controller: menu, children, isSection = false, hidd
             <SectionMoveMenu
               anchor={menu.moveAnchor}
               entries={moveTasks.entries}
+              onClose={menu.close}
+            />
+          )}
+          {menu.scopeAnchor && scopePlanning?.onAddAll && (
+            <TrackScopeMenu
+              anchor={menu.scopeAnchor}
+              onAddAll={scopePlanning.onAddAll}
+              onRemoveAll={scopePlanning.onRemoveAll}
               onClose={menu.close}
             />
           )}

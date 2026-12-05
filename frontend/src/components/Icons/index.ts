@@ -76,4 +76,15 @@ export { IconBugFill } from './IconBugFill';
 export { IconConstructor } from './IconConstructor';
 export { IconCourierBackpack } from './IconCourierBackpack';
 export { IconSaw } from './IconSaw';
-export { IconTagAdd } from './IconTagAdd';
+export { IconTagAdd } from './IconTagAdd';// Доски/выборки/скоуп (эталон ноябрьской версии).
+export { IconTaskList } from './IconTaskList';
+export { IconTeam } from './IconTeam';
+export { IconRocketStroke } from './IconRocketStroke';
+export { IconSprint } from './IconSprint';
+export { IconScope } from './IconScope';
+export { IconWholeBoard } from './IconWholeBoard';
+export { IconScopePlan } from './IconScopePlan';
+export { IconScopeRoundEnd } from './IconScopeRoundEnd';
+export { IconArrowLeft } from './IconArrowLeft';
+export { IconChevronRight24 } from './IconChevronRight24';
+export { IconCheck24 } from './IconCheck24';

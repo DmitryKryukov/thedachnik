@@ -1,0 +1,4 @@
+// Вкладки выборки и ряд выборок в шапке (main-header__cut-row, __selection-tabs).
+.main-header__selection-tabs .segmented-control__option {min-height:32px;padding:6px 12px}
+
+.main-header__cut-row {display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}

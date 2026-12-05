@@ -93,6 +93,7 @@ export const trackCommands = {
 export const boardCommands = {
   replace: (board: Parameters<BoardUpdate>[0]): BoardUpdate => () => board,
   archiveAll: (): BoardUpdate => (board) => ({
+    selections: board.selections,
     tracks: board.tracks.map((track) => track.archived ? track : { ...track, archived: true }),
     tags: board.tags.map((tag) => tag.archived ? tag : { ...tag, archived: true }),
     types: board.types.map((type) => type.archived ? type : { ...type, archived: true }),
@@ -107,6 +108,7 @@ export const boardCommands = {
     const archivedTypes = new Set(board.types.filter((type) => type.archived).map((type) => type.name.toLowerCase()));
     const archivedAssignees = new Set((board.assignees ?? []).filter((assignee) => assignee.archived).map((assignee) => assignee.id));
     return {
+      selections: board.selections,
       tracks: board.tracks.filter((track) => !track.archived),
       tags: board.tags.filter((tag) => !tag.archived),
       types: board.types.filter((type) => !type.archived),

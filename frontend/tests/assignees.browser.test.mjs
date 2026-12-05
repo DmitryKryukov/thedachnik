@@ -7,6 +7,7 @@ const importedTask = {
   trackId: 'qa', createdAt: '2026-10-24T00:00:00Z', assignees: ['Пётр'],
 };
 const { setup } = createBrowserFixture({
+  selections: [],
   tracks: [{ id: 'qa', name: 'QA' }], tasks: [importedTask],
 });
 

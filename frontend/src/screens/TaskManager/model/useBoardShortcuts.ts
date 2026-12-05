@@ -4,6 +4,8 @@ import { useHotkeys } from '../../../hooks/useHotkeys';
 
 interface BoardShortcutActions {
   blocked: boolean;
+  /** Режим планирования скоупа: буквенные хоткеи гаснут, undo/redo живут. */
+  planning?: boolean;
   searchRef: RefObject<HTMLInputElement>;
   cut: TaskCut;
   hideCompleted: boolean;
@@ -31,7 +33,7 @@ export function useBoardShortcuts(actions: BoardShortcutActions) {
         else actions.onUndo();
         return;
       }
-      if (!hotkeysEnabled || command || event.altKey) return;
+      if (!hotkeysEnabled || command || event.altKey || actions.planning) return;
       const bindings: Record<string, () => void> = {
         // Shift+T контекстный: в разрезе тегов создаёт тег, в разрезе типов —
         // тип, иначе — трек.

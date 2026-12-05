@@ -2,6 +2,14 @@
 
 use Illuminate\Support\Facades\Route;
 
+// Health-чек для мониторинга — текстовый, без внешних ассетов. Штатный
+// health: '/up' Laravel рендерит vendor-шаблон health-up.blade.php с
+// <script src="https://cdn.jsdelivr.net/...">: антивирус хостера помечает
+// такой файл как JS.Inject.MalwareDomains (ложное срабатывание на
+// CDN-скрипт, см. docs/DEPLOY.md). Шаблон деплоем вычищается, ответ
+// собирается здесь.
+Route::get('/up', fn () => response('OK', 200));
+
 // Собранный SPA раздаётся тем же Laravel (same origin): Vite пишет сборку в
 // public/app, все неизвестные пути (включая /notifications) отдают
 // index.html — маршрутизация целиком клиентская.

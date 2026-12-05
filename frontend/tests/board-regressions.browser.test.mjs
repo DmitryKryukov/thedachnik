@@ -4,7 +4,8 @@ import { createBrowserFixture, readStoredBoard, EMPTY_SECTION_KEY, tagSectionKey
 
 const task = (id, trackId = 'A', fields = {}) => ({ id, title: id, trackId, description: '',
   status: 'Open', createdAt: '2026-10-20T00:00:00Z', ...fields });
-const { setup } = createBrowserFixture({ tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }],
+const { setup } = createBrowserFixture({
+  selections: [], tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }],
   tasks: [task('one'), task('two', 'B')], storage: 'legacy' });
 
 async function storedTask(page, id) { return (await readStoredBoard(page)).tasks.find((item) => item.id === id); }
@@ -121,7 +122,8 @@ test('focus drag preserves its source instance and one undo restores both assign
 });
 
 test('entering completion track is atomic and goes to top under hidden completed', async (t) => {
-  const page = await setup(t, { tracks: [{ id: 'A', name: 'A', completeOnMove: true }, { id: 'B', name: 'B' }],
+  const page = await setup(t, {
+  selections: [], tracks: [{ id: 'A', name: 'A', completeOnMove: true }, { id: 'B', name: 'B' }],
     tasks: [task('hidden', 'A', { status: 'Closed' }), task('visible'), task('moving', 'B')],
     settings: { dk_hide_completed: true } });
   await drag(page, page.locator('[data-task-id="moving"]'), page.locator('[data-track-id="A"]'), { after: page.locator('[data-task-id="visible"]') });
@@ -134,7 +136,8 @@ test('entering completion track is atomic and goes to top under hidden completed
 });
 
 test('track duplication retains automation and is undone with its tasks', async (t) => {
-  const page = await setup(t, { tracks: [{ id: 'A', name: 'A', completeOnMove: true, excludedFromCuts: true }], tasks: [task('one')] });
+  const page = await setup(t, {
+  selections: [], tracks: [{ id: 'A', name: 'A', completeOnMove: true, excludedFromCuts: true }], tasks: [task('one')] });
   await page.locator('[data-track-id="A"] .track__name').click({ button: 'right' });
   await page.locator('.track-context-menu button', { hasText: 'Дублировать' }).click();
   const data = await readStoredBoard(page);

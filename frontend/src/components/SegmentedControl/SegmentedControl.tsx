@@ -4,6 +4,13 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
+  /** Хвостовая иконка сегмента (шеврон меню выборок). */
+  trailingIcon?: ReactNode;
+  /**
+   * Клик по сегменту целиком открывает каскадное меню (сегмент выборки):
+   * радио-семантика при этом не срабатывает (эталон ноябрьской версии).
+   */
+  openMenu?: (anchor: DOMRect) => void;
 }
 
 export interface SegmentActivation { metaKey: boolean }
@@ -59,6 +66,13 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
       transform: `translate(${indicator.x}px, ${indicator.y}px)`, width: indicator.width, height: indicator.height,
     }} />}
     {options.map((option) => <label className="segmented-control__option" key={option.value} onClick={(event) => {
+      // Сегмент с меню (выборки) открывает меню при любом клике — в том
+      // числе по уже выбранному: радио-события нет, путь один.
+      if (option.openMenu) {
+        event.preventDefault();
+        option.openMenu(event.currentTarget.getBoundingClientRect());
+        return;
+      }
       // A selected radio has no change event. Handle reactivation and Meta
       // here, suppressing the label's forwarded click to avoid toggling twice.
       if (disabled || (!event.metaKey && option.value !== value)) return;
@@ -72,6 +86,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
         }} />
       {option.icon && <span className="segmented-control__icon" aria-hidden="true">{option.icon}</span>}
       <span className="segmented-control__text">{option.label}</span>
+      {option.trailingIcon && <span className="segmented-control__trailing" aria-hidden="true">{option.trailingIcon}</span>}
     </label>)}
   </fieldset>;
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserFixture } from './helpers/browser.mjs';
 
 const { setup } = createBrowserFixture({
+  selections: [],
   tracks: [{ id: 'A', name: 'Огород' }],
   tasks: [],
   username: 'Toast QA',

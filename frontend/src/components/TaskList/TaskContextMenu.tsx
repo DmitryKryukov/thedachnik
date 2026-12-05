@@ -17,6 +17,8 @@ interface TaskContextMenuProps {
   withClipboard?: boolean;
   onClose: () => void;
   onEdit: () => void;
+  /** Пункт «Добавить/Убрать из скоупа» (активная выборка). */
+  scopeAction?: { inScope: boolean; onSelect: () => void };
   onCut?: () => void;
   onCopy?: () => void;
   onPaste?: () => void;
@@ -31,6 +33,7 @@ export function TaskContextMenu({
   withClipboard = true,
   onClose,
   onEdit,
+  scopeAction,
   onCut,
   onCopy,
   onPaste,
@@ -75,6 +78,13 @@ export function TaskContextMenu({
         <span className="task-context-menu__item-label">{t('taskMenu.edit')}</span>
         <IconPencilFill className="task-context-menu__item-icon icon-16" />
       </button>
+      {scopeAction && (
+        <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(scopeAction.onSelect)}>
+          <span className="task-context-menu__item-label">
+            {scopeAction.inScope ? t('menu.scopeRemove') : t('menu.scopeAdd')}
+          </span>
+        </button>
+      )}
       <div className="task-context-menu__divider task-context-menu__divider--invisible" aria-hidden="true" />
       <button type="button" className="task-context-menu__item" onPointerDown={stop} onClick={run(onExport)}>
         <span className="task-context-menu__item-label">{t('taskMenu.export')}</span>

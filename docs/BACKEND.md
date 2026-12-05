@@ -7,6 +7,28 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Проект «Задачник»: данные и API
+
+Контракт документа доски — **v5** (реестр досок), как в
+`app/Services/Board/BoardSerializer.php` (эталон сериализации/валидации):
+
+- `GET /api/board` отдаёт `{version: 5, activeBoardId, boards: [...]}`;
+  у доски — `id`, `name`, необязательные `color`/`icon`, содержимое
+  (`tracks`, `tasks`, `tags`, `types`, `assignees`) и `selections`
+  (выборки: `id`, `name`, `taskIds` — упорядоченный набор задач).
+- `PUT /api/board` — replace-контракт: документ целиком, транзакционно;
+  неизвестный `activeBoardId` откатывается на первую доску. Тело запроса —
+  сам документ (не строка).
+- Схема (миграции `2026_11_16_*`): таблицы `boards`, `selections`,
+  `users.active_board_id` и `board_id` у `tracks`/`tasks`/`tags`/`types`/
+  `assignees`; всё скоупится по `user_id`.
+- Сессия — cookie (`laravel_session`, `XSRF-TOKEN`); мутации шлют токен в
+  заголовке `X-XSRF-TOKEN` (куку выдаёт `GET /api/csrf`), `GET /api/user`
+  доступен без auth — токен-обмен фронта при 419.
+- Health-check развёртывания — `GET /up`.
+- Тесты: `php artisan test` (BoardTest, ProfileTest, AuthTest); пароль —
+  произвольный текст (не цифровой код).
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

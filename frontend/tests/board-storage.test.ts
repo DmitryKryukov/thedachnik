@@ -49,7 +49,8 @@ test('доска проходит полный roundtrip с полями авт�
 });
 
 test('legacy файл без версии мигрирует одиночного исполнителя, не меняя исходный JSON', () => {
-  const raw = JSON.stringify({ tracks: [track], tasks: [{ ...task, assignees: undefined, assignee: 'Пётр' }] });
+  const raw = JSON.stringify({
+  selections: [], tracks: [track], tasks: [{ ...task, assignees: undefined, assignee: 'Пётр' }] });
   const board = parseBoard(raw);
   // Имя legacy становится id сущности «Пётр», досозданной из задач;
   // сидовые четверо добавляются к справочнику.
@@ -71,8 +72,10 @@ test('будущая, строковая и null версия файла отк�
 
 test('повторы идентификаторов не создают частично загруженную доску', () => {
   for (const board of [
-    { tracks: [track, track], tasks: [task] },
-    { tracks: [track], tasks: [task, task] },
+    {
+  selections: [], tracks: [track, track], tasks: [task] },
+    {
+  selections: [], tracks: [track], tasks: [task, task] },
   ]) {
     const result = parseBoardDetailed(JSON.stringify(board));
     assert.equal(result.ok, false);
@@ -81,16 +84,20 @@ test('повторы идентификаторов не создают част
 });
 
 test('неизвестный трек задачи отклоняется вместо молчаливого переназначения', () => {
-  const result = parseBoardDetailed(JSON.stringify({ tracks: [track], tasks: [{ ...task, trackId: 'missing' }] }));
+  const result = parseBoardDetailed(JSON.stringify({
+  selections: [], tracks: [track], tasks: [{ ...task, trackId: 'missing' }] }));
   assert.equal(result.ok, false);
   if (!result.ok) assert.deepEqual(result.issues.map((issue) => issue.code), ['track-reference']);
 });
 
 test('ошибки структуры, флагов и полей отклоняют импорт целиком с диагностикой', () => {
   for (const raw of [
-    '{', 'null', JSON.stringify({ tracks: {}, tasks: [] }),
-    JSON.stringify({ tracks: [{ ...track, completeOnMove: 'false' }], tasks: [] }),
-    JSON.stringify({ tracks: [track], tasks: [task, { ...task, id: 'bad', createdAt: 'invalid' }] }),
+    '{', 'null', JSON.stringify({
+  selections: [], tracks: {}, tasks: [] }),
+    JSON.stringify({
+  selections: [], tracks: [{ ...track, completeOnMove: 'false' }], tasks: [] }),
+    JSON.stringify({
+  selections: [], tracks: [track], tasks: [task, { ...task, id: 'bad', createdAt: 'invalid' }] }),
   ]) {
     const result = parseBoardDetailed(raw);
     assert.equal(result.ok, false);

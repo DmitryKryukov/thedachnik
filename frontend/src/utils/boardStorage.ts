@@ -3,6 +3,7 @@ import { ITrack } from '../types/track';
 import { ITag } from '../types/tag';
 import { IType } from '../types/type';
 import { IAssignee } from '../types/assignee';
+import type { SelectionData } from '../domain/board/types';
 import { BOARD_VERSION, decodeBoardDocument, type BoardData, type BoardFragment, type BoardParseResult } from './boardCodec';
 
 export type { BoardData, BoardFragment, BoardIssue, BoardParseResult } from './boardCodec';
@@ -11,8 +12,9 @@ export const BOARD_FILE_EXTENSION = 'json';
 
 /** Поле `fragment` пишется, только когда передано: снимок хранилища его не несёт. */
 export function serializeBoard(tracks: ITrack[], tasks: ITask[], tags: ITag[] = [], types: IType[] = [],
-  assignees: IAssignee[] = [], fragment?: BoardFragment): string {
+  assignees: IAssignee[] = [], fragment?: BoardFragment, selections: SelectionData[] = []): string {
   const data: BoardData = { version: BOARD_VERSION, tracks, tasks, tags, types, assignees,
+    ...(selections.length ? { selections } : {}),
     ...(fragment ? { fragment } : {}) };
   return JSON.stringify(data, null, 2);
 }

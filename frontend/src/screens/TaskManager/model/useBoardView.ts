@@ -8,7 +8,8 @@ import { CUT_NONE_KEY } from '../../../domain/cuts/keys';
 import { matchesSearchQuery } from '../../../utils/taskSearch';
 import { activeBoardTasks } from './boardSelectors';
 
-export function useBoardView(board: BoardState, preferences: BoardPreferences, query: string, status: TaskStatus | '') {
+export function useBoardView(board: BoardState, preferences: BoardPreferences, query: string, status: TaskStatus | '',
+  scopeIds: ReadonlySet<string> | null = null) {
   const { t } = useTranslation();
   const activeTracks = useMemo(() => board.tracks.filter((track) => !track.archived), [board.tracks]);
   // Контентные треки — треки-колонки: сепараторы доску не делают непустой
@@ -19,10 +20,13 @@ export function useBoardView(board: BoardState, preferences: BoardPreferences, q
   // on an empty board. Keep the preference for when the board has data again.
   const cut = contentTracks.length ? preferences.cut : 'track';
   const activeTasks = useMemo(() => activeBoardTasks(board), [board]);
+  // Вкладка «Задачи» у выборки показывает только её состав (эталон
+  // ноябрьской сборки): остальное остаётся в «Плане» и в «Планировать скоуп».
   const filteredTasks = useMemo(() => activeTasks.filter((task) =>
+    (!scopeIds || scopeIds.has(task.id)) &&
     matchesSearchQuery(task, query, t, board.assignees ?? []) && (!status || task.status === status) &&
     (!preferences.hideCompleted || task.status !== TaskStatus.Closed)),
-  [activeTasks, query, status, preferences.hideCompleted, t, board.assignees]);
+  [activeTasks, scopeIds, query, status, preferences.hideCompleted, t, board.assignees]);
   const tasksByTrack = useMemo(() => {
     const result = new Map<string, ITask[]>();
     for (const track of activeTracks) result.set(track.id, []);
@@ -62,7 +66,7 @@ export function useBoardView(board: BoardState, preferences: BoardPreferences, q
     activeTracks.filter((track) => !track.separator) : activeTracks,
   [preferences.showSeparators, activeTracks]);
 
-  return { cut, activeTracks, renderTracks, contentTracks, activeTasks, tags: board.tags.filter((tag) => !tag.archived),
+  return { cut, activeTracks, renderTracks, contentTracks, activeTasks, filteredTasks, tags: board.tags.filter((tag) => !tag.archived),
     types: board.types.filter((type) => !type.archived),
     assignees: (board.assignees ?? []).filter((assignee) => !assignee.archived),
     tasksByTrack, totalTasksByTrack, cutSections, cutInstances, cutTotals,

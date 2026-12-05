@@ -29,6 +29,30 @@ export function rotationAngle(dx: number): number {
 }
 
 
+// Дроп-цель под курсором (эталон ноябрьской сборки). Зоны скоупа проверяются
+// первыми: панель скоупа поглощает весь свой прямоугольник (над шапкой и
+// футером панели цели нет — бросок в пустоту), «пузырь» и оверлеи — строго
+// по своим рамкам; дальше — обычная колонка ленты.
+export function findDropElementAtPoint(x: number, y: number): HTMLElement | null {
+  const drawer = document.querySelector<HTMLElement>('[data-scope-drawer]');
+  if (drawer) {
+    const rect = drawer.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      return drawer.querySelector<HTMLElement>('[data-scope-drawer-body]');
+    }
+  }
+  const bubble = document.querySelector<HTMLElement>('[data-scope-bubble]');
+  if (bubble) {
+    const rect = bubble.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return bubble;
+  }
+  for (const zone of Array.from(document.querySelectorAll<HTMLElement>('[data-scope-drop]'))) {
+    const rect = zone.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return zone;
+  }
+  return findColumnElementAtPoint(x, y);
+}
+
 // Колонка ленты под курсором: трек (data-track-id) в разрезе «по трекам»
 // или секция альтернативного разреза (data-section-id). Линия-сепаратор
 // (data-separator-id) тоже колонка: у неё нет ни trackId, ни sectionId,

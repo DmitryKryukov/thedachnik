@@ -18,6 +18,7 @@ function board(tasks: ITask[] = []): BoardState {
     tags: [{ name: 'Срочно', color: 'red' }, { name: 'Дом' }],
     types: [{ name: 'Баг', icon: 'bug-fill' }],
     assignees: [{ id: 'asya', name: 'Ася', color: 'pink' }],
+    selections: [],
   };
 }
 

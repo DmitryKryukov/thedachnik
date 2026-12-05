@@ -18,7 +18,7 @@ async function rendered(page, cut) {
 }
 async function aligned(page) {
   await page.waitForFunction(() => {
-    const group = document.querySelector('.segmented-control');
+    const group = document.querySelector('.main-header__cut-set');
     if (!group?.querySelector('input:checked') || !group.querySelector('.segmented-control__indicator')) return false;
     const active = group.querySelector('input:checked').parentElement.getBoundingClientRect();
     const indicator = group.querySelector('.segmented-control__indicator').getBoundingClientRect();
@@ -48,12 +48,15 @@ for (const theme of ['light', 'dark']) {
 }
 
 test('shared indicator moves between chips; one-line cut row scrolls instead of wrapping', async (t) => {
+  // Контрол разрезов — не единственный segmented-control: рядом живёт
+  // контрол выборок, поэтому все локаторы скоупятся на чипы разрезов.
+  const cuts = (page) => page.locator('.main-header__cut-set');
   const page = await setup(t);
   await aligned(page);
-  const wideHeight = await page.locator('.segmented-control').evaluate((el) => el.offsetHeight);
-  const initialX = await page.locator('.segmented-control__indicator').evaluate((el) => el.getBoundingClientRect().x);
+  const wideHeight = await cuts(page).evaluate((el) => el.offsetHeight);
+  const initialX = await cuts(page).locator('.segmented-control__indicator').evaluate((el) => el.getBoundingClientRect().x);
   await option(page, 'assignee').click();
-  const moving = await page.locator('.segmented-control').evaluate((el) => {
+  const moving = await cuts(page).evaluate((el) => {
     const indicator = el.querySelector('.segmented-control__indicator');
     return { animations: indicator.getAnimations().length,
       x: indicator.getBoundingClientRect().x,
@@ -64,7 +67,7 @@ test('shared indicator moves between chips; one-line cut row scrolls instead of 
   await aligned(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await aligned(page);
-  const narrow = await page.locator('.segmented-control').evaluate((el) => {
+  const narrow = await cuts(page).evaluate((el) => {
     const rows = [...el.querySelectorAll('.segmented-control__option')]
       .map((chip) => Math.round(chip.getBoundingClientRect().y));
     return {
@@ -84,7 +87,7 @@ test('shared indicator moves between chips; one-line cut row scrolls instead of 
   // «вслепую» (клик по скрытому радио, без автоскролла Playwright'а).
   await page.evaluate(() => { document.querySelector('.segmented-control input[value="tag"]').click(); });
   await aligned(page);
-  const inView = await page.locator('.segmented-control').evaluate((el) => {
+  const inView = await cuts(page).evaluate((el) => {
     const chip = el.querySelector('input:checked').parentElement.getBoundingClientRect();
     const box = el.getBoundingClientRect();
     return chip.left >= box.left - 1 && chip.right <= box.right + 1;

@@ -9,6 +9,7 @@ const target = { id: 'target', title: 'Target', trackId: 'B', description: 'Targ
   createdAt: '2026-10-21T00:00:00Z', type: 'Доработка', priority: 'minor',
   assignees: ['Оля', 'Влад'], tags: ['target', 'common'] };
 const { setup } = createBrowserFixture({
+  selections: [],
   tracks: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], tasks: [source, target],
 });
 

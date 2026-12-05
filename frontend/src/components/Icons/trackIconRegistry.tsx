@@ -18,8 +18,12 @@ import {
   IconPencil,
   IconPlay,
   IconRocket,
+  IconRocketStroke,
   IconShapeRhombusFill,
   IconSignal,
+  IconSprint,
+  IconTaskList,
+  IconTeam,
   IconTokens,
 } from './index';
 
@@ -28,6 +32,8 @@ export const trackIconComponents: Record<
   ComponentType<SVGProps<SVGSVGElement>>
 > = {
   folder: IconFolder,
+  'task-list': IconTaskList,
+  team: IconTeam,
   calendar: IconCalendar,
   case: IconCase,
   flask: IconFlask,
@@ -35,6 +41,7 @@ export const trackIconComponents: Record<
   signal: IconSignal,
   'code-block': IconCodeBlock,
   rocket: IconRocket,
+  'rocket-stroke': IconRocketStroke,
   fire: IconFire,
   flag: IconFlag,
   cross: IconCrossCircle,
@@ -48,4 +55,5 @@ export const trackIconComponents: Record<
   docs: IconDocs,
   epic: IconEpic,
   other: IconOther,
+  sprint: IconSprint,
 };

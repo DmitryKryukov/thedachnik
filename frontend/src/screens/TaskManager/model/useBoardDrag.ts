@@ -18,8 +18,22 @@ import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
 import type { BoardView } from './useBoardView';
 import type { BoardPreferences } from './useBoardPreferences';
+import type { TaskPosition } from '../../../domain/board/types';
+import { SELECTION_BACKLOG_KEY, SELECTION_SCOPE_KEY } from '../../../domain/cuts/keys';
 
-export function useBoardDrag(board: BoardApi, view: BoardView, preferences: BoardPreferences, onDragStart: () => void) {
+/** Обработчики дропа задач в зоны скоупа («пузырь», панель, оверлей). */
+export interface ScopeDropHandlers {
+  /** Перенос между бэклогом и скоупом или внутри скоупа. */
+  onMove: (task: ITask, source: string | null, target: string, position?: TaskPosition) => void;
+  /** Бросок на «пузырь» (счётчик скоупа дрожит). */
+  onBubbleDrop: (task: ITask) => void;
+}
+
+const isScopeSection = (key: string | null | undefined): boolean =>
+  key === SELECTION_SCOPE_KEY || key === SELECTION_BACKLOG_KEY;
+
+export function useBoardDrag(board: BoardApi, view: BoardView, preferences: BoardPreferences, onDragStart: () => void,
+  scope?: ScopeDropHandlers) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const mergeGhostRef = useRef<HTMLDivElement>(null);
@@ -184,14 +198,24 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       if (board.execute(taskCommands.insert(copy, trackId, position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
     onCutMove: (task, source, target, position) => {
+      // Скоуп — своя маршрутизация (добавить/убрать/пересортировать):
+      // поля разреза броски в его зоны не трогают.
+      if (isScopeSection(target) || isScopeSection(source)) {
+        scope?.onMove(task, source, target, position);
+        return;
+      }
       board.execute(taskCommands.cutMove(task.id, view.cut, source === null ? null : section(source), section(target), position), 'cutValue');
     },
     onCutDuplicate: (task, source, target, position) => {
+      if (isScopeSection(target)) return;
       const original = liveTask(task);
       const copy = cloneTask(original, crypto.randomUUID(), suffix());
       if (board.execute(taskCommands.cutDuplicate(copy, view.cut, source === null ? null : section(source), section(target), position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
-    onCutAddValue: (task, target) => { board.execute(taskCommands.cutAdd(task.id, view.cut, section(target)), 'cutValue'); },
+    onCutAddValue: (task, target) => {
+      if (isScopeSection(target)) return;
+      board.execute(taskCommands.cutAdd(task.id, view.cut, section(target)), 'cutValue');
+    },
     onMergeTasks: (task, targetId) => {
       const targetName = board.read().tasks.find((item) => item.id === targetId)?.title;
       if (board.execute(taskCommands.merge(task.id, targetId), 'mergeTasks')) {
@@ -201,6 +225,7 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     onDragStart, allowAltDuplicate: preferences.altDuplicateEnabled,
     allowCmdAdd: preferences.cmdAddEnabled && (view.cut === 'assignee' || view.cut === 'tag'),
     allowShiftMerge: preferences.shiftMergeEnabled, mergeGhostRef, mergeLabelRef,
+    onDropOnScopeBubble: scope?.onBubbleDrop,
   });
   const trackDrag = useTrackDrag({
     onMove: (track, index) => { board.execute(trackCommands.move(track.id, index), 'moveTrack'); },

@@ -25,8 +25,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-# Собранный SPA (пишется vite build из корня frontend) и временные БД
-# браузерных тестов.
+# Собранный SPA (пишется vite build из корня frontend) и локальные БД:
+# рабочая sqlite, дампы перед миграциями, временные БД браузерных тестов.
 /public/app
-/database/database.browser-*
-/database/database.sqlite
+/database/database*.sqlite*

@@ -41,21 +41,35 @@ function decodeBody(raw?: string): unknown {
 
 const session = 'dk_user';
 
+// Фикстуры документов: v5 — реестр досок (то, что шлёт сервер), v4 —
+// легаси-снимок одной доски (кэш/файлы старых версий).
 const v4 = (board: object): unknown => ({
   version: 4, tracks: [], tasks: [], tags: [], types: [], assignees: [], ...board,
 });
 
+const v5 = (board: object = {}): unknown => ({
+  version: 5,
+  activeBoardId: 'legacy',
+  boards: [{
+    id: 'legacy', name: 'Задачи',
+    tracks: [], tasks: [], tags: [], types: [], assignees: [], selections: [],
+    ...board,
+  }],
+});
+
 test('server board wins over scoped cache and the cache is rewritten', async () => {
   const scoped = 'dk_board:QA';
-  const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }), [scoped]: JSON.stringify(v4({ tracks: [{ id: 'old', name: 'old' }] })) }, [
-    { status: 200, body: v4({ tracks: [{ id: 'fresh', name: 'fresh' }] }) },
+  const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }), [scoped]: JSON.stringify(v5({ tracks: [{ id: 'old', name: 'old' }] })) }, [
+    { status: 200, body: v5({ tracks: [{ id: 'fresh', name: 'fresh' }] }) },
   ]);
   const result = await loadBoard();
   assert.equal(result.migrated, false);
   assert.equal(result.error, undefined);
   assert.equal(result.board.tracks[0].id, 'fresh');
-  // Скоупенный кэш перезаписан серверным снимком.
-  assert.equal(JSON.parse(String(localStorage.getItem(scoped))).tracks[0].id, 'fresh');
+  // Скоупенный кэш перезаписан серверным снимком: реестр v5 целиком.
+  const cache = JSON.parse(String(localStorage.getItem(scoped)));
+  assert.equal(cache.version, 5);
+  assert.equal(cache.boards[0].tracks[0].id, 'fresh');
   assert.equal(calls.filter((call) => call.method === 'PUT').length, 0);
 });
 
@@ -63,22 +77,27 @@ test('empty server uploads the scoped local board', async () => {
   const scoped = 'dk_board:QA';
   const local = v4({ tracks: [{ id: 'A', name: 'Огород' }], types: [{ name: 'Доработка' }] });
   const { values, calls } = harness({ [session]: JSON.stringify({ name: 'QA' }), [scoped]: JSON.stringify(local) }, [
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
   ]);
   const result = await loadBoard();
   assert.equal(result.migrated, false);
   assert.equal(result.board.tracks[0].id, 'A');
   const put = calls.find((call) => call.method === 'PUT');
   assert.ok(put);
-  assert.deepEqual(put.body, local);
-  assert.deepEqual(JSON.parse(String(values.get(scoped))), local);
+  assert.equal((put.body as Record<string, unknown>).version, 5);
+  const sent = (put.body as { boards: Array<Record<string, unknown>> }).boards[0];
+  assert.equal((sent.tracks as Array<{ id: string }>)[0].id, 'A');
+  assert.equal((sent.types as Array<{ name: string }>)[0].name, 'Доработка');
+  const cache = JSON.parse(String(values.get(scoped)));
+  assert.equal(cache.boards[0].tracks[0].id, 'A');
 });
 
 test('legacy unscooped board is claimed once by the first login and removed', async () => {
-  const legacy = v4({ tracks: [{ id: 'B', name: 'Дом' }], tasks: [{ id: 't1', title: 'one', description: '', status: 'Open', createdAt: '2026-10-20T10:00:00.000Z', trackId: 'B' }] });
+  const legacy = v4({
+  selections: [], tracks: [{ id: 'B', name: 'Дом' }], tasks: [{ id: 't1', title: 'one', description: '', status: 'Open', createdAt: '2026-10-20T10:00:00.000Z', trackId: 'B' }] });
   const { values, calls } = harness({ [session]: JSON.stringify({ name: 'QA' }), [BOARD_STORAGE_KEY]: JSON.stringify(legacy) }, [
-    { status: 200, body: v4({}) },
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
+    { status: 200, body: v5() },
   ]);
   const result = await loadBoard();
   assert.equal(result.migrated, true);
@@ -87,7 +106,7 @@ test('legacy unscooped board is claimed once by the first login and removed', as
   assert.ok(result.board.tasks[0].createdAt instanceof Date);
   const put = calls.find((call) => call.method === 'PUT');
   assert.ok(put);
-  assert.equal(put.body && (put.body as Record<string, unknown>).version, 4);
+  assert.equal(put.body && (put.body as Record<string, unknown>).version, 5);
   assert.equal(values.has(BOARD_STORAGE_KEY), false);
   assert.ok(values.has('dk_board:QA'));
   // Повторный вход: legacy уже удалён, сервер пуст — чистая доска.
@@ -116,7 +135,7 @@ test('corrupt legacy data is preserved offline until explicit recovery', async (
   ]);
   const result = await loadBoard();
   assert.ok(result.error);
-  const board: BoardState = { tasks: [], tracks: [], tags: [], types: [], assignees: [] };
+  const board: BoardState = { tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] };
   // Восстановление пишет скоупенный кэш; битый legacy-ключ не трогается —
   // пустой fallback не затирает то, что не смогло прочитаться.
   assert.equal(saveBoard(board, true).ok, true);
@@ -132,7 +151,7 @@ test('server save failure surfaces through saveBoard, recovery unlocks the key',
   ]);
   const result = await loadBoard();
   assert.ok(result.error);
-  const board: BoardState = { tasks: [], tracks: [], tags: [], types: [], assignees: [] };
+  const board: BoardState = { tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] };
   assert.equal(saveBoard(board).ok, false);
   assert.equal(values.get(scoped), raw);
   assert.equal(saveBoard(board, true).ok, true);
@@ -143,31 +162,32 @@ test('server save failure surfaces through saveBoard, recovery unlocks the key',
 
 test('debounced sync pushes the latest board once', async () => {
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
   ]);
   await loadBoard();
   assert.deepEqual(calls.map((c) => c.method), ['GET']);
-  const board: BoardState = { tasks: [], tracks: [{ id: 'D', name: 'D' }], tags: [], types: [], assignees: [] };
+  const board: BoardState = { tasks: [], tracks: [{ id: 'D', name: 'D' }], tags: [], types: [], assignees: [], selections: [] };
   assert.equal(saveBoard(board).ok, true);
   const second: BoardState = { ...board, tracks: [{ id: 'E', name: 'E' }] };
   saveBoard(second);
   await new Promise((resolve) => setTimeout(resolve, 700));
   const puts = calls.filter((call) => call.method === 'PUT');
   assert.equal(puts.length, 1, 'PUT bodies: ' + JSON.stringify(puts.map((call) => call.body)));
-  assert.deepEqual(puts[0].body, v4({ tracks: [{ id: 'E', name: 'E' }] }));
+  assert.equal((puts[0].body as Record<string, unknown>).version, 5);
+  assert.equal((puts[0].body as { boards: Array<{ tracks: Array<{ id: string }> }> }).boards[0].tracks[0].id, 'E');
 });
 
 test('sync failures are dispatched to onSyncError listeners', async () => {
   const failures: unknown[] = [];
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
     { status: 500 },
   ]);
   const result = await loadBoard();
   assert.equal(result.error, undefined);
   await new Promise((resolve) => setTimeout(resolve, 20));
   const unsubscribe = onSyncError((error) => failures.push(error));
-  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] });
+  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
   await new Promise((resolve) => setTimeout(resolve, 700));
   unsubscribe();
   assert.equal(failures.length, 1);
@@ -177,15 +197,15 @@ test('sync failures are dispatched to onSyncError listeners', async () => {
 test('протухшая CSRF-кука (419) догружается и запрос повторяется', async () => {
   const failures: unknown[] = [];
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
     { status: 419 },
     { status: 204 },
-    { status: 200, body: v4({}) },
+    { status: 200, body: v5() },
   ]);
   await loadBoard();
   await new Promise((resolve) => setTimeout(resolve, 20));
   const unsubscribe = onSyncError((error) => failures.push(error));
-  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [] });
+  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
   await new Promise((resolve) => setTimeout(resolve, 700));
   unsubscribe();
   // GET доски, PUT (419), GET /api/csrf за свежей кукой и повторный PUT.

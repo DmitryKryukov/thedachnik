@@ -4,7 +4,8 @@ import { createBrowserFixture, readStoredBoard, tagSectionKey, typeSectionKey, a
 
 const task = (id) => ({ id, title: id, trackId: 'A', description: '', status: 'Open',
   createdAt: '2026-10-20T00:00:00Z', assignees: ['Ася', 'Влад'], tags: ['Релиз', 'Дизайн'], type: 'new-component' });
-const { setup: createPage } = createBrowserFixture({ tracks: [{ id: 'A', name: 'A' }], tasks: ['one', 'two', 'three'].map(task) });
+const { setup: createPage } = createBrowserFixture({
+  selections: [], tracks: [{ id: 'A', name: 'A' }], tasks: ['one', 'two', 'three'].map(task) });
 async function setup(t, options) {
   const page = await createPage(t, options);
   page.setDefaultTimeout(10000);

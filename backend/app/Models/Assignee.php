@@ -17,6 +17,7 @@ class Assignee extends Model
 
     protected $fillable = [
         'user_id',
+        'board_id',
         'id', 'name', 'color', 'separator', 'avatar', 'archived', 'position',
     ];
 
