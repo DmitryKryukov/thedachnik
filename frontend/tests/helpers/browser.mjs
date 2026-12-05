@@ -81,17 +81,33 @@ export async function beginBackend() {
     throw new Error(`PHP/artisan недоступен для браузерных тестов: ${error.message}`);
   }
   const port = await freePort();
-  const serve = spawn(php, ['artisan', 'serve', '--host=127.0.0.1', `--port=${port}`], { cwd: backendDir, env, stdio: 'ignore' });
+  // Дерево: `php artisan serve` поднимает дитя `php -S server.php`. Чтобы
+  // close() не оставлял сирот, сервим в собственной группе процессов
+  // (detached) и убиваем группу целиком: одного убитого artisan мало —
+  // его `php -S` переживает родителя и висит вечно.
+  const serve = spawn(php, ['artisan', 'serve', '--host=127.0.0.1', `--port=${port}`],
+    { cwd: backendDir, env, stdio: 'ignore', detached: true });
   const backendURL = `http://127.0.0.1:${port}`;
   await waitHealth(backendURL);
   return {
     backendURL,
     close: async () => {
-      serve.kill();
-      await new Promise((resolve) => {
+      const exited = new Promise((resolve) => {
         serve.once('exit', resolve);
         setTimeout(resolve, 2000).unref?.();
       });
+      const killGroup = (signal) => {
+        if (serve.pid === undefined) return;
+        try {
+          process.kill(-serve.pid, signal);
+        } catch {
+          // Группа уже мертва.
+        }
+      };
+      killGroup('SIGTERM');
+      await exited;
+      // Догоняем упрямых: группа может не умереть целиком за 2 секунды.
+      killGroup('SIGKILL');
     },
   };
 }
