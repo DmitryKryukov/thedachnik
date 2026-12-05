@@ -171,12 +171,14 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     types: board.state.types,
     assigneeList: (board.state.assignees ?? []).filter((item) => !item.archived),
     onSubmit: (draft) => saveTask(draft, false), onSaveKeepOpen: (draft) => saveTask(draft, true),
+    // Закрытие остаётся за модалкой (handleArchive зовёт onClose — как и
+    // остальные модалки правки). Повторное закрытие отсюда давало второй
+    // onEditTaskClosed → второй navigate(-1) → «внезапный» прыжок по истории
+    // на лишнюю запись назад после удаления задачи.
     onArchive: (id) => {
       if (board.execute(taskCommands.archive(id), 'archiveTask')) {
         showToast(t('toast.taskArchived', { name: board.state.tasks.find((task) => task.id === id)?.title ?? '' }), { kind: 'archived' });
       }
-      if (entity.kind === 'editTask') closeTaskDialog();
-      else closeEntity();
     },
   };
   const trackProps: ComponentProps<typeof TrackModal> = {
