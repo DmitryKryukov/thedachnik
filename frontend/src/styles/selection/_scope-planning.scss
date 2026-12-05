@@ -9,7 +9,7 @@
 
 .scope-planning__stack:has(.scope-planning__card--dragging) {z-index:10}
 
-.scope-planning__card {--i: 0;position:absolute;left:50%;top:50%;box-sizing:border-box;width:var(--plan-card-w);aspect-ratio:21/9;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:15px 15px 16.5px 18px;margin:0;border-radius:32px;corner-shape:superellipse(1.62);background-color:var(--scope-drawer-card);color:var(--scope-drawer-fg);pointer-events:auto;user-select:none;z-index:calc(10 - var(--i));filter:blur(var(--stack-blur, 0px)) brightness(calc(1 - var(--i) * .2));transform:translate(-50%,-50%) translate(var(--drag-x, 0px),calc(var(--i) * 12px + var(--drag-y, 0px))) translateZ(var(--drag-z, 0px)) scale(calc((1 - var(--i) * .05) * var(--drag-lift-scale, 1))) rotateX(calc(10deg + var(--drag-tilt-x, 0deg))) rotateY(var(--drag-tilt-y, 0deg)) rotate(var(--drag-rotate, 0deg));transform-origin:50% 100%;transition:transform .38s var(--ease-out-quint),opacity .38s var(--ease-out-quint),filter .38s var(--ease-out-quint)}
+.scope-planning__card {--i: 0;position:absolute;left:50%;top:50%;box-sizing:border-box;width:var(--plan-card-w);aspect-ratio:21/9;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:15px 15px 16.5px 18px;margin:0;border-radius:32px;corner-shape:superellipse(1.62);background-color:var(--scope-drawer-card);color:var(--scope-drawer-fg);pointer-events:auto;user-select:none;z-index:calc(10 - var(--i));filter:blur(var(--stack-blur, 0px)) brightness(calc(1 - var(--i) * .2));transform:translate(-50%,-50%) translate(var(--drag-x, 0px),calc(var(--i) * 12px + var(--reveal-y, 0px) + var(--drag-y, 0px))) translateZ(var(--drag-z, 0px)) scale(calc((1 - var(--i) * .05) * var(--drag-lift-scale, 1) * var(--reveal-scale, 1))) rotateX(calc(10deg + var(--drag-tilt-x, 0deg))) rotateY(var(--drag-tilt-y, 0deg)) rotate(var(--drag-rotate, 0deg));transform-origin:50% 100%;transition:transform .38s var(--ease-out-quint),opacity .38s var(--ease-out-quint),filter .38s var(--ease-out-quint)}
 
 .scope-planning__card--lifted {z-index:20}
 
@@ -25,7 +25,10 @@
 
 .scope-planning__card--closed .scope-drawer__task-title {text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--accent-danger)}
 
-.scope-planning__card--skip-pending {z-index:1;pointer-events:none;opacity:0;visibility:hidden;transition:none}
+/* Пропущенная карточка ждёт под призраком чуть глубже слота (--reveal-*);
+   когда призрак скрылся за стопкой, класс снимается и базовый транзишн
+   вывозит её в свой слот — плавный выезд вместо мгновенного проявления. */
+.scope-planning__card--skip-pending {--reveal-y:-16px;--reveal-scale:.9;z-index:1;pointer-events:none;opacity:0;visibility:hidden;transition:none}
 
 .scope-planning__card--round-end {justify-content:center;align-items:center;gap:12px;padding:0;border-radius:32px;corner-shape:superellipse(1.62);background-color:var(--accent-primary);color:var(--accent-foreground);font-size:24px;@include md-weight(500);line-height:24px;text-align:center;pointer-events:none}
 
