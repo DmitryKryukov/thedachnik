@@ -149,7 +149,7 @@ export function useBoard() {
 
   const createBoard = useCallback((name: string, meta: BoardMetaPatch = {}) => {
     const id = crypto.randomUUID();
-    applyMeta((current) => {
+    const next = mutateRegistry((current) => {
       const updated: RegistryData = {
         ...current,
         boards: [...current.boards, {
@@ -163,7 +163,17 @@ export function useBoard() {
       syncHistoriesWithRegistry(updated);
       return updated;
     });
-  }, [applyMeta, syncHistoriesWithRegistry]);
+    setRegistry(next);
+    // Созданная доска сразу активная: раскладка переходит на её пустую
+    // историю (иначе на экране остаётся содержимое прежней доски при новом
+    // имени — эталон показывает пустую доску).
+    const created = historiesRef.current.get(id);
+    if (created) {
+      historyRef.current = created;
+      setHistory(created);
+    }
+    setActiveSelectionIdState('');
+  }, [mutateRegistry, syncHistoriesWithRegistry]);
 
   // Переключение доски: восстанавливает сохранённый вид новой доски
   // (у каждой доски свой набор выборок) и разворачивает её историю.
@@ -213,6 +223,56 @@ export function useBoard() {
     }
   }, [syncHistoriesWithRegistry]);
 
+  /**
+   * Импорт полного файла с метой: доска с таким именем (без учёта
+   * регистра; из одноимённых — первая) заменяется целиком — мета из файла
+   * побеждает, содержимое подменяется без undo-точки и история доски
+   * сбрасывается. Совпадения нет — новая доска в конце списка, сразу
+   * активная.
+   */
+  const importBoardRecord = useCallback((meta: BoardMetaPatch & { name: string }, content: BoardState) => {
+    const name = meta.name.trim();
+    let targetId = '';
+    const next = mutateRegistry((current) => {
+      const match = current.boards.find((entry) => entry.name.trim().toLowerCase() === name.toLowerCase());
+      const metaFields = {
+        ...(meta.icon ? { icon: meta.icon } : {}),
+        ...(meta.color ? { color: meta.color } : {}),
+      };
+      if (match) {
+        targetId = match.id;
+        return {
+          ...current,
+          boards: current.boards.map((entry) => (entry.id === match.id
+            ? { ...entry, name, ...metaFields, ...content }
+            : entry)),
+        };
+      }
+      targetId = crypto.randomUUID();
+      return {
+        ...current,
+        boards: [...current.boards, {
+          ...createBoardEntry(targetId, name), ...metaFields, ...content,
+        }],
+        activeBoardId: targetId,
+      };
+    });
+    setRegistry(next);
+    syncHistoriesWithRegistry(next);
+    // Импорт вне undo: история получателя — ровно снимок файла, без прошлых
+    // undo-точек; если получатель активен — раскладка переключается на неё.
+    const fresh = createHistory(content);
+    historiesRef.current.set(targetId, fresh);
+    if (next.activeBoardId === targetId) {
+      historyRef.current = fresh;
+      setHistory(fresh);
+      // Выборка из сохранённого вида переживает замену только если есть в файле.
+      setActiveSelectionIdState((currentId) =>
+        (content.selections?.some((item) => item.id === currentId) ? currentId : ''));
+    }
+    return targetId;
+  }, [mutateRegistry, syncHistoriesWithRegistry]);
+
   // Выборки: содержимое доски проходит общую историю (операции undoable).
   const createBoardSelection = useCallback((name: string, meta: { icon?: SelectionData['icon']; color?: SelectionData['color'] } = {}) => {
     const id = crypto.randomUUID();
@@ -251,6 +311,7 @@ export function useBoard() {
     switchBoard,
     updateBoardMeta,
     deleteBoard,
+    importBoardRecord,
     createSelection: createBoardSelection,
     updateSelection: updateBoardSelection,
     deleteSelection: deleteBoardSelection,

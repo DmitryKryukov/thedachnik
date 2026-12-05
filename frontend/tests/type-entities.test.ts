@@ -168,7 +168,7 @@ test('кодек читает версии 1 и 2: типы засеиваютс
     tasks: [{ id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', type: 'new-component' }] });
   assert.equal(legacy.ok, true);
   if (!legacy.ok) return;
-  assert.equal(legacy.board.version, 4);
+  assert.equal(legacy.board.version, 5);
   assert.deepEqual(legacy.board.types.map((type) => type.name), seedTypes().map((type) => type.name));
   assert.equal(legacy.board.tasks[0].type, 'Новый компонент');
 
@@ -176,7 +176,7 @@ test('кодек читает версии 1 и 2: типы засеиваютс
     tasks: [{ id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', type: 'tokens' }] });
   assert.equal(v2.ok, true);
   if (!v2.ok) return;
-  assert.equal(v2.board.version, 4);
+  assert.equal(v2.board.version, 5);
   assert.equal(v2.board.tasks[0].type, 'Токены');
 });
 

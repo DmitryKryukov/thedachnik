@@ -38,8 +38,9 @@ type EntityDialog = { kind: 'closed' }
 type UtilityDialog = 'settings' | 'account' | 'hotkeys' | 'help' | null;
 
 export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
-  // Создание выборки показывает её «План» (эталон ноябрьской сборки).
-  onSelectionCreated?: () => void) {
+  // Создание выборки показывает её «План» (эталон ноябрьской сборки);
+  // сохранение правки выборки сразу переключает на неё.
+  onSelectionCreated?: () => void, onSelectionSaved?: (id: string) => void) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [entity, setEntity] = useState<EntityDialog>({ kind: 'closed' });
@@ -332,6 +333,9 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     titleKey: entity.kind === 'editBoard' ? 'board.titleEdit' : 'board.titleNew',
     placeholderKey: 'board.namePlaceholder',
     errorKey: 'board.nameError',
+    // Создание доски — без обязательного имени: пустое поле даёт
+    // «Новая доска» (эталон); правка остаётся строгой.
+    allowEmptyName: entity.kind === 'createBoard',
     submitKey: 'board.create',
     confirmTitleKey: 'confirm.titleBoard',
     confirmTextKey: 'confirm.textBoard',
@@ -339,10 +343,20 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     deleteDisabled: entity.kind === 'editBoard' && board.boards.length <= 1,
     disabledDeleteTooltipKey: 'board.lastBoardTooltip',
     onSubmit: (value: MetaDialogValue) => {
-      if (entity.kind === 'editBoard') board.updateBoardMeta(entity.boardId, value);
-      else board.createBoard(value.name, value);
+      if (entity.kind === 'editBoard') {
+        board.updateBoardMeta(entity.boardId, value);
+        showToast(t('toast.boardSaved'), { kind: 'saved' });
+      } else {
+        board.createBoard(value.name || t('board.new'), value);
+        showToast(t('toast.boardCreated'), { kind: 'created' });
+      }
     },
-    onDelete: entity.kind === 'editBoard' ? () => board.deleteBoard(entity.boardId) : undefined,
+    onDelete: entity.kind === 'editBoard'
+      ? () => {
+          board.deleteBoard(entity.boardId);
+          showToast(t('toast.boardDeleted'), { kind: 'archived' });
+        }
+      : undefined,
     onClose: closeEntity,
   } as const;
 
@@ -365,13 +379,24 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     confirmTextKey: 'confirm.textSelection',
     deleteAriaKey: 'selection.deleteSelection',
     onSubmit: (value: MetaDialogValue) => {
-      if (entity.kind === 'editSelection') board.updateSelection(entity.selectionId, value);
-      else {
+      if (entity.kind === 'editSelection') {
+        if (board.updateSelection(entity.selectionId, value)) {
+          showToast(t('toast.selectionSaved'), { kind: 'saved' });
+          // «Сохранить» в правке выборки сразу переключает на неё (эталон).
+          onSelectionSaved?.(entity.selectionId);
+        }
+      } else {
         board.createSelection(value.name || t('selection.newName'), { icon: value.icon, color: value.color });
+        showToast(t('toast.selectionCreated'), { kind: 'created' });
         onSelectionCreated?.();
       }
     },
-    onDelete: entity.kind === 'editSelection' ? () => board.deleteSelection(entity.selectionId) : undefined,
+    onDelete: entity.kind === 'editSelection'
+      ? () => {
+          board.deleteSelection(entity.selectionId);
+          showToast(t('toast.selectionDeleted'), { kind: 'archived' });
+        }
+      : undefined,
     onClose: closeEntity,
   } as const;
 

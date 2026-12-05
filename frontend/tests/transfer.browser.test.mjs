@@ -36,13 +36,14 @@ test('пользовательское меню: переименованные 
   assert.ok(!labels.includes('Экспортировать...') && !labels.includes('Импортировать доску...'));
 });
 
-test('экспорт доски скачивает v4-снимок с фрагментом board', async (t) => {
+test('экспорт доски скачивает снимок с метой и транслит-именем файла', async (t) => {
   const page = await setup(t);
   await openUserMenu(page);
   const { name, data } = await downloadFragment(page,
     () => page.locator('.user-menu__item:has-text("Экспортировать доску...")').click());
   assert.equal(name, 'Zadachi.json', 'имя файла — транслит имени доски');
   assert.equal(data.fragment, 'board');
+  assert.deepEqual(data.meta, { name: 'Задачи', icon: 'task-list' }, 'мета доски в файле');
   assert.deepEqual(data.tracks.map((track) => track.name), ['Огород']);
   assert.deepEqual(data.tasks.map((task) => task.title), ['Полить', 'Купить/молоко']);
 });

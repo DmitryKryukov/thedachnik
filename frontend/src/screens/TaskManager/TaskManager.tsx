@@ -178,7 +178,11 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     return () => window.clearTimeout(timer);
   }, [selection]);
 
-  const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose, () => preferences.set('selectionTab', 'scope'));
+  const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose,
+    // Создание выборки открывает её «План»; правка по «Сохранить» сразу
+    // переключает на эту выборку (эталон).
+    () => preferences.set('selectionTab', 'scope'),
+    (id) => board.setActiveSelectionId(id));
   const focus = useTaskFocus();
   const drag = useBoardDrag(board, view, prefs, focus.close, {
     onMove: handleScopeDrop,
@@ -213,6 +217,16 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     activatePopupOwner(modalPopupOwner);
     preferences.selectCut(cut, activation?.metaKey);
   };
+
+  // Драг задачи, которая уже в скоупе, над самим пузырём: бросок сюда
+  // невозможен — курсор меняется на not-allowed (перебивает grabbing).
+  const scopeSkipCursor = !!drag.taskDrag.drag && !!selection
+    && selection.taskIds.includes(drag.taskDrag.drag.task.id)
+    && drag.taskDrag.targetIsScopeBubble;
+  useEffect(() => {
+    document.body.classList.toggle('is-scope-skip', scopeSkipCursor);
+    return () => { document.body.classList.remove('is-scope-skip'); };
+  }, [scopeSkipCursor]);
 
   useBoardShortcuts({ blocked: dialogs.isOpen || focus.state !== null || !!drag.taskDrag.drag || !!drag.trackDrag.drag || !!drag.tagDrag.drag || !!drag.typeDrag.drag || !!drag.assigneeDrag.drag,
     planning: planning.open,

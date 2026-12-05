@@ -162,7 +162,12 @@ test('same-position drop with hidden completed cards leaves data unchanged', asy
 
 test('создание выборки с пустым именем: «Новая выборка», без ошибки валидации', async (t) => {
   const page = await setup(t);
+  // Мышь перед кликом — с селекта (hover гасит открытие меню); поп-апу
+  // даём осесть.
+  await page.mouse.move(0, 0);
   await page.locator('.board-select__segments input[value="selection"]').evaluate((el) => el.parentElement.click());
+  await page.locator('.board-select__popover').waitFor();
+  await page.waitForTimeout(250);
   await page.getByRole('menuitem', { name: 'Создать выборку' }).click();
   const modal = page.locator('.modal-wrapper--open');
   await modal.waitFor();

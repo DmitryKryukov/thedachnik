@@ -4,18 +4,19 @@ import { ITag } from '../types/tag';
 import { IType } from '../types/type';
 import { IAssignee } from '../types/assignee';
 import type { SelectionData } from '../domain/board/types';
-import { BOARD_VERSION, decodeBoardDocument, type BoardData, type BoardFragment, type BoardParseResult } from './boardCodec';
+import { BOARD_VERSION, decodeBoardDocument, type BoardData, type BoardFragment, type BoardMetaFile, type BoardParseResult } from './boardCodec';
 
-export type { BoardData, BoardFragment, BoardIssue, BoardParseResult } from './boardCodec';
+export type { BoardData, BoardFragment, BoardIssue, BoardMetaFile, BoardParseResult } from './boardCodec';
 
 export const BOARD_FILE_EXTENSION = 'json';
 
-/** Поле `fragment` пишется, только когда передано: снимок хранилища его не несёт. */
+/** Поля `fragment` и `meta` пишутся, только когда переданы: снимок хранилища их не несёт. */
 export function serializeBoard(tracks: ITrack[], tasks: ITask[], tags: ITag[] = [], types: IType[] = [],
-  assignees: IAssignee[] = [], fragment?: BoardFragment, selections: SelectionData[] = []): string {
+  assignees: IAssignee[] = [], fragment?: BoardFragment, selections: SelectionData[] = [], meta?: BoardMetaFile): string {
   const data: BoardData = { version: BOARD_VERSION, tracks, tasks, tags, types, assignees,
     ...(selections.length ? { selections } : {}),
-    ...(fragment ? { fragment } : {}) };
+    ...(fragment ? { fragment } : {}),
+    ...(meta ? { meta } : {}) };
   return JSON.stringify(data, null, 2);
 }
 

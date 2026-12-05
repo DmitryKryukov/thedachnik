@@ -413,6 +413,12 @@ export const en: Record<TranslationKey, string> = {
 
   'toast.importError': 'Failed to import the board',
   'toast.boardImported': 'The board has been imported',
+  'toast.boardCreated': 'Board created',
+  'toast.boardSaved': 'Board saved',
+  'toast.boardDeleted': 'Board deleted',
+  'toast.selectionCreated': 'Selection created',
+  'toast.selectionSaved': 'Selection saved',
+  'toast.selectionDeleted': 'Selection deleted',
   'toast.taskImported': 'The task has been imported',
   'toast.columnImported': 'The column has been imported',
   'toast.tasksMerged': 'The tasks «{{name}}» and «{{other}}» have been merged',

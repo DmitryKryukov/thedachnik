@@ -1,6 +1,16 @@
 import type { KeyboardEvent } from 'react';
 import { useHotkeys } from './useHotkeys';
 
+// Текстовые точки ввода: INPUT (кроме служебных кнопок), TEXTAREA и
+// contenteditable. Для них Shift+S — это ещё и набор символа.
+export function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.tagName === 'TEXTAREA') return true;
+  return target.tagName === 'INPUT'
+    && !['button', 'submit', 'reset', 'checkbox', 'radio'].includes((target as HTMLInputElement).type);
+}
+
 export function useFormShortcuts(onSave: () => void, onSaveKeepOpen?: () => void) {
   const { hotkeysEnabled } = useHotkeys();
 
@@ -18,6 +28,11 @@ export function useFormShortcuts(onSave: () => void, onSaveKeepOpen?: () => void
 
       // Save and close (Shift+S).
       if (event.shiftKey && event.code === 'KeyS') {
+        // В текстовом поле Shift+S — ввод символа («S» / «Ы» на физической
+        // клавише S в зависимости от раскладки), а не сохранение: печатать
+        // заглавные эти буквы иначе невозможно. Сохранение срабатывает,
+        // только когда фокус ни в одном поле ввода.
+        if (isTextEntry(event.target)) return;
         event.preventDefault();
         onSave();
         return;

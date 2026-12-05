@@ -12,8 +12,9 @@ export function exportableBoard(board: BoardState): BoardState {
     tasks,     tags: (board.tags ?? []).filter((tag) => !tag.archived),
     types: (board.types ?? []).filter((type) => !type.archived),
     assignees: (board.assignees ?? []).filter((assignee) => !assignee.archived),
-    // Выборки выгружаются с членством, сузившимся до выгружаемых задач.
+    // Выборки выгружаются с членством, сузившимся до выгружаемых задач;
+    // пустые выборки при этом не выбрасываются (эталон: важно сохранить
+    // состав выборок, а не только занятые).
     selections: (board.selections ?? [])
-      .map((selection) => ({ ...selection, taskIds: selection.taskIds.filter((taskId) => ids.has(taskId)) }))
-      .filter((selection) => selection.taskIds.length > 0) };
+      .map((selection) => ({ ...selection, taskIds: selection.taskIds.filter((taskId) => ids.has(taskId)) })) };
 }

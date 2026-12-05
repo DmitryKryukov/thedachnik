@@ -58,8 +58,23 @@ test('legacy файл без версии мигрирует одиночног�
   assert.ok(migrated);
   assert.deepEqual(board?.tasks[0].assignees, [migrated.id]);
   assert.ok(board?.assignees.some((item) => item.id === 'asya'));
-  assert.equal(board?.version, 4);
+  assert.equal(board?.version, 5);
   assert.equal(JSON.parse(raw).version, undefined);
+});
+
+test('мета доски (имя/иконка/цвет) проходит roundtrip и строго валидируется', () => {
+  const raw = serializeBoard([track], [task], [], [], [assignee], undefined, [],
+    { name: 'Мои Задачи', icon: 'task-list', color: 'red' });
+  const result = parseBoardDetailed(raw);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.board.meta, { name: 'Мои Задачи', icon: 'task-list', color: 'red' });
+  // Пустое имя, неизвестные иконка/цвет — ошибка всего файла.
+  for (const meta of [{ name: '  ' }, { name: 'X', icon: 'nope' }, { name: 'X', color: 'nope' }]) {
+    const broken = parseBoardDetailed(JSON.stringify({ version: 5, tracks: [], tasks: [], meta }));
+    assert.equal(broken.ok, false);
+    if (!broken.ok) assert.equal(broken.issues[0].path.startsWith('meta'), true);
+  }
 });
 
 test('будущая, строковая и null версия файла отклоняются явно', () => {
@@ -105,7 +120,7 @@ test('ошибки структуры, флагов и полей отклоня
   }
   assert.deepEqual(parseBoardDetailed('{"tracks":[],"tasks":[]}'), {
     ok: true, fragment: 'board', board: {
-      version: 4, tracks: [], tasks: [], tags: [],
+      version: 5, tracks: [], tasks: [], tags: [],
       types: [
         { icon: 'new-component', name: 'Новый компонент' },
         { icon: 'improvement', name: 'Доработка' },

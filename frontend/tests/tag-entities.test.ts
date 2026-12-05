@@ -195,7 +195,7 @@ test('кодек читает версию 1: теги выводятся из �
     tasks: [{ id: 'one', title: 'one', trackId: 'A', status: 'Open', createdAt: '2026-10-20', tags: ['zeta', 'alpha', 'ZETA'] }] });
   assert.equal(decoded.ok, true);
   if (!decoded.ok) return;
-  assert.equal(decoded.board.version, 4);
+  assert.equal(decoded.board.version, 5);
   assert.deepEqual(decoded.board.tags.map((tag) => tag.name), ['alpha', 'zeta']);
 });
 

@@ -238,3 +238,23 @@ test('future nested fields participate in history instead of becoming a semantic
   assert.equal(changed.past.length, 1);
   assert.equal(undoBoard(changed)!.history.board.tasks[0], original);
 });
+
+test('пустые выборки переживают выгрузку: членство сужается, состав сохраняется', () => {
+  const plain: ITask = {
+    id: 't1', title: 'Полить', description: '', status: TaskStatus.Open,
+    createdAt: new Date('2026-10-20T00:00:00Z'), trackId: 'A',
+  };
+  const board: BoardState = {
+    tracks: [{ id: 'A', name: 'Огород' }],
+    tasks: [plain],
+    tags: [], types: [], assignees: [],
+    selections: [
+      { id: 's1', name: 'Спринт 1', taskIds: ['t1', 'missing'] },
+      { id: 's2', name: 'Пустая', taskIds: [] },
+    ],
+  };
+  assert.deepEqual(exportableBoard(board).selections, [
+    { id: 's1', name: 'Спринт 1', taskIds: ['t1'] },
+    { id: 's2', name: 'Пустая', taskIds: [] },
+  ]);
+});

@@ -23,7 +23,9 @@ export function App() {
   }, [auth]);
 
   // Справочная страница «/notifications»: список всех уведомлений программы.
-  if (window.location.pathname === '/notifications') {
+  // Путь сравнивается по хвосту: SPA может жить в подпапке
+  // (/thedachnik/notifications), а не только в корне.
+  if (window.location.pathname.replace(/\/$/, '').endsWith('/notifications')) {
     return (
       <LangProvider>
         <NotificationsScreen />

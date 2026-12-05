@@ -412,6 +412,12 @@ export const ru = {
 
   'toast.importError': 'Не удалось импортировать доску',
   'toast.boardImported': 'Доска импортирована',
+  'toast.boardCreated': 'Доска создана',
+  'toast.boardSaved': 'Доска сохранена',
+  'toast.boardDeleted': 'Доска удалена',
+  'toast.selectionCreated': 'Выборка создана',
+  'toast.selectionSaved': 'Выборка сохранена',
+  'toast.selectionDeleted': 'Выборка удалена',
   'toast.taskImported': 'Задача импортирована',
   'toast.columnImported': 'Колонка импортирована',
   'toast.tasksMerged': 'Задачи «{{name}}» и «{{other}}» объединены',

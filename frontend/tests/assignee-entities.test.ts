@@ -244,6 +244,6 @@ test('кодек читает версии 1–3 одноразово: v4 фай
     tags: [], types: [{ name: 'Эпик' }] });
   assert.equal(v3.ok, true);
   if (!v3.ok) return;
-  assert.equal(v3.board.version, 4);
+  assert.equal(v3.board.version, 5);
   assert.deepEqual(v3.board.tasks[0].assignees, ['asya']);
 });

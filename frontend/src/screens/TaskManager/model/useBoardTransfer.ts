@@ -17,9 +17,17 @@ export function useBoardTransfer(board: BoardApi) {
   const { read, execute } = board;
   const exportBoard = useCallback(() => {
     const current = exportableBoard(read());
-    // Имя файла — транслит имени активной доски («Мои Задачи» → Moi-Zadachi).
-    downloadBoard(exportBoardFileName(board.activeBoard?.name ?? ''),
-      serializeBoard(current.tracks, current.tasks, current.tags, current.types, current.assignees, 'board', current.selections));
+    const active = board.activeBoard;
+    // Мета доски (имя/иконка/цвет) едет в файле полного экспорта: файл с
+    // метой при импорте матчит доску по имени. Имя файла — транслит имени.
+    const meta = active
+      ? { name: active.name,
+        ...(active.icon ? { icon: active.icon } : {}),
+        ...(active.color ? { color: active.color } : {}) }
+      : undefined;
+    downloadBoard(exportBoardFileName(active?.name ?? ''),
+      serializeBoard(current.tracks, current.tasks, current.tags, current.types, current.assignees,
+        'board', current.selections, meta));
   }, [read, board.activeBoard]);
   const downloadFragment = useCallback((file: BoardFragmentFile, filename: string) => {
     downloadBoard(sanitizeFilename(filename),
@@ -56,13 +64,29 @@ export function useBoardTransfer(board: BoardApi) {
         showToast(t('toast.importError'), { kind: 'error', detail: detail ? t(detail) : undefined });
         return;
       }
-      const { fragment } = result;
+      const { fragment, board: fileBoard } = result;
       if (fragment === 'board') {
-        execute(boardCommands.replace(exportableBoard({ ...result.board, selections: result.board.selections ?? [] })), 'importBoard', true);
+        const content = exportableBoard({ ...fileBoard, selections: fileBoard.selections ?? [] });
+        const meta = fileBoard.meta;
+        if (meta) {
+          // Файл с метой: замена доски по имени (без учёта регистра, из
+          // одноимённых — первой) или создание новой доски сразу активной.
+          // Замена — без undo-точки (мета+содержимое целиком).
+          board.importBoardRecord({
+            name: meta.name,
+            ...(meta.icon ? { icon: meta.icon } : {}),
+            ...(meta.color ? { color: meta.color } : {}),
+          }, content);
+          showToast(t('toast.boardImported'), { kind: 'imported' });
+          return;
+        }
+        // Файл без меты (v4 и старше) — прежняя семантика замены активной
+        // доски с undo.
+        execute(boardCommands.replace(content), 'importBoard', true);
         showToast(t('toast.boardImported'), { kind: 'imported' });
         return;
       }
-      const imported = execute(importFragment(result.board, fragment),
+      const imported = execute(importFragment(fileBoard, fragment),
         fragment === 'task' ? 'importTask' : 'importColumn', true);
       if (imported) {
         showToast(t(fragment === 'task' ? 'toast.taskImported' : 'toast.columnImported'), { kind: 'imported' });
@@ -70,6 +94,6 @@ export function useBoardTransfer(board: BoardApi) {
         showToast(t('toast.importError'), { kind: 'error' });
       }
     }).catch(() => showToast(t('toast.importError'), { kind: 'error' }));
-  }, [execute, showToast, t]);
+  }, [board, execute, showToast, t]);
   return { exportBoard, exportTask, exportColumn, exportNone, importBoard };
 }

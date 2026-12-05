@@ -12,7 +12,7 @@ import { isValidAssignee, normalizeAssignee } from './assigneeCodec';
 import { isSeparatorName } from './separatorName';
 import { LEGACY_TYPE_NAMES, seedTypes } from './typeSeed';
 import { seedAssignees } from './assigneeSeed';
-export const BOARD_VERSION = 4;
+export const BOARD_VERSION = 5;
 
 /**
  * Вид фрагмента в файле: файл — тот же v4-снимок, но поле `fragment`
@@ -24,6 +24,17 @@ export const BOARD_FRAGMENTS = ['board', 'track', 'tag', 'type', 'assignee', 'ta
 
 export type BoardFragment = (typeof BOARD_FRAGMENTS)[number];
 
+/**
+ * Мета доски в файле полного экспорта: имя + оформление (иконка/цвет).
+ * Поле только файловое (как `fragment`) — в состоянии доски не живёт;
+ * файлы без меты (v4 и старше) импортируются прежней семантикой.
+ */
+export interface BoardMetaFile {
+  name: string;
+  icon?: TrackIcon;
+  color?: TrackColor;
+}
+
 export interface BoardData {
   version: number;
   tracks: ITrack[];
@@ -34,6 +45,7 @@ export interface BoardData {
   /** Выборки доски (документы v5 и фрагменты с выборками). */
   selections?: SelectionData[];
   fragment?: BoardFragment;
+  meta?: BoardMetaFile;
 }
 
 export interface BoardIssue {
@@ -198,9 +210,9 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
   }
   // Файлы до появления поля версии — формат версии 1 (без справочников
   // тегов, типов и исполнителей); версии 2 не содержат типов, версии 3 —
-  // исполнителей.
+  // исполнителей, версии 4 — меты доски.
   if (value.version !== undefined && value.version !== BOARD_VERSION &&
-    value.version !== 1 && value.version !== 2 && value.version !== 3) {
+    value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4) {
     return { ok: false, issues: [{ code: 'version', path: 'version', message: 'Версия доски не поддерживается' }] };
   }
   // Вид фрагмента строгий: неизвестное значение — ошибка всего файла
@@ -209,6 +221,28 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
   if (rawFragment !== undefined &&
     (typeof rawFragment !== 'string' || !BOARD_FRAGMENTS.includes(rawFragment as BoardFragment))) {
     return { ok: false, issues: [{ code: 'structure', path: 'fragment', message: 'Неизвестный вид фрагмента доски' }] };
+  }
+  // Мета доски (файл полного экспорта): строгая валидация — имя обязательно,
+  // иконка/цвет только из справочников; неизвестное значение — ошибка файла.
+  const rawMeta = value.meta;
+  let meta: BoardMetaFile | undefined;
+  if (rawMeta !== undefined) {
+    if (!isPlainTask(rawMeta) || typeof rawMeta.name !== 'string' || !rawMeta.name.trim()) {
+      return { ok: false, issues: [{ code: 'structure', path: 'meta', message: 'Некорректная мета доски' }] };
+    }
+    const rawIcon = rawMeta.icon;
+    if (rawIcon !== undefined && (typeof rawIcon !== 'string' || !TRACK_ICONS.includes(rawIcon as TrackIcon))) {
+      return { ok: false, issues: [{ code: 'structure', path: 'meta.icon', message: 'Неизвестная иконка доски' }] };
+    }
+    const rawColor = rawMeta.color;
+    if (rawColor !== undefined && (typeof rawColor !== 'string' || !TRACK_COLORS.includes(rawColor as TrackColor))) {
+      return { ok: false, issues: [{ code: 'structure', path: 'meta.color', message: 'Неизвестный цвет доски' }] };
+    }
+    meta = {
+      name: rawMeta.name.trim(),
+      ...(rawIcon !== undefined ? { icon: rawIcon as TrackIcon } : {}),
+      ...(rawColor !== undefined ? { color: rawColor as TrackColor } : {}),
+    };
   }
   const hasTagList = Array.isArray(value.tags);
   const hasTypeList = Array.isArray(value.types);
@@ -401,9 +435,10 @@ export function decodeBoardDocument(value: unknown): BoardParseResult {
       tags: dedupeTagNames(hasTagList ? tags : deriveTags(tasks)),
       types: dedupeTypeNames(types),
       assignees,
-      // Поле появляется, только если было в документе: снимки без выборок
-      // не обрастают пустым списком.
+      // Поля появляются, только если были в документе: снимки без выборок
+      // и без меты не обрастают пустыми значениями.
       ...(selections !== undefined ? { selections } : {}),
+      ...(meta !== undefined ? { meta } : {}),
     },
   };
 }
