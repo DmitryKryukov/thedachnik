@@ -1,3 +1,5 @@
+@use '../fonts' as *;
+
 // «Пузырь» скоупа (scope-bubble): режимы idle/drop-new/drop-skip, анимации, счётчик.
 .scope-bubble-wrap {position:fixed;right:-21px;bottom:-28px;width:195px;height:195px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;transition:transform .4s var(--ease-out-quint)}
 
@@ -5,7 +7,7 @@
 
 .scope-bubble-rotor {transform:rotate(5deg) translate(var(--scope-shift-x, -20px),var(--scope-shift-y, -20px)) scale(var(--scope-scale, 1));pointer-events:auto}
 
-@keyframes scope-content-tilt-out {0%{transform:rotate(0)}to{transform:rotate(-45deg)}}
+@keyframes scope-content-tilt-out {0%{transform:rotate(0deg)}to{transform:rotate(-45deg)}}
 
 .scope-bubble-wrap--out .scope-bubble {animation:scope-content-tilt-out .6s var(--ease-out-quint) both}
 
@@ -23,19 +25,19 @@
 
 .scope-bubble__count-slot--wobble {animation:scope-bubble-count-wobble .6s var(--ease-in-out-quint)}
 
-@keyframes scope-bubble-count-wobble {0%{transform:rotate(0)}18%{transform:rotate(-14deg)}38%{transform:rotate(11deg)}58%{transform:rotate(-7deg)}78%{transform:rotate(4deg)}to{transform:rotate(0)}}
+@keyframes scope-bubble-count-wobble {0%{transform:rotate(0deg)}18%{transform:rotate(-14deg)}38%{transform:rotate(11deg)}58%{transform:rotate(-7deg)}78%{transform:rotate(4deg)}to{transform:rotate(0deg)}}
 
 .scope-bubble {--scope-bg: var(--foreground-body);--scope-fg: var(--background-base);box-sizing:content-box;width:180px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:2px 12px 22px;border:var(--scope-stroke, 20px) solid var(--scope-bg);border-radius:50% 50% 0;background-color:var(--scope-bg);color:var(--scope-fg);cursor:pointer;transition:background-color var(--ease-out-quint) .35s,color var(--ease-out-quint) .35s}
 
-.scope-bubble__icon {width:24px;height:24px;color:currentColor;transform:rotate(0);transition:transform .8s var(--ease-out-quint)}
+.scope-bubble__icon {width:24px;height:24px;color:currentColor;transform:rotate(0deg);transition:transform .8s var(--ease-out-quint)}
 
-.scope-bubble__label {max-width:156px;font-size:24px;font-weight:400;font-variation-settings:"wght" 500,"wdth" 100;line-height:24px;text-align:center;white-space:pre-line;word-break:break-word}
+.scope-bubble__label {max-width:156px;font-size:24px;@include md-weight(500);line-height:24px;text-align:center;white-space:pre-line;word-break:break-word}
 
 .scope-bubble__count-slot {min-height:0;height:0;margin-top:-4px;transition:height .35s var(--ease-out-quint) .1s,margin-top .35s var(--ease-out-quint) .1s}
 
 .scope-bubble__count-slot[data-shown=true] {height:30px;margin-top:0;transition:height .45s var(--ease-out-quint),margin-top .45s var(--ease-out-quint)}
 
-.scope-bubble__count {box-sizing:border-box;margin-top:4px;padding:4px 8px;display:flex;align-items:center;justify-content:center;border:2px solid var(--scope-chip-border);border-radius:8px;color:var(--foreground-muted);font-size:14px;font-weight:400;font-variation-settings:"wght" 400,"wdth" 100;line-height:14px;white-space:nowrap;opacity:0;transform:scale(.8);filter:blur(8px);transition:opacity .22s var(--ease-out-quint),transform .22s var(--ease-out-quint),filter .22s var(--ease-out-quint)}
+.scope-bubble__count {box-sizing:border-box;margin-top:4px;padding:4px 8px;display:flex;align-items:center;justify-content:center;border:2px solid var(--scope-chip-border);border-radius:8px;color:var(--foreground-muted);font-size:14px;@include md-weight(400);line-height:14px;white-space:nowrap;opacity:0;transform:scale(.8);filter:blur(8px);transition:opacity .22s var(--ease-out-quint),transform .22s var(--ease-out-quint),filter .22s var(--ease-out-quint)}
 
 .scope-bubble__count-slot[data-shown=true] .scope-bubble__count {opacity:1;transform:none;filter:none;transition:opacity .4s var(--ease-out-quint) .05s,transform .4s var(--ease-out-quint) .05s,filter .4s var(--ease-out-quint) .05s}
 

@@ -19,6 +19,7 @@ import {
 import { createSelection, patchSelection, removeSelection } from '../../../domain/board/selectionCommands';
 import { seedTypes } from '../../../utils/typeSeed';
 import { seedAssignees } from '../../../utils/assigneeSeed';
+import { loadBoardView, saveBoardView } from '../../../utils/boardViewStorage';
 
 /** Мета доски: имя/иконка/цвет (правки вне истории содержимого). */
 export interface BoardMetaPatch {
@@ -43,8 +44,13 @@ export function useBoard() {
   const [storageError, setStorageError] = useState<unknown>(undefined);
   // Реестр досок (v5): мета досок и выборок активной доски.
   const [registry, setRegistry] = useState<RegistryData>(() => getRegistry());
-  // Активная выборка («Вся доска» — пустая строка): состояние показа.
-  const [activeSelectionId, setActiveSelectionId] = useState('');
+  // Активная выборка («Вся доска» — пустая строка): вид пер-бордно —
+  // при возврате на доску её выборка восстанавливается (dk_board_view).
+  const [activeSelectionId, setActiveSelectionIdState] = useState('');
+  const setActiveSelectionId = useCallback((id: string) => {
+    setActiveSelectionIdState(id);
+    saveBoardView(registry.activeBoardId, { selectionId: id || null });
+  }, [registry.activeBoardId]);
 
   useEffect(() => {
     let stale = false;
@@ -68,6 +74,8 @@ export function useBoard() {
       // иначе execute читает пустой реф и все команды — no-op.
       historyRef.current = next;
       setHistory(next);
+      // Вид активной доски (выборка) восстанавливается из dk_board_view.
+      setActiveSelectionIdState(loadBoardView(result.registry.activeBoardId).selectionId ?? '');
       if (result.error) setStorageError(result.error);
     });
     return () => {
@@ -163,14 +171,14 @@ export function useBoard() {
     });
   }, [applyMeta, syncHistoriesWithRegistry]);
 
-  // Переключение доски: сохраняет активную выборку на новой доске пустой
-  // (у каждой доски свой набор выборок) и разворачивает историю доски.
+  // Переключение доски: восстанавливает сохранённый вид новой доски
+  // (у каждой доски свой набор выборок) и разворачивает её историю.
   const switchBoard = useCallback((id: string) => {
     const next = mutateRegistry((current) => (current.boards.some((entry) => entry.id === id)
       ? { ...current, activeBoardId: id }
       : current));
     setRegistry(next);
-    setActiveSelectionId('');
+    setActiveSelectionIdState(loadBoardView(id).selectionId ?? '');
     const history = historiesRef.current.get(id);
     if (history) {
       historyRef.current = history;
@@ -202,7 +210,7 @@ export function useBoard() {
     setRegistry(next);
     syncHistoriesWithRegistry(next);
     if (activateId) {
-      setActiveSelectionId('');
+      setActiveSelectionIdState(loadBoardView(activateId).selectionId ?? '');
       const history = historiesRef.current.get(activateId);
       if (history) {
         historyRef.current = history;

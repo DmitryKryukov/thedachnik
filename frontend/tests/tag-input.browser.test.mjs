@@ -18,6 +18,14 @@ function input(page) { return field(page).locator('input'); }
 async function chips(page) { return field(page).locator('button.tag').allTextContents(); }
 async function openNew(page) { await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click(); }
 async function openTask(page, id = 'existing') { await page.locator(`[data-task-id="${id}"]`).click(); }
+// Черновик новой задачи живёт в карте вида досок (dk_board_view) отдельно
+// на каждую доску; в тесте одна доска — берём её запись.
+async function readDraft(page) {
+  return page.evaluate(() => {
+    const map = JSON.parse(localStorage.getItem('dk_board_view') ?? '{}');
+    return Object.values(map)[0]?.draft ?? null;
+  });
+}
 async function readTasks(page) { return (await readStoredBoard(page)).tasks; }
 async function saveButton(page) { await modal(page).locator('button[type="submit"]').click(); }
 async function atCaret(page, position, end = position) {
@@ -197,7 +205,7 @@ test('черновик сохраняет незавершённый тэг ср
   const page = await setup(t);
   await openNew(page);
   await input(page).fill('draft tag');
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('dk_new_task_draft')).tags), ['draft tag']);
+  assert.deepEqual((await readDraft(page)).tags, ['draft tag']);
   await page.reload();
   await openNew(page);
   assert.deepEqual(await chips(page), ['draft tag']);
@@ -215,7 +223,7 @@ test('незавершённая правка тэга попадает в че�
   await input(page).press('Enter');
   await field(page).getByRole('button', { name: 'alpha', exact: true }).click();
   await input(page).fill('renamed');
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('dk_new_task_draft')).tags), ['renamed']);
+  assert.deepEqual((await readDraft(page)).tags, ['renamed']);
   await page.reload();
   await openNew(page);
   assert.deepEqual(await chips(page), ['renamed']);
@@ -280,7 +288,7 @@ test('Escape из правки закрывает без сохранения, �
   await openNew(page);
   await input(page).fill('discard draft');
   await input(page).press('Escape');
-  assert.equal(await page.evaluate(() => localStorage.getItem('dk_new_task_draft')), null);
+  assert.equal(await readDraft(page), null);
   await openNew(page);
   assert.deepEqual(await chips(page), []);
   assert.equal(await input(page).inputValue(), '');
@@ -321,7 +329,7 @@ test('выключенное сохранение при закрытии: не�
   await input(page).fill('discard new');
   await modal(page).locator('.modal__close').click();
   assert.deepEqual((await readTasks(page)).map((task) => task.tags), [['alpha'], ['beta']]);
-  assert.equal(await page.evaluate(() => localStorage.getItem('dk_new_task_draft')), null);
+  assert.equal(await readDraft(page), null);
 });
 
 test('выключенные хоткеи не сохраняют форму; Enter/Tab и кнопка работают', async (t) => {

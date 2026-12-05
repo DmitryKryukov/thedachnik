@@ -16,10 +16,11 @@ import * as selectionCommands from '../../domain/board/selectionCommands';
 import { SELECTION_BACKLOG_KEY, SELECTION_SCOPE_KEY } from '../../domain/cuts/keys';
 import type { TaskPosition } from '../../domain/board/types';
 import { CUT_NONE_KEY } from '../../utils/taskCuts';
-import type { ITask, TaskStatus } from '../../types/task';
+import type { ITask } from '../../types/task';
 import type { ThemeMode } from '../../types/theme';
 import { useBoard } from './model/useBoard';
 import { useBoardPreferences } from './model/useBoardPreferences';
+import { useBoardQuery } from './model/useBoardQuery';
 import { useBoardView } from './model/useBoardView';
 import { useBoardTransfer } from './model/useBoardTransfer';
 import { useBoardClipboard } from './model/useBoardClipboard';
@@ -49,10 +50,10 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   const { t } = useTranslation();
   const { showToast } = useToast();
   const board = useBoard();
-  const preferences = useBoardPreferences();
+  // Просмотр и настройки — вид доски, раздельно на каждую доску (dk_board_view).
+  const preferences = useBoardPreferences(board.activeBoardId);
   const prefs = preferences.values;
-  const [searchValue, setSearchValue] = useState('');
-  const [status, setStatus] = useState<TaskStatus | ''>('');
+  const { searchValue, setSearchValue, status, setStatus } = useBoardQuery(board.activeBoardId);
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Состав активной выборки: вкладка «Задачи» показывает только задачи
   // выборки, «План» — всю доску (эталон ноябрьской сборки).

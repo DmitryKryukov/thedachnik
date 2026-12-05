@@ -14,6 +14,7 @@ import type { ITrack } from '../../types/track';
 import type { IAssignee } from '../../types/assignee';
 import { useTranslation } from '../../i18n/LangContext';
 import { assigneePortrait, assigneeRotate, assigneeLetterColor } from '../../utils/assigneeAvatars';
+import { rotationAngle } from '../../hooks/taskDrag/geometry';
 import { IconCheck24, IconChevronRight24, IconScopeRoundEnd } from '../Icons';
 import { ScopeTaskCard } from './ScopeTaskCard';
 
@@ -81,8 +82,6 @@ interface DragCapture {
 const STACK_VISIBLE = 5;
 const ROUND_END_ID = 'round-end';
 const DRAG_START_PX = 4;
-const ROTATE_MAX = 10;
-const ROTATE_FACTOR = 0.03;
 const TILT_MAX = 16;
 const TILT_FACTOR = 0.05;
 const GHOST_MS = 620;
@@ -122,9 +121,6 @@ function clampPoint(rect: Rect, x: number, y: number) {
   };
 }
 
-const dragRotate = (x: number) =>
-  Math.max(-ROTATE_MAX, Math.min(ROTATE_MAX, -x * ROTATE_FACTOR));
-
 function dragTilt(x: number, y: number) {
   const clamp = (value: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, value));
   return { x: clamp(-y * TILT_FACTOR), y: clamp(x * TILT_FACTOR) };
@@ -134,7 +130,7 @@ function dragTilt(x: number, y: number) {
 function applyDragVars(el: HTMLElement, x: number, y: number): Rect {
   el.style.setProperty('--drag-x', `${x}px`);
   el.style.setProperty('--drag-y', `${y}px`);
-  el.style.setProperty('--drag-rotate', `${dragRotate(x)}deg`);
+  el.style.setProperty('--drag-rotate', `${rotationAngle(x)}deg`);
   const tilt = dragTilt(x, y);
   el.style.setProperty('--drag-tilt-x', `${tilt.x}deg`);
   el.style.setProperty('--drag-tilt-y', `${tilt.y}deg`);
@@ -452,7 +448,7 @@ export function ScopePlanning({
     const over = nearestAssignee(applyDragVars(event.currentTarget, capture.x, capture.y));
     dragRectRef.current = null;
     if (over) {
-      spawnGhost('assign', topTask, over, { x: capture.x, y: capture.y, rotate: dragRotate(capture.x) });
+      spawnGhost('assign', topTask, over, { x: capture.x, y: capture.y, rotate: rotationAngle(capture.x) });
       onAssign(topTask, over);
       if (!reduceMotion()) {
         setPoppedId(over);
@@ -570,7 +566,7 @@ export function ScopePlanning({
                     ? {
                         ['--drag-x' as string]: `${drag.x}px`,
                         ['--drag-y' as string]: `${drag.y}px`,
-                        ['--drag-rotate' as string]: `${dragRotate(drag.x)}deg`,
+                        ['--drag-rotate' as string]: `${rotationAngle(drag.x)}deg`,
                         ['--drag-tilt-x' as string]: `${dragTilt(drag.x, drag.y).x}deg`,
                         ['--drag-tilt-y' as string]: `${dragTilt(drag.x, drag.y).y}deg`,
                         ['--drag-z' as string]: '160px',

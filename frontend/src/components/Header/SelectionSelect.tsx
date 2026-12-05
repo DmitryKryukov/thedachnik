@@ -6,7 +6,7 @@ import type { SelectionData } from '../../domain/board/types';
 import { boardRowVars, boardTriggerVars } from '../../utils/boardTint';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import type { TrackIcon } from '../../types/track';
-import { IconChevronDown, IconPencil, IconPlus, IconWholeBoard } from '../Icons';
+import { IconChevronDownSmall, IconPencil, IconPlus, IconWholeBoard } from '../Icons';
 import { SegmentedControl, type SegmentOption } from '../SegmentedControl/SegmentedControl';
 
 interface SelectionSelectProps {
@@ -78,7 +78,7 @@ export function SelectionSelect({
     icon: shown
       ? (shown.icon ? <NamedIcon icon={shown.icon} className="icon-20" /> : undefined)
       : <IconPlus className="icon-20" />,
-    trailingIcon: shown ? <IconChevronDown className="icon-16" /> : undefined,
+    trailingIcon: shown ? <IconChevronDownSmall className="icon-16" /> : undefined,
     openMenu: () => {
       // Клик по сегменту выборки (эталон): меню и вход в показанную
       // выборку — из «Вся доска» возвращает последнюю активную.

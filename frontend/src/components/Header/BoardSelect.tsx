@@ -6,7 +6,7 @@ import type { BoardEntry } from '../../utils/registryCodec';
 import { boardRowVars, boardTriggerVars } from '../../utils/boardTint';
 import { trackIconComponents } from '../Icons/trackIconRegistry';
 import type { TrackIcon } from '../../types/track';
-import { IconChevronDown, IconPencil, IconPlus } from '../Icons';
+import { IconChevronDownSmall, IconPencil, IconPlus } from '../Icons';
 
 interface BoardSelectProps {
   boards: BoardEntry[];
@@ -79,7 +79,7 @@ export function BoardSelect({ boards, activeBoardId, onSwitchBoard, onEditBoard,
         <span ref={labelRef} className={`board-select__trigger-label${labelFaded ? ' board-select__trigger-label--fade' : ''}`}>
           {active?.name ?? ''}
         </span>
-        <IconChevronDown className="board-select__trigger-chevron" />
+        <IconChevronDownSmall className="board-select__trigger-chevron" />
       </button>
 
       {isOpen && (

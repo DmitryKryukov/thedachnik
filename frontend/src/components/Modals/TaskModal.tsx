@@ -30,10 +30,10 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { useToast } from '../Toast/ToastContext';
 import { useTranslation } from '../../i18n/LangContext';
 import {
-  clearNewTaskDraft,
-  loadNewTaskDraft,
-  saveNewTaskDraft,
-} from '../../utils/newTaskDraftStorage';
+  clearBoardDraft,
+  loadBoardDraft,
+  saveBoardDraft,
+} from '../../utils/boardViewStorage';
 import { startTaskEditorSession, taskEditorReducer, taskEditorDraft, taskEditorCloseAction } from './taskEditorSession';
 import { isTopModal, type ModalCloseReason } from '../ModalShell/modalLayers';
 
@@ -41,6 +41,8 @@ const MarkdownEditor = lazy(() => import('../MarkdownEditor/MarkdownEditor').the
 
 interface TaskModalProps {
   open: boolean;
+  /** Доска: черновик новой задачи хранится отдельно на каждую доску. */
+  boardId: string;
   task: ITask | null;
   /**
    * Предустановка полей новой задачи (создание из секции разреза:
@@ -65,6 +67,7 @@ interface TaskModalProps {
 
 export function TaskModal({
   open,
+  boardId,
   task,
   prefill,
   onClose,
@@ -82,7 +85,7 @@ export function TaskModal({
   const { showToast } = useToast();
   const { hotkeysEnabled } = useHotkeys();
   const startSession = () => {
-    const persistedDraft = !task && open && saveTaskDraftOnClose ? loadNewTaskDraft() : null;
+    const persistedDraft = !task && open && saveTaskDraftOnClose ? loadBoardDraft(boardId) : null;
     const persistedTrackId = persistedDraft?.trackId;
     const initialTrackId = task ? undefined
       : (targetTrackId && tracks.some((track) => !track.archived && track.id === targetTrackId) ? targetTrackId : undefined)
@@ -98,14 +101,14 @@ export function TaskModal({
 
   const handleClose = (reason: ModalCloseReason) => {
     switch (taskEditorCloseAction(session, reason, saveTaskDraftOnClose)) {
-      case 'discardCreation': clearNewTaskDraft(); break;
+      case 'discardCreation': clearBoardDraft(boardId); break;
       case 'saveTask': {
         const draft = taskEditorDraft(session);
         if (draft) { onSubmit(draft); return; }
         break;
       }
       case 'persistCreation':
-        saveNewTaskDraft(session.draft);
+        saveBoardDraft(boardId, session.draft);
         if (title.trim() || description.trim() || tagsDraft.length) showToast(t('toast.draftSaved'), { kind: 'saved' });
         break;
       case 'close': break;
@@ -163,7 +166,7 @@ export function TaskModal({
     // Новая задача создана — чистим черновик, чтобы следующая форма была пустой.
     if (!isEditing) {
       dispatch({ type: 'created' });
-      clearNewTaskDraft();
+      clearBoardDraft(boardId);
     }
     onSubmit(draft);
   };
@@ -173,7 +176,7 @@ export function TaskModal({
     if (!draft) return;
     if (!isEditing) {
       dispatch({ type: 'created' });
-      clearNewTaskDraft();
+      clearBoardDraft(boardId);
     }
     onSaveKeepOpen(draft);
   };
@@ -181,12 +184,12 @@ export function TaskModal({
   // Пишем черновик новой задачи по мере ввода; при выключенной настройке чистим его.
   useEffect(() => {
     if (!saveTaskDraftOnClose) {
-      clearNewTaskDraft();
+      clearBoardDraft(boardId);
       return;
     }
     if (open) {
       if (session.mode !== 'creating') return;
-      saveNewTaskDraft({
+      saveBoardDraft(boardId, {
         title, description, type, priority, assignees, tags: tagsDraft, trackId,
       });
     }

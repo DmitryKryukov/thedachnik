@@ -205,7 +205,16 @@
   --toast-error-bg: #de3021;
   --toast-error-foreground: #fff;
 
+  // Рамка счётчика задач на пузыре «Скоуп»: пузырь инвертирован относительно
+  // темы (светлая тема — чёрный пузырь, тёмная — белая), поэтому граница
+  // чипа — своя на каждый случай: в светлой приглушённый тёмно-серый на
+  // чёрном, в тёмной — #dedede из макета 697:7096 на белом.
+  --scope-chip-border: #404040;
+
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Симметричный изинг для туда-обратных циклов (пульсация): разгон и
+     торможение на обоих концах, без рывка в точках разворота. */
+  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
 }
 
 @mixin dark-vars {
@@ -228,6 +237,7 @@
   --separator-line-hover: #212121;
   --separator-dot: #3e3e3e;
   --separator-dot-hover: #808080;
+  --scope-chip-border: #dedede;
   --accent-primary: #c9ff00;
   --accent-primary: color(display-p3 0.8333 1 0);
   --accent-danger: #cc3d00;

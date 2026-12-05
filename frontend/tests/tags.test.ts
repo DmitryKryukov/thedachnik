@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeTagList, parseTagText, resolveTagDraft, mergeTagLists } from '../src/utils/tags';
 import { isValidTask, parseTask, loadTasksFromStorage, saveTasksToStorage } from '../src/utils/storage';
-import { loadNewTaskDraft, saveNewTaskDraft, clearNewTaskDraft, NEW_TASK_DRAFT_STORAGE_KEY } from '../src/utils/newTaskDraftStorage';
+import {
+  loadBoardDraft,
+  saveBoardDraft,
+  clearBoardDraft,
+  BOARD_VIEW_STORAGE_KEY,
+} from '../src/utils/boardViewStorage';
 import { parseBoard, serializeBoard } from '../src/utils/boardStorage';
 
 const storage = new Map<string, string>();
@@ -90,16 +95,16 @@ test('экспорт и импорт доски сохраняют порядо�
 });
 
 test('черновик нормализуется при сохранении и восстановлении', () => {
-  saveNewTaskDraft({ title: '', description: '', tags: [' alpha ', 'alpha', '', 'beta'] });
-  assert.deepEqual(JSON.parse(storage.get(NEW_TASK_DRAFT_STORAGE_KEY)!).tags, ['alpha', 'beta']);
-  assert.deepEqual(loadNewTaskDraft()?.tags, ['alpha', 'beta']);
+  saveBoardDraft('board-1', { title: '', description: '', tags: [' alpha ', 'alpha', '', 'beta'] });
+  assert.deepEqual(JSON.parse(storage.get(BOARD_VIEW_STORAGE_KEY)!)['board-1'].draft.tags, ['alpha', 'beta']);
+  assert.deepEqual(loadBoardDraft('board-1')?.tags, ['alpha', 'beta']);
 });
 
 test('нестроковые значения старого черновика не ломают восстановление', () => {
-  storage.set(NEW_TASK_DRAFT_STORAGE_KEY, JSON.stringify({ title: '', tags: [' alpha ', null, 7, '', 'alpha'] }));
-  assert.deepEqual(loadNewTaskDraft()?.tags, ['alpha']);
-  clearNewTaskDraft();
-  assert.equal(loadNewTaskDraft(), null);
+  storage.set(BOARD_VIEW_STORAGE_KEY, JSON.stringify({ 'board-1': { draft: { title: '', tags: [' alpha ', null, 7, '', 'alpha'] } } }));
+  assert.deepEqual(loadBoardDraft('board-1')?.tags, ['alpha']);
+  clearBoardDraft('board-1');
+  assert.equal(loadBoardDraft('board-1'), null);
 });
 
 import { startTaskEditorSession, taskEditorReducer, taskEditorCloseAction, taskEditorDraft } from '../src/components/Modals/taskEditorSession';
@@ -107,13 +112,13 @@ import { startTaskEditorSession, taskEditorReducer, taskEditorCloseAction, taskE
 
 test('Escape from editing preserves a separately stored creation draft', () => {
   const draft = { title: 'Unfinished new task', description: 'keep me', tags: ['pending'] };
-  saveNewTaskDraft(draft);
+  saveBoardDraft('board-1', draft);
   const session = startTaskEditorSession(parseTask(task));
   assert.equal(taskEditorCloseAction(session, 'escape', true), 'close');
-  assert.deepEqual(loadNewTaskDraft()?.tags, ['pending']);
-  assert.equal(loadNewTaskDraft()?.title, draft.title);
+  assert.deepEqual(loadBoardDraft('board-1')?.tags, ['pending']);
+  assert.equal(loadBoardDraft('board-1')?.title, draft.title);
   assert.equal(taskEditorCloseAction(startTaskEditorSession(null, draft), 'escape', true), 'discardCreation');
-  clearNewTaskDraft();
+  clearBoardDraft('board-1');
 });
 
 test('task session preserves pending tags and description when its first save becomes editing', () => {

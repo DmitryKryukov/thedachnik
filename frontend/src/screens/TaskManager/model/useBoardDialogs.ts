@@ -122,6 +122,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
   };
   const taskProps: ComponentProps<typeof TaskModal> = {
     open: entity.kind === 'createTask' || entity.kind === 'editTask',
+    boardId: board.activeBoardId,
     task: entity.kind === 'editTask' ? board.state.tasks.find((task) => task.id === entity.taskId) ?? null : null,
     tracks: board.state.tracks,
     targetTrackId: entity.kind === 'createTask' ? entity.trackId : undefined,

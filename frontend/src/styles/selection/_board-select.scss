@@ -1,3 +1,5 @@
+@use '../fonts' as *;
+
 // Меню досок (board-select): триггер, попап, строки, добавление. Эталон — ноябрьская сборка.
 .board-select {position:relative;display:flex;align-items:center;flex-shrink:0}
 
@@ -13,9 +15,9 @@
 
 .board-select__trigger-icon {width:24px;height:24px;flex-shrink:0;opacity:.25}
 
-.board-select__trigger-label {font-weight:400;font-variation-settings:"wght" 500,"wdth" 100;font-size:16px;line-height:16px;min-width:0;white-space:nowrap;overflow:hidden;opacity:.5}
+.board-select__trigger-label {@include md-weight(500);font-size:16px;line-height:16px;min-width:0;white-space:nowrap;overflow:hidden;opacity:.5}
 
-.board-select__trigger-label--fade {-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent)}
+.board-select__trigger-label--fade {mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent)}
 
 .board-select__trigger-chevron {width:16px;height:16px;flex-shrink:0;color:var(--foreground-muted)}
 
@@ -37,7 +39,7 @@
 
 .board-select__row-icon {width:24px;height:24px;flex-shrink:0}
 
-.board-select__row-label {font-weight:400;font-variation-settings:"wght" 500,"wdth" 100;font-size:16px;line-height:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-select__row-label {@include md-weight(500);font-size:16px;line-height:16px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .board-select__edit {display:flex;align-items:center;justify-content:center;width:48px;height:48px;flex-shrink:0;padding:0;background:none;border:none;color:var(--foreground-body);cursor:pointer;opacity:0;transition:opacity var(--ease-out-quint) .2s}
 

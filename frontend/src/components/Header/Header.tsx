@@ -11,7 +11,7 @@ import type { AvatarEmotion } from '../../types/uiColor';
 import { Logo } from '../Graphics';
 import { SegmentedControl, type SegmentActivation } from '../SegmentedControl/SegmentedControl';
 import type { BoardApi } from '../../screens/TaskManager/model/useBoard';
-import type { SelectionTab } from '../../utils/selectionStorage';
+import type { SelectionTab } from '../../utils/boardViewStorage';
 import { useTranslation } from '../../i18n/LangContext';
 
 interface HeaderProps {

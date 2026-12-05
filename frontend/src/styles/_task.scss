@@ -401,25 +401,17 @@
   padding: 12px 16px 16px;
   flex: 1;
   gap: 16px;
-  color: var(--foreground-muted);
+  color: var(--empty-state-foreground);
   cursor: initial;
-  opacity: 0.25;
   list-style: none;
-}
-
-:root[data-theme='dark'] .task--zero {
-  opacity: 0.15;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .task--zero {
-    opacity: 0.15;
-  }
 }
 
 .task--zero .task__title {
   margin-top: -4px;
+  max-height: none;
+  overflow: visible;
   font-size: 24px;
+  line-height: 1.2;
   @include md-weight(400);
 }
 
