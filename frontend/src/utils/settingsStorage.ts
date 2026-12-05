@@ -1,5 +1,26 @@
 export const MARK_COPY_ON_DUPLICATE_STORAGE_KEY = 'dk_mark_copy_on_duplicate';
 export const SAVE_TASK_DRAFT_ON_CLOSE_STORAGE_KEY = 'dk_save_task_draft_on_close';
+export const ALWAYS_SHOW_ADD_TASK_STORAGE_KEY = 'dk_always_show_add_task';
+
+export function loadAlwaysShowAddTask(): boolean {
+  try {
+    const value = localStorage.getItem(ALWAYS_SHOW_ADD_TASK_STORAGE_KEY);
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+  } catch (error) {
+    console.error('Ошибка чтения настройки «всегда показывать кнопку добавления задач» из localStorage:', error);
+  }
+
+  return true;
+}
+
+export function saveAlwaysShowAddTask(value: boolean): void {
+  try {
+    localStorage.setItem(ALWAYS_SHOW_ADD_TASK_STORAGE_KEY, String(value));
+  } catch (error) {
+    console.error('Ошибка сохранения настройки «всегда показывать кнопку добавления задач» в localStorage:', error);
+  }
+}
 
 export function loadMarkCopyOnDuplicate(): boolean {
   try {

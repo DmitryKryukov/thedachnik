@@ -333,6 +333,7 @@ export const ru = {
   'settings.toggleSeparators': 'Показывать сепараторы',
   'settings.toggleDraft': 'Сохранять задачу при закрытии',
   'settings.toggleBigAssignees': 'Большие индикаторы исполнителей',
+  'settings.toggleAlwaysShowAddTask': 'Всегда показывать кнопку добавления задач',
   'settings.toggleHotkeys': 'Горячие клавиши',
   'settings.toggleAnimation': 'Анимация интерфейса',
   'settings.toggleNotifications': 'Уведомления',

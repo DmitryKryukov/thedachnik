@@ -15,6 +15,7 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { useToast } from '../Toast/ToastContext';
 import { useMotion } from '../../hooks/useMotion';
 import { useBigAssigneeIndicators } from '../../hooks/useBigAssigneeIndicators';
+import { useAlwaysShowAddTask } from '../../hooks/useAlwaysShowAddTask';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
 import { IconOption, IconShift, IconCommand, IconSkull } from '../Icons';
@@ -81,6 +82,7 @@ export function SettingsModal({
   const { motionEnabled, setMotionEnabled } = useMotion();
   const { notificationsEnabled, setNotificationsEnabled } = useToast();
   const { bigAssigneeIndicators, setBigAssigneeIndicators } = useBigAssigneeIndicators();
+  const { alwaysShowAddTask, setAlwaysShowAddTask } = useAlwaysShowAddTask();
   const { t } = useTranslation();
 
   const prevOpenRef = useRef(false);
@@ -139,6 +141,22 @@ export function SettingsModal({
                 name="checkbox-big-assignees"
                 checked={bigAssigneeIndicators}
                 onChange={(event) => setBigAssigneeIndicators(event.target.checked)}
+              />
+            </div>
+
+            <div className="settings-divider" />
+
+            <div className="settings-row">
+              <label className="settings-row__label" htmlFor="js-checkbox-always-add-task">
+                {t('settings.toggleAlwaysShowAddTask')}
+              </label>
+              <input
+                id="js-checkbox-always-add-task"
+                type="checkbox"
+                className="settings-switch"
+                name="checkbox-always-add-task"
+                checked={alwaysShowAddTask}
+                onChange={(event) => setAlwaysShowAddTask(event.target.checked)}
               />
             </div>
 

@@ -6,6 +6,7 @@ import { useTheme } from './hooks/useTheme';
 import { HotkeysProvider } from './hooks/useHotkeysProvider';
 import { MotionProvider } from './hooks/useMotionProvider';
 import { BigAssigneeIndicatorsProvider } from './hooks/useBigAssigneeIndicatorsProvider';
+import { AlwaysShowAddTaskProvider } from './hooks/useAlwaysShowAddTaskProvider';
 import { LangProvider } from './i18n/LangContext';
 
 const TaskManager = lazy(() => import('./screens/TaskManager/TaskManager').then((module) => ({ default: module.TaskManager })));
@@ -45,10 +46,12 @@ export function App() {
         <HotkeysProvider>
           <MotionProvider>
             <BigAssigneeIndicatorsProvider>
-              <AuthScreen
-                onLogin={auth.login}
-                onRegister={auth.register}
-              />
+              <AlwaysShowAddTaskProvider>
+                <AuthScreen
+                  onLogin={auth.login}
+                  onRegister={auth.register}
+                />
+              </AlwaysShowAddTaskProvider>
             </BigAssigneeIndicatorsProvider>
           </MotionProvider>
         </HotkeysProvider>
@@ -56,17 +59,19 @@ export function App() {
         <HotkeysProvider>
           <MotionProvider>
             <BigAssigneeIndicatorsProvider>
-              <Suspense fallback={<div role="status" aria-busy="true" />}>
-                <TaskManager
-                  userName={auth.user.name}
-                  onLogout={auth.logout}
-                  onUpdateUser={auth.updateUser}
-                  onDeleteAllData={handleDeleteAllData}
-                  theme={theme}
-                  onThemeChange={setTheme}
-                  expireSession={auth.expireSession}
-                />
-              </Suspense>
+              <AlwaysShowAddTaskProvider>
+                <Suspense fallback={<div role="status" aria-busy="true" />}>
+                  <TaskManager
+                    userName={auth.user.name}
+                    onLogout={auth.logout}
+                    onUpdateUser={auth.updateUser}
+                    onDeleteAllData={handleDeleteAllData}
+                    theme={theme}
+                    onThemeChange={setTheme}
+                    expireSession={auth.expireSession}
+                  />
+                </Suspense>
+              </AlwaysShowAddTaskProvider>
             </BigAssigneeIndicatorsProvider>
           </MotionProvider>
         </HotkeysProvider>

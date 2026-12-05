@@ -14,6 +14,7 @@ import { trackIconComponents } from '../../../components/Icons/trackIconRegistry
 import { typeSectionKey, assigneeSectionValue, separatorSectionValue, cutSectionKeysEqual, type CutSection } from '../../../utils/taskCuts';
 import { useGrabScroll } from '../../../hooks/useGrabScroll';
 import { useTracksScrollbar } from '../../../hooks/useTracksScrollbar';
+import { useAlwaysShowAddTask } from '../../../hooks/useAlwaysShowAddTask';
 import { useTranslation } from '../../../i18n/LangContext';
 import type { ITask, TaskCut } from '../../../types/task';
 import type { TrackSort } from '../../../types/track';
@@ -64,6 +65,9 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
   onArchiveAssignee, onArchiveAssigneeTasks, onStripAssigneeTasks, onArchiveNoneTasks, onExportColumn, onExportNone,
   onMoveColumnTasks, scopeMode, scopeRemoveMode, onAddTasksToScope, onRemoveTasksFromScope }: Props) {
   const { t } = useTranslation();
+  // Режим кнопки «Добавить задачу»: «always» — видна постоянно (настройка
+  // по умолчанию), «hover» — скрыта до наведения на колонку.
+  const { alwaysShowAddTask } = useAlwaysShowAddTask();
   // Пункт «Планирование скоупа»: действия над всеми задачами колонки/секции
   // (эталон ноябрьской сборки).
   const scopePlanningFor = (tasks: ITask[]): ScopeMenuPlanning | undefined => {
@@ -148,6 +152,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
         <div className="tracks-scroller" ref={scroller.ref} onPointerDown={scroller.onPointerDown}
           onPointerCancel={scroller.onPointerCancel} data-grab={scroller.isGrabMode} data-grabbing={scroller.isGrabbing}>
           <div className="tracks" data-board-columns
+            data-add-buttons={alwaysShowAddTask ? 'always' : 'hover'}
             data-add-tasks={view.filteredTasks.length === 0 ? 'always' : undefined}>
             {view.cut === 'track' ? view.renderTracks.map((track) => track.separator ? (
               <Separator key={track.id} id={track.id}

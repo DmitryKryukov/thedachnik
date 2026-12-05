@@ -334,6 +334,7 @@ export const en: Record<TranslationKey, string> = {
   'settings.toggleSeparators': 'Show separators',
   'settings.toggleDraft': 'Save task on close',
   'settings.toggleBigAssignees': 'Large assignee indicators',
+  'settings.toggleAlwaysShowAddTask': 'Always show the add task button',
   'settings.toggleHotkeys': 'Hotkeys',
   'settings.toggleAnimation': 'Interface animation',
   'settings.toggleNotifications': 'Notifications',
