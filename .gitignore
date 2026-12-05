@@ -10,6 +10,11 @@ dist/
 # Кэш Vite
 .vite/
 
-# Служебные выгрузки трека «Резерв» — в git не коммитятся
-# (сами задачи проекта живут в tasks/ и отслеживаются).
+# Задачи проекта: в git коммитится только СТРУКТУРА папки (tasks/README.md
+# и .gitkeep в backlog/done), сами файлы задач остаются локально.
+tasks/backlog/*
+tasks/done/*
+!tasks/backlog/.gitkeep
+!tasks/done/.gitkeep
+# Служебные выгрузки трека «Резерв» — в git не коммитятся.
 Rezerv.json

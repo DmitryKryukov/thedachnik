@@ -45,7 +45,7 @@ frontend/   SPA: исходники (src/), тесты (tests/), скрипты 
 backend/    API на Laravel: REST, сессии, хранение доски; сюда пишется сборка SPA (public/app)
 docs/       Документация (архитектура, хоткеи, деплой, редактор, бэкенд)
 deploy/     Деплой-скрипт и конфиги сервера
-tasks/      Задачи проекта: backlog/ и done/ (см. tasks/README.md)
+tasks/      Задачи проекта: backlog/ и done/ (в git — только структура, см. tasks/README.md)
 AGENTS.md   Договорённости по дизайну и поведению — для людей и AI-агентов
 ```
 
