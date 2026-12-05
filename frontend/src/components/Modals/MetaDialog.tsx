@@ -32,6 +32,8 @@ interface MetaDialogProps {
   /** Удаление заблокировано (последняя доска) — вместо действия тултип. */
   deleteDisabled?: boolean;
   disabledDeleteTooltipKey?: TranslationKey;
+  /** Пустое имя разрешено (создание выборки) — фолбэк имени задаёт вызывающий. */
+  allowEmptyName?: boolean;
   onDelete?: () => void;
   onSubmit: (value: MetaDialogValue) => void;
   onClose: () => void;
@@ -52,6 +54,7 @@ export function MetaDialog({
   deleteAriaKey,
   deleteDisabled = false,
   disabledDeleteTooltipKey,
+  allowEmptyName = false,
   onDelete,
   onSubmit,
   onClose,
@@ -78,7 +81,9 @@ export function MetaDialog({
 
   const applySave = () => {
     const nextName = name.trim();
-    if (!nextName) {
+    // Пустое имя: обычно ошибка, но для создания выборки разрешено —
+    // фолбэк «Новая выборка» подставляет вызывающий (эталон).
+    if (!nextName && !allowEmptyName) {
       setNameError(t(errorKey));
       nameInputRef.current?.focus({ preventScroll: true });
       return false;

@@ -594,6 +594,7 @@ export const en: Record<TranslationKey, string> = {
   'toast.storageError': 'The board could not be read or saved. Export any changes before closing to keep them.',
   'toast.somethingWentWrong': 'Something went wrong',
   'toast.changesMayBeLost': 'Changes may be lost: export them before closing',
+  'toast.sessionExpired': 'Session expired, sign in again',
   'toast.importVersionError': 'This file version is not supported.',
   'toast.importDuplicateError': 'The file contains duplicate identifiers.',
   'toast.importReferenceError': 'A task refers to a missing track.',

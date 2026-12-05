@@ -159,3 +159,17 @@ test('same-position drop with hidden completed cards leaves data unchanged', asy
   await page.mouse.up();
   assert.deepEqual((await readStoredBoard(page)).tasks.map((item) => item.id), ['one', 'hidden']);
 });
+
+test('создание выборки с пустым именем: «Новая выборка», без ошибки валидации', async (t) => {
+  const page = await setup(t);
+  await page.locator('.board-select__segments input[value="selection"]').evaluate((el) => el.parentElement.click());
+  await page.getByRole('menuitem', { name: 'Создать выборку' }).click();
+  const modal = page.locator('.modal-wrapper--open');
+  await modal.waitFor();
+  await modal.locator('button[type="submit"]').click();
+  await modal.waitFor({ state: 'detached' });
+  await page.locator('.modal-wrapper--open .input--error').waitFor({ state: 'detached' });
+  const selections = (await readStoredBoard(page)).selections;
+  assert.deepEqual(selections.map((item) => item.name), ['Новая выборка']);
+  await page.locator('.board-select__segments').getByText('Новая выборка').waitFor();
+});

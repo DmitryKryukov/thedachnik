@@ -26,6 +26,23 @@ export class ApiError extends Error {
   }
 }
 
+// Подписка на «сессия истекла»: слушатели вызываются на любой 401 из API
+// (после единственного ретрая 419). Централизованно, чтобы не ловить 401 в
+// каждом вызывающем: подписчик переводит приложение на экран входа.
+type SessionExpiredListener = () => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+
+export function onSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifySessionExpired(): void {
+  sessionExpiredListeners.forEach((listener) => listener());
+}
+
 function readCsrfToken(): string | undefined {
   const entry = document.cookie
     .split('; ')
@@ -87,6 +104,14 @@ async function request(
       // Нет сети — повтор честно упадёт с ошибкой.
     }
     response = await send();
+  }
+
+  // 401 = сессия истекла (или невалидна): централизованно сообщаем
+  // слушателям (useSessionExpiry → экран входа + тост), дальше ошибка
+  // уходит вызывающему как обычно. Идемпотентно: повторные 401 безопасны.
+  if (response.status === 401) {
+    notifySessionExpired();
+    throw new ApiError(401, {}, 'unauthorized');
   }
 
   if (response.ok) {

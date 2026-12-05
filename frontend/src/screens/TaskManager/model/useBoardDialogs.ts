@@ -357,6 +357,9 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     titleKey: entity.kind === 'editSelection' ? 'selection.titleEdit' : 'selection.titleNew',
     placeholderKey: 'selection.namePlaceholder',
     errorKey: 'selection.nameError',
+    // Создание выборки — без обязательного имени: пустое поле даёт
+    // «Новая выборка» (эталон); правка остаётся строгой.
+    allowEmptyName: entity.kind === 'createSelection',
     submitKey: 'selection.create',
     confirmTitleKey: 'confirm.titleSelection',
     confirmTextKey: 'confirm.textSelection',
@@ -364,7 +367,7 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
     onSubmit: (value: MetaDialogValue) => {
       if (entity.kind === 'editSelection') board.updateSelection(entity.selectionId, value);
       else {
-        board.createSelection(value.name, { icon: value.icon, color: value.color });
+        board.createSelection(value.name || t('selection.newName'), { icon: value.icon, color: value.color });
         onSelectionCreated?.();
       }
     },

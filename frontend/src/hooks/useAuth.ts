@@ -9,6 +9,7 @@ import {
   updateProfile,
 } from '../utils/authApi';
 import { resetBoardLoad } from '../utils/boardRepository';
+import { clearSessionUser } from '../utils/sessionUser';
 
 export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
 
@@ -89,5 +90,15 @@ export function useAuth() {
     setState({ status: 'signedOut', user: null });
   }, []);
 
-  return { status: state.status, user: state.user, login, register, logout, updateUser, reset };
+  // Истёкшая сессия (401 из API): сброс локальной сессии — App сам
+  // показывает экран входа. Тост живёт в подписчике внутри дерева локали
+  // (useSessionExpiry в TaskManager): useAuth вызывается вне <LangProvider>.
+  // Повторные 401 идемпотентны.
+  const expireSession = useCallback(() => {
+    clearSessionUser();
+    resetBoardLoad();
+    setState({ status: 'signedOut', user: null });
+  }, []);
+
+  return { status: state.status, user: state.user, login, register, logout, updateUser, reset, expireSession };
 }

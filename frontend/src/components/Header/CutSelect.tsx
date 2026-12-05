@@ -1,4 +1,4 @@
-import type { ComponentType, SVGProps } from 'react';
+import type { ComponentType, RefObject, SVGProps } from 'react';
 import { TASK_CUTS, TaskCut } from '../../types/task';
 import { useTranslation } from '../../i18n/LangContext';
 import type { TranslationKey } from '../../i18n/LangContext';
@@ -20,6 +20,8 @@ interface CutSelectProps {
   onHideCompletedChange: (next: boolean) => void;
   /** Пустая доска (нет треков): панель прозрачна и некликабельна. */
   empty?: boolean;
+  /** Ref обёртки: шапка измеряет панель разрезов для смещения от вкладок выборки. */
+  wrapperRef?: RefObject<HTMLDivElement>;
 }
 
 const CUT_LABELS: Record<TaskCut, TranslationKey> = {
@@ -39,19 +41,21 @@ const CUT_ICONS: Record<TaskCut, ComponentType<SVGProps<SVGSVGElement>>> = {
 // Переключатель разрезов списка задач — чипы-радио в группе-контейнере
 // в шапке (по макету: иконка + подпись, активный чип выделен подложкой),
 // справа — свитч «Скрыть выполненные» с пилой. Выбор применяется
-// сразу и персистится вызовом onChange. На пустой доске (нет треков
-// и задач) панель не выводится содержимо: она прозрачна и некликабельна
-// и появляется из прозрачности после появления доски.
+// сразу и персистится вызовом onChange. На пустой доске (нет задач)
+// панель не выводится содержимо: она прозрачна и некликабельна
+// и появляется из прозрачности вместе с панелью выборок по первой задаче.
 export function CutSelect({
   value,
   onChange,
   hideCompleted,
   onHideCompletedChange,
   empty = false,
+  wrapperRef,
 }: CutSelectProps) {
   const { t } = useTranslation();
   return (
     <div
+      ref={wrapperRef}
       className={`main-header__cut-wrapper${
         empty ? ' main-header__cut-set--empty' : ''
       }`}

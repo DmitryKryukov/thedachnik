@@ -367,18 +367,28 @@ test('меню шапки секции исполнителя — зеркало
   await page.keyboard.press('Escape');
 });
 
-test('пустая доска: панелька разрезов прозрачна и некликабельна, после появления трека выводится из прозрачности', async (t) => {
+test('пустая доска: панели разрезов и выборок прозрачны, появляются вместе по первой задаче, а не по первому треку', async (t) => {
   const page = await setup(t, {
   selections: [], tracks: [], tasks: [], readySelector: '.main-header' });
   await page.waitForTimeout(400);
-  assert.equal(await page.locator('.main-header__cut-set--empty').count(), 1, 'на пустой доске панелька прозрачна');
+  assert.equal(await page.locator('.main-header__cut-set--empty').count(), 1, 'на пустой доске панелька разрезов прозрачна');
+  assert.equal(await page.locator('.main-header__cut-row--empty').count(), 1, 'на пустой доске панель выборок прозрачна');
 
-  // После появления трека панелька активна.
+  // Трек без задач не показывает ни одну из панелей.
   await writeStoredBoard(page, { tracks: [{ id: 'A', name: 'A', color: 'blue' }] });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-track-id="A"]').waitFor();
   await page.waitForTimeout(400);
-  assert.equal(await page.locator('.main-header__cut-set--empty').count(), 0, 'после появления трека панелька кликабельна');
+  assert.equal(await page.locator('.main-header__cut-set--empty').count(), 1, 'появление трека панельку разрезов не показывает');
+  assert.equal(await page.locator('.main-header__cut-row--empty').count(), 1, 'появление трека панель выборок не показывает');
+
+  // Первая задача — обе панели выводятся из прозрачности.
+  await writeStoredBoard(page, { tracks: [{ id: 'A', name: 'A', color: 'blue' }], tasks: [task('first')] });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('[data-task-id="first"]').waitFor();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.main-header__cut-set--empty').count(), 0, 'после первой задачи панелька разрезов кликабельна');
+  assert.equal(await page.locator('.main-header__cut-row--empty').count(), 0, 'после первой задачи панель выборок видна');
 });
 
 test('сортировка мягкая: применяется один раз, после неё свободный перенос работает и переживает перезагрузку', async (t) => {

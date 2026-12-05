@@ -41,7 +41,7 @@ test('экспорт доски скачивает v4-снимок с фрагм
   await openUserMenu(page);
   const { name, data } = await downloadFragment(page,
     () => page.locator('.user-menu__item:has-text("Экспортировать доску...")').click());
-  assert.equal(name, 'Thedachnik.json');
+  assert.equal(name, 'Zadachi.json', 'имя файла — транслит имени доски');
   assert.equal(data.fragment, 'board');
   assert.deepEqual(data.tracks.map((track) => track.name), ['Огород']);
   assert.deepEqual(data.tasks.map((task) => task.title), ['Полить', 'Купить/молоко']);

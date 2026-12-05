@@ -62,6 +62,7 @@ export function App() {
                   onDeleteAllData={handleDeleteAllData}
                   theme={theme}
                   onThemeChange={setTheme}
+                  expireSession={auth.expireSession}
                 />
               </Suspense>
             </BigAssigneeIndicatorsProvider>

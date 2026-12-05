@@ -5,13 +5,11 @@ import { useTranslation } from '../../../i18n/LangContext';
 import { boardCommands } from '../../../domain/board/trackCommands';
 import { importFragment } from '../../../domain/board/fragmentImport';
 import { downloadBoard, readBoardFileDetailed, serializeBoard } from '../../../utils/boardStorage';
-import { sanitizeFilename } from '../../../utils/filename';
+import { sanitizeFilename, exportBoardFileName } from '../../../utils/filename';
 import { buildColumnFragment, buildNoneFragment, buildTaskFragment,
   type BoardFragmentFile, type ColumnExportKind } from '../../../utils/boardFragment';
 import { exportableBoard } from './boardSelectors';
 import type { ITask, TaskCut } from '../../../types/task';
-
-const FALLBACK_EXPORT_NAME = 'Thedachnik';
 
 export function useBoardTransfer(board: BoardApi) {
   const { t } = useTranslation();
@@ -19,9 +17,10 @@ export function useBoardTransfer(board: BoardApi) {
   const { read, execute } = board;
   const exportBoard = useCallback(() => {
     const current = exportableBoard(read());
-    downloadBoard(FALLBACK_EXPORT_NAME,
+    // Имя файла — транслит имени активной доски («Мои Задачи» → Moi-Zadachi).
+    downloadBoard(exportBoardFileName(board.activeBoard?.name ?? ''),
       serializeBoard(current.tracks, current.tasks, current.tags, current.types, current.assignees, 'board', current.selections));
-  }, [read]);
+  }, [read, board.activeBoard]);
   const downloadFragment = useCallback((file: BoardFragmentFile, filename: string) => {
     downloadBoard(sanitizeFilename(filename),
       serializeBoard(file.tracks, file.tasks, file.tags, file.types, file.assignees, file.fragment, file.selections));

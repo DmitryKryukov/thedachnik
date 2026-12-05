@@ -24,7 +24,10 @@
   `assignees`; всё скоупится по `user_id`.
 - Сессия — cookie (`laravel_session`, `XSRF-TOKEN`); мутации шлют токен в
   заголовке `X-XSRF-TOKEN` (куку выдаёт `GET /api/csrf`), `GET /api/user`
-  доступен без auth — токен-обмен фронта при 419.
+  доступен без auth — токен-обмен фронта при 419. Время жизни —
+  `SESSION_LIFETIME=20160` минут (2 недели простоя; окно скользящее —
+  cookie обновляется каждым ответом), `SESSION_EXPIRE_ON_CLOSE=false`;
+  просроченные строки `sessions` чистит штатная лотерея Laravel.
 - Health-check развёртывания — `GET /up`.
 - Тесты: `php artisan test` (BoardTest, ProfileTest, AuthTest); пароль —
   произвольный текст (не цифровой код).

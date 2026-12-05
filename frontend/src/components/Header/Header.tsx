@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { useLayoutEffect, useRef, type Ref } from 'react';
 import { SearchBar } from './SearchBar';
 import { StatusFilter } from './StatusFilter';
 import { CutSelect } from './CutSelect';
@@ -24,8 +24,10 @@ interface HeaderProps {
   cut: TaskCut;
   /** Свитч «Скрыть выполненные»: фильтрует задачи с галочкой во всех разрезах. */
   hideCompleted: boolean;
-  /** Пустая доска (нет треков): панелька разрезов прозрачна и некликабельна. */
+  /** Пустая доска (нет задач): панелька разрезов прозрачна и некликабельна. */
   cutPanelEmpty?: boolean;
+  /** Пустая доска (нет задач): панель выборок прозрачна и некликабельна. */
+  selectionPanelEmpty?: boolean;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: TaskStatus | '') => void;
   onCutChange: (value: TaskCut, activation?: SegmentActivation) => void;
@@ -58,6 +60,7 @@ export function Header({
   cut,
   hideCompleted,
   cutPanelEmpty,
+  selectionPanelEmpty,
   onSearchChange,
   onStatusChange,
   onCutChange,
@@ -77,10 +80,120 @@ export function Header({
   searchInputRef,
 }: HeaderProps) {
   const { t } = useTranslation();
+  const headerRef = useRef<HTMLElement>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
+  const cutRowRef = useRef<HTMLDivElement>(null);
+  const cutWrapRef = useRef<HTMLDivElement>(null);
+
+  // Геометрия панели разрезов: обычно она занимает колонку под поиском, но
+  // когда сегментед выборки с вкладками «План»/«Задачи» подходит к ней ближе
+  // 8px, панель смещается вправую часть и прижимается тумблером «Скрыть
+  // выполненные» правым краем к линии аватара. Смещение и ширину измеряем
+  // здесь (ширина выборки произвольна) и пишем в --cut-left/--cut-width
+  // (координаты колонки фильтра); плавность в обе стороны задаёт CSS
+  // transition через --ease-out-quint.
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const filter = filterRef.current;
+    const row = cutRowRef.current;
+    const wrap = cutWrapRef.current;
+    if (!header || !filter || !row || !wrap) return;
+
+    // Флаг ресайза окна: гасит transition только для «плавающего»
+    // дрожания позиции уехавшей вбок панели (см. apply). Смена режима
+    // «покой ⇄ сдвиг» анимируется всегда — даже если её вызвал ресайз.
+    let resizing = false;
+    let resizeTimer = 0;
+    let wasTight = false;
+    let lastFlipAt = 0;
+
+    const apply = () => {
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
+      let rowRight = 0;
+      for (const child of Array.from(row.children)) {
+        const el = child as HTMLElement;
+        if (el.offsetParent === null) continue;
+        rowRight = Math.max(rowRight, el.getBoundingClientRect().right);
+      }
+      const filterRect = filter.getBoundingClientRect();
+      // Вкладки (или широкий сегментед) подходят к колонке разрезов ближе
+      // 8px — только тогда разрезы смещаются; иначе панель в покое.
+      const tight = wide && !selectionPanelEmpty && rowRight > 0
+        && filterRect.left - rowRight < 8;
+      // Смена режима «покой ⇄ сдвиг» анимируется всегда — даже когда её
+      // вызвал ресайз: места не осталось — панель плавно уезжает вправо,
+      // места снова достаточно (ресайз или переход на «Вся доска») — плавно
+      // возвращается под поиск.
+      const flipped = tight !== wasTight;
+      if (flipped) {
+        wasTight = tight;
+        lastFlipAt = Date.now();
+      }
+      // Мгновенно — только «плавающее» дрожание уже уехавшей вбок панели
+      // при ресайзе: пока resize идёт, --cut-left/--cut-width
+      // пере-позиционируются без transition; сразу после смены режима
+      // (320ms — длительность анимации плюс хвост) анимация не гасится,
+      // чтобы переход успел доиграть.
+      header.classList.toggle('main-header--cut-instant',
+        resizing && !flipped && Date.now() - lastFlipAt > 320);
+      if (!tight) {
+        header.style.removeProperty('--cut-left');
+        header.style.removeProperty('--cut-width');
+        header.style.removeProperty('--cut-shift');
+        return;
+      }
+      // Система координат — колонка фильтра: слева сразу за рядом выборки
+      // (+8px зазора), справа — линия правого края аватара (минус 12px
+      // отступа шапки).
+      const headerRight = header.getBoundingClientRect().right;
+      const left = rowRight - filterRect.left + 8;
+      const width = headerRight - 12 - filterRect.left - left;
+      header.style.setProperty('--cut-left', `${Math.round(left)}px`);
+      header.style.setProperty('--cut-width', `${Math.round(Math.max(width, 160))}px`);
+      // Сегментед разрезов едет вправо вслед за тумблером: правый край чипов
+      // отступает на 8px от тумблера (тумблер прижат к правому краю панели
+      // самой раскладкой). Раскладка при этом не меняется — чипы плавно
+      // смещаются transform'ом на --cut-shift, тот же изинг, что у панели.
+      // Ширины читаем после записи --cut-width (offsetWidth форсирует
+      // пересчёт раскладки с новой шириной панели).
+      const set = wrap.querySelector<HTMLElement>('.main-header__cut-set');
+      const toggle = wrap.querySelector<HTMLElement>('.cut-toggle');
+      const shift = set && toggle
+        ? Math.max(width, 160) - set.offsetWidth - toggle.offsetWidth - 8
+        : 0;
+      header.style.setProperty('--cut-shift', `${Math.round(Math.max(shift, 0))}px`);
+    };
+
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(filter);
+    observer.observe(row);
+    observer.observe(wrap);
+    for (const child of Array.from(row.children)) observer.observe(child);
+    // Ресайз окна: значения должны пере-позиционировать панель мгновенно —
+    // transition здесь только мешает (панель с задержкой «едет» за окном).
+    // Гасим его на всё время ресайза плюс короткий хвост после последнего
+    // события, чтобы пересчёт от ResizeObserver тоже шёл мгновенно.
+    const onResize = () => {
+      resizing = true;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        resizing = false;
+        header.classList.remove('main-header--cut-instant');
+      }, 150);
+      apply();
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.clearTimeout(resizeTimer);
+    };
+  }, [board.activeSelectionId, selectionPanelEmpty]);
   return (
-    <header className="main-header">
+    <header ref={headerRef} className="main-header">
       <Logo className="main-header__logotype" />
-      <div className="main-header__filter-wrapper">
+      <div ref={filterRef} className="main-header__filter-wrapper">
         <SearchBar
           value={searchValue}
           onChange={onSearchChange}
@@ -92,6 +205,7 @@ export function Header({
           hideCompleted={hideCompleted}
           onHideCompletedChange={onHideCompletedChange}
           empty={cutPanelEmpty}
+          wrapperRef={cutWrapRef}
         />
         <StatusFilter value={status} onChange={onStatusChange} />
       </div>
@@ -106,7 +220,12 @@ export function Header({
         <NotificationButton />
         <UserMenu userName={userName} avatarEmotion={avatarEmotion} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onOpenHelp={onOpenHelp} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
       </div>
-      <div className="main-header__cut-row">
+      <div
+        ref={cutRowRef}
+        className={`main-header__cut-row${
+          selectionPanelEmpty ? ' main-header__cut-row--empty' : ''
+        }`}
+      >
         <SelectionSelect
           selections={board.selections}
           selectionId={board.activeSelectionId}

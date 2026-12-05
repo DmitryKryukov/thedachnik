@@ -3,6 +3,7 @@ import type { SegmentActivation } from '../../components/SegmentedControl/Segmen
 import { Header } from '../../components/Header/Header';
 import { useUiColor } from '../../hooks/useUiColor';
 import { useAvatarEmotion } from '../../hooks/useAvatarEmotion';
+import { useSessionExpiry } from '../../hooks/useSessionExpiry';
 import { activatePopupOwner } from '../../hooks/popupRegistry';
 import { useTranslation } from '../../i18n/LangContext';
 import { useToast } from '../../components/Toast/ToastContext';
@@ -43,12 +44,17 @@ interface TaskManagerProps {
   onDeleteAllData: () => Promise<void>;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
+  /** Истёкшая сессия (401 из API) — сброс сессии, App показывает экран входа. */
+  expireSession: () => void;
 }
 const modalPopupOwner = () => {};
 
-export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData, theme, onThemeChange }: TaskManagerProps) {
+export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData, theme, onThemeChange, expireSession }: TaskManagerProps) {
   const { t } = useTranslation();
   const { showToast } = useToast();
+  // Истёкшая сессия → экран входа с тостом; подписка живёт здесь, потому
+  // что TaskManager монтируется только в signedIn-состоянии.
+  useSessionExpiry(expireSession);
   const board = useBoard();
   // Просмотр и настройки — вид доски, раздельно на каждую доску (dk_board_view).
   const preferences = useBoardPreferences(board.activeBoardId);
@@ -244,7 +250,11 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
 
   return <>
     <Header board={board} selectionTab={prefs.selectionTab} userName={userName} avatarEmotion={avatarEmotion} searchValue={searchValue} status={status}
-      cut={view.cut} hideCompleted={prefs.hideCompleted} cutPanelEmpty={!view.contentTracks.length}
+      cut={view.cut} hideCompleted={prefs.hideCompleted}
+      // Панели разрезов и выборок появляются вместе — по первой задаче, а не
+      // по первому треку: пустая доска (без задач) не показывает ни одну из них.
+      cutPanelEmpty={!board.state.tasks.some((task) => !task.archived)}
+      selectionPanelEmpty={!board.state.tasks.some((task) => !task.archived)}
       onSearchChange={setSearchValue} onStatusChange={setStatus}
       onCutChange={selectCut} onHideCompletedChange={(next) => preferences.set('hideCompleted', next)}
       onSelectionTabChange={(tab) => preferences.set('selectionTab', tab)}

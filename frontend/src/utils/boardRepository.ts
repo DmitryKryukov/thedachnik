@@ -13,7 +13,7 @@ import {
 import { allowStorageWrites, protectStorageKey, readStorageValue, removeStorageValue, writeStorageValue } from './storageAdapter';
 import { seedTypes } from './typeSeed';
 import { seedAssignees } from './assigneeSeed';
-import { apiGet, apiPut } from './api';
+import { ApiError, apiGet, apiPut } from './api';
 import { sessionUserName } from './sessionUser';
 
 export const BOARD_STORAGE_KEY = 'dk_board';
@@ -85,6 +85,10 @@ function pushRegistry(registry: RegistryData, keepalive = false): Promise<void> 
   return apiPut('/board', encodeRegistryDocument(registry), keepalive)
     .then(() => undefined)
     .catch((error: unknown) => {
+      // 401 = сессия истекла: о ней централизованно сообщает api.ts → экран
+      // входа. Ошибка доски здесь только дублировала бы ситуацию тостом
+      // «изменения могут не сохраниться», остающимся висеть на логине.
+      if (error instanceof ApiError && error.status === 401) return;
       dispatchSyncError(error);
     });
 }

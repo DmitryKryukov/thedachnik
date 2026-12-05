@@ -593,6 +593,7 @@ export const ru = {
   'toast.storageError': 'Не удалось прочитать или сохранить доску. Изменения могут потеряться: экспортируйте их перед закрытием.',
   'toast.somethingWentWrong': 'Что-то пошло не так',
   'toast.changesMayBeLost': 'Изменения могут потеряться: экспортируйте их перед закрытием',
+  'toast.sessionExpired': 'Сессия истекла, войдите снова',
   'toast.importVersionError': 'Версия файла не поддерживается',
   'toast.importDuplicateError': 'В файле повторяются айдишники',
   'toast.importReferenceError': 'Задача ссылается на отсутствующий трек',

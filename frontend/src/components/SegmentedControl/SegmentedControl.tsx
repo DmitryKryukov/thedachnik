@@ -77,7 +77,16 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
       // here, suppressing the label's forwarded click to avoid toggling twice.
       if (disabled || (!event.metaKey && option.value !== value)) return;
       event.preventDefault();
-      event.currentTarget.querySelector('input')?.focus({ preventScroll: true });
+      // focus({focusVisible: false}) — мышиная реактивация/мета-клик не должны
+      // показывать обводку фокуса (focusVisible: false поддерживают все
+      // актуальные браузеры, в старых опция игнорируется — обводка остаётся
+      // прежней). Клавиатурная навигация (Tab/стрелки) обводку сохраняет.
+      // focusVisible пока отсутствует в lib.dom — типизируем расширением.
+      const focusOptions: FocusOptions & { focusVisible?: boolean } = {
+        preventScroll: true,
+        focusVisible: false,
+      };
+      event.currentTarget.querySelector('input')?.focus(focusOptions);
       onChange(option.value, { metaKey: event.metaKey });
     }}>
       <input className="segmented-control__input" type="radio" autoComplete="off" name={name} value={option.value}
