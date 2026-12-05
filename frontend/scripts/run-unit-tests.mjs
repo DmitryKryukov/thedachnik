@@ -28,6 +28,9 @@ export async function runUnitTests(requestedFiles = []) {
       platform: 'node',
       format: 'esm',
       packages: 'external',
+      // Vite подставляет import.meta.env на сборке; Node-бандл для юнит-тестов
+      // собирается esbuild без Vite, поэтому задаём пустое окружение явно.
+      define: { 'import.meta.env': '{}' },
     });
     const compiled = files.map((name) => resolve(directory, name.replace(/\.ts$/, '.mjs')));
     const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...compiled], {
