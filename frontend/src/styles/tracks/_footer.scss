@@ -1,5 +1,43 @@
 @use '../fonts' as *;
 
+// Нижний край колонки — разделитель и «Добавить задачу». По умолчанию футер
+// спрятан за нижней кромкой вьюпорта: колонка обрезает его (overflow: clip),
+// кнопка будто висит под экраном. Наведение на колонку выдвигает футер, а
+// уход курсора уводит его вниз — оба движения одинаково плавные:
+// transform 0.34s var(--ease-out-quint). В пустом разрезе (ни одной задачи ни
+// в одной колонке) футеры не прячутся вовсе — все кнопки видны, пока не
+// создана первая задача.
+.track__footer {
+  flex-shrink: 0;
+  transform: translateY(100%);
+  transition: transform 0.34s var(--ease-out-quint);
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme='dark'] .track__footer {
+  mix-blend-mode: screen;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .track__footer {
+    mix-blend-mode: screen;
+  }
+}
+
+// Живые колонки ленты (разрезы и выборки): гостям драга футер не прячем.
+// Появление и уход — одинаково плавные: transition живёт у базового правила,
+// hover-правило меняет только сдвиг (0.34s, --ease-out-quint).
+[data-board-columns] .track:hover .track__footer,
+[data-board-columns] .track:has(.track__add-task:focus-visible) .track__footer {
+  transform: translateY(0);
+}
+
+// Пустой разрез: кнопки не скрываются ни в каком треке — появление первой
+// задачи снимает режим, и все футеры синхронно уходят вниз.
+[data-board-columns][data-add-tasks='always'] .track__footer {
+  transform: translateY(0);
+}
+
 .track__footer-divider {
   height: 1px;
   min-width: 1px;
@@ -78,10 +116,5 @@
   border-radius: 20px;
   color: var(--icon-muted);
   transition: color var(--ease-out-quint) 0.2s;
-}
-
-.track:has(.track__add-task:hover) .track__footer-divider,
-.track:has(.track__add-task:focus-visible) .track__footer-divider {
-  opacity: 0;
 }
 

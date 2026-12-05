@@ -18,7 +18,8 @@ import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
 import type { BoardView } from './useBoardView';
 import type { BoardPreferences } from './useBoardPreferences';
-import type { TaskPosition } from '../../../domain/board/types';
+import type { BoardUpdate, TaskPosition } from '../../../domain/board/types';
+import type { ScopeInsert } from '../../../domain/board/selectionCommands';
 import { SELECTION_BACKLOG_KEY, SELECTION_SCOPE_KEY } from '../../../domain/cuts/keys';
 
 /** Обработчики дропа задач в зоны скоупа («пузырь», панель, оверлей). */
@@ -33,9 +34,12 @@ const isScopeSection = (key: string | null | undefined): boolean =>
   key === SELECTION_SCOPE_KEY || key === SELECTION_BACKLOG_KEY;
 
 export function useBoardDrag(board: BoardApi, view: BoardView, preferences: BoardPreferences, onDragStart: () => void,
-  scope?: ScopeDropHandlers) {
+  scope?: ScopeDropHandlers, scopeInsert?: ScopeInsert) {
   const { t } = useTranslation();
   const { showToast } = useToast();
+  // Копии задач в режиме «Задачи» выборки сразу входят в её скоуп.
+  const insert = (update: BoardUpdate, ids: string[]): BoardUpdate =>
+    (scopeInsert ? scopeInsert(update, ids) : update);
   const mergeGhostRef = useRef<HTMLDivElement>(null);
   const mergeLabelRef = useRef<HTMLDivElement>(null);
   const suffix = () => preferences.markCopyOnDuplicate ? t('toast.copySuffix') : '';
@@ -184,7 +188,7 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
   const duplicateTask = (source: ITask) => {
     const original = liveTask(source);
     const copy = cloneTask(original, crypto.randomUUID(), suffix());
-    if (board.execute(taskCommands.insertAfter(original.id, copy), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
+    if (board.execute(insert(taskCommands.insertAfter(original.id, copy), [copy.id]), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
   };
   const taskDrag = useTaskDrag({
     onMoveTask: (id, trackId, position) => {
@@ -195,7 +199,7 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
     onDuplicateTask: (task, trackId, position) => {
       const original = liveTask(task);
       const copy = cloneTask(original, crypto.randomUUID(), suffix());
-      if (board.execute(taskCommands.insert(copy, trackId, position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
+      if (board.execute(insert(taskCommands.insert(copy, trackId, position), [copy.id]), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
     onCutMove: (task, source, target, position) => {
       // Скоуп — своя маршрутизация (добавить/убрать/пересортировать):
@@ -210,7 +214,7 @@ export function useBoardDrag(board: BoardApi, view: BoardView, preferences: Boar
       if (isScopeSection(target)) return;
       const original = liveTask(task);
       const copy = cloneTask(original, crypto.randomUUID(), suffix());
-      if (board.execute(taskCommands.cutDuplicate(copy, view.cut, source === null ? null : section(source), section(target), position), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
+      if (board.execute(insert(taskCommands.cutDuplicate(copy, view.cut, source === null ? null : section(source), section(target), position), [copy.id]), 'duplicateTask')) showToast(t('toast.taskDuplicated', { name: original.title }), { kind: 'duplicated' });
     },
     onCutAddValue: (task, target) => {
       if (isScopeSection(target)) return;

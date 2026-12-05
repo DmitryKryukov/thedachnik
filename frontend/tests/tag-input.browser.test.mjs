@@ -16,7 +16,12 @@ function modal(page) { return page.locator('.modal-wrapper--open').filter({ has:
 function field(page) { return modal(page).locator('.tag-input'); }
 function input(page) { return field(page).locator('input'); }
 async function chips(page) { return field(page).locator('button.tag').allTextContents(); }
-async function openNew(page) { await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click(); }
+async function openNew(page) {
+  const button = page.getByRole('button', { name: 'Добавить задачу', exact: true }).first();
+  // Кнопка живёт за нижней кромкой вьюпорта и выезжает по наведению на колонку.
+  await button.locator('xpath=ancestor::section[contains(@class,"track")][1]').hover();
+  await button.click();
+}
 async function openTask(page, id = 'existing') { await page.locator(`[data-task-id="${id}"]`).click(); }
 // Черновик новой задачи живёт в карте вида досок (dk_board_view) отдельно
 // на каждую доску; в тесте одна доска — берём её запись.

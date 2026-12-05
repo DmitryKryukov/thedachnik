@@ -276,7 +276,9 @@ test('секции исполнителей окрашены оттенками 
 });
 
 async function createFromSection(page, sectionKey, title) {
-  await page.locator(`${await sectionSelector(page, sectionKey)} .track__add-task`).click();
+  const column = page.locator(await sectionSelector(page, sectionKey));
+  await column.hover();
+  await column.locator('.track__add-task').click();
   const modal = page.locator('.modal-wrapper--open');
   await modal.waitFor();
   await modal.locator('textarea').first().fill(title);
@@ -290,6 +292,7 @@ test('создание из секции предустанавливает ис
   await switchCut(page, 'Исполнители');
   await page.locator('[data-section-id]').first().waitFor();
 
+  await page.locator('[data-section-id="assignee:olya"]').hover();
   await page.locator('[data-section-id="assignee:olya"] .track__add-task').click();
   const modal = page.locator('.modal-wrapper--open');
   await modal.waitFor();
@@ -308,6 +311,7 @@ test('создание из секции тегов предустанавлив
   await switchCut(page, 'Теги');
   await page.locator('[data-section-id]').first().waitFor();
 
+  await page.locator(`[data-section-id="${tagSectionKey('релиз')}"]`).hover();
   await page.locator(`[data-section-id="${tagSectionKey('релиз')}"] .track__add-task`).click();
   const modal = page.locator('.modal-wrapper--open');
   await modal.waitFor();

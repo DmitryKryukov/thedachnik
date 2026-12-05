@@ -125,7 +125,10 @@ for (const [width, height] of [[1440, 700], [390, 800]]) {
   test(`fixed modal footer and accessible last content at ${width}px`, async (t) => {
     const page = await setup(t, { width, height });
     for (const kind of ['task', 'settings']) {
-      if (kind === 'task') await page.locator('[data-track-id="A"] .track__add-task').click();
+      if (kind === 'task') {
+        await page.locator('[data-track-id="A"]').hover();
+        await page.locator('[data-track-id="A"] .track__add-task').click();
+      }
       else await openSettings(page);
       const modal = page.locator('.modal-wrapper--open .modal');
       const content = modal.locator('.modal-content');

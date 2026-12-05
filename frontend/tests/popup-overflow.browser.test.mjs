@@ -32,6 +32,7 @@ async function assertScrollSurface(page, menu, height) {
 for (const theme of ['light', 'dark']) {
   test(`mobile footer label leaves room for shortcut keycaps: ${theme}`, async (t) => {
     const page = await setup(t, { theme, width: 390, height: 800 });
+    await page.locator('[data-track-id="A"]').hover();
     await page.locator('[data-track-id="A"] .track__add-task').click();
     const button = page.locator('.modal-wrapper--open .task-modal button[type="submit"]');
     await button.waitFor();

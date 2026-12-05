@@ -15,7 +15,10 @@ const { setup } = createBrowserFixture({
 function modal(page) { return page.locator('.modal-wrapper--open').filter({ has: page.locator('.task-modal') }); }
 
 async function addNewTask(page, title) {
-  await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click();
+  const button = page.getByRole('button', { name: 'Добавить задачу', exact: true }).first();
+  // Кнопка живёт за нижней кромкой вьюпорта и выезжает по наведению на колонку.
+  await button.locator('xpath=ancestor::section[contains(@class,"track")][1]').hover();
+  await button.click();
   await modal(page).locator('.input--title').fill(title);
   await modal(page).locator('button[type="submit"]').click();
 }

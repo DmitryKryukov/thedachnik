@@ -136,12 +136,17 @@ export function Header({
       const filterRect = filter.getBoundingClientRect();
       // Вкладки (или широкий сегментед) подходят к колонке разрезов ближе
       // 8px — только тогда разрезы смещаются; иначе панель в покое.
-      const tight = wide && !selectionPanelEmpty && rowRight > 0
-        && filterRect.left - rowRight < 8;
+      // Гистерезис порога сдвига 8px: снятый режим включается при зазоре
+      // меньше 8px, включенный снимается только при зазоре больше 12px —
+      // подсчётная разница долей пикселя не мигает режимом (иначе панель
+      // в пограничной раскладке редко дёргалась при переключении вида).
+      const gap = filterRect.left - rowRight;
+      const threshold = cutModeRef.current.wasTight ? 12 : 8;
       // Смена режима «покой ⇄ сдвиг» анимируется всегда — даже когда её
       // вызвал ресайз: места не осталось — панель плавно уезжает вправо,
       // места снова достаточно (ресайз или переход на «Вся доска») — плавно
       // возвращается под поиск.
+      const tight = wide && !selectionPanelEmpty && rowRight > 0 && gap < threshold;
       const mode = cutModeRef.current;
       const flipped = tight !== mode.wasTight;
       if (flipped) {
@@ -175,24 +180,40 @@ export function Header({
       // отступает на 8px от тумблера (тумблер прижат к правому краю панели
       // самой раскладкой). Раскладка при этом не меняется — чипы плавно
       // смещаются transform'ом на --cut-shift, тот же изинг, что у панели.
-      // Ширины читаем после записи --cut-width (offsetWidth форсирует
-      // пересчёт раскладки с новой шириной панели).
+      // Ширина чипов берётся по содержимому (scrollWidth), а не по боксу:
+      // панель в этот момент анимирует свою ширину, и offsetWidth давал бы
+      // промежуточное значение — его повторная запись в полёте прерывала
+      // переход (чипы прыгали вперёд и плавно доехали до финала).
       const set = wrap.querySelector<HTMLElement>('.main-header__cut-set');
+      const setWidth = set ? Math.max(set.scrollWidth, 0) : 0;
       // Обмен местами: в сдвинутом режиме сегментед занимает правый край
       // панели (линия аватара), а тумблер «Скрыть выполненные» проезжает под
       // плашкой сегментеда и встаёт левее её на 8px.
       // Чипы едут к правому краю панели:
-      const shift = set ? Math.max(width, 160) - set.offsetWidth : 0;
+      const shift = setWidth ? Math.max(width, 160) - setWidth : 0;
       // Тумблер смещается влево ровно на ширину чипов + зазор (его слот и так
       // правый: раскладка в обоих режимах одинакова) — траектория пересекает
       // чипы, поэтому он идёт под их плашкой.
-      const toggleShift = set ? -(set.offsetWidth + 8) : 0;
+      const toggleShift = setWidth ? -(setWidth + 8) : 0;
       header.style.setProperty('--cut-shift', `${Math.round(Math.max(shift, 0))}px`);
       header.style.setProperty('--toggle-shift', `${Math.round(toggleShift)}px`);
     };
 
+    // Один замер на кадр: после переключения вида раскладка приходит
+    // каскадом (табы выборки, ResizeObserver по элементам панели, у её
+    // же анимируемой ширины), и двойные записи прерывали начатую анимацию —
+    // панель дёргалась. Пересчёт планируется в кадр и выполняется один раз.
+    let applyFrame = 0;
+    const scheduleApply = () => {
+      if (applyFrame) return;
+      applyFrame = requestAnimationFrame(() => {
+        applyFrame = 0;
+        apply();
+      });
+    };
+
     apply();
-    const observer = new ResizeObserver(apply);
+    const observer = new ResizeObserver(scheduleApply);
     observer.observe(filter);
     observer.observe(row);
     observer.observe(wrap);
@@ -208,7 +229,7 @@ export function Header({
         resizing = false;
         header.classList.remove('main-header--cut-instant');
       }, 150);
-      apply();
+      scheduleApply();
     };
     window.addEventListener('resize', onResize);
     return () => {
@@ -216,6 +237,7 @@ export function Header({
       window.removeEventListener('resize', onResize);
       window.clearTimeout(resizeTimer);
       window.clearTimeout(flightTimer);
+      window.cancelAnimationFrame(applyFrame);
       header.classList.remove('main-header--cut-flight');
     };
   }, [board.activeSelectionId, selectionPanelEmpty]);

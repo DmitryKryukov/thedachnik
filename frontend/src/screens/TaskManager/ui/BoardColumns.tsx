@@ -147,7 +147,8 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
       <div className="tracks-scrollbar-host">
         <div className="tracks-scroller" ref={scroller.ref} onPointerDown={scroller.onPointerDown}
           onPointerCancel={scroller.onPointerCancel} data-grab={scroller.isGrabMode} data-grabbing={scroller.isGrabbing}>
-          <div className="tracks" data-board-columns>
+          <div className="tracks" data-board-columns
+            data-add-tasks={view.filteredTasks.length === 0 ? 'always' : undefined}>
             {view.cut === 'track' ? view.renderTracks.map((track) => track.separator ? (
               <Separator key={track.id} id={track.id}
                 isDragSource={drag.trackDrag.drag?.entity.id === track.id}

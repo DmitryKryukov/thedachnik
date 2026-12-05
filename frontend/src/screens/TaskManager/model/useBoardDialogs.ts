@@ -24,6 +24,8 @@ import { isSeparatorName } from '../../../utils/separatorName';
 import { useTranslation } from '../../../i18n/LangContext';
 import { useToast } from '../../../components/Toast/ToastContext';
 import type { BoardApi } from './useBoard';
+import type { BoardUpdate } from '../../../domain/board/types';
+import type { ScopeInsert } from '../../../domain/board/selectionCommands';
 import type { MetaDialogValue } from '../../../components/Modals/MetaDialog';
 
 type EntityDialog = { kind: 'closed' }
@@ -40,7 +42,9 @@ type UtilityDialog = 'settings' | 'account' | 'hotkeys' | 'help' | null;
 export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
   // Создание выборки показывает её «План» (эталон ноябрьской сборки);
   // сохранение правки выборки сразу переключает на неё.
-  onSelectionCreated?: () => void, onSelectionSaved?: (id: string) => void) {
+  onSelectionCreated?: () => void, onSelectionSaved?: (id: string) => void,
+  // Режим «Задачи» выборки: созданная задача сразу входит в её скоуп.
+  scopeInsert?: ScopeInsert) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [entity, setEntity] = useState<EntityDialog>({ kind: 'closed' });
@@ -88,7 +92,8 @@ export function useBoardDialogs(board: BoardApi, saveTaskDraftOnClose: boolean,
       const trackId = draft.trackId || entity.trackId
         || board.read().tracks.find((track) => !track.archived)?.id || '';
       const task = taskFromDraft(draft, trackId, crypto.randomUUID(), new Date(), t('taskModal.titleNew'));
-      if (!board.execute(taskCommands.create(task), 'createTask')) return;
+      const created: BoardUpdate = taskCommands.create(task);
+      if (!board.execute(scopeInsert ? scopeInsert(created, [task.id]) : created, 'createTask')) return;
       showToast(t('toast.taskCreated', { name: task.title }), { kind: 'created' });
       if (keepOpen) setEntity({ kind: 'editTask', taskId: task.id, fromFocus: false });
       else closeEntity();

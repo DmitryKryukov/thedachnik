@@ -15,11 +15,16 @@ import { CUT_NONE_KEY } from '../../../utils/taskCuts';
 import type { TaskCut } from '../../../types/task';
 import { useTranslation } from '../../../i18n/LangContext';
 import { useToast } from '../../../components/Toast/ToastContext';
+import type { ScopeInsert } from '../../../domain/board/selectionCommands';
+import type { BoardUpdate } from '../../../domain/board/types';
 
-export function useBoardClipboard({ read, execute }: BoardApi) {
+export function useBoardClipboard({ read, execute }: BoardApi, scopeInsert?: ScopeInsert) {
   const [tasks, setTasks] = useState<ITask[]>([]);
   const { t } = useTranslation();
   const { showToast } = useToast();
+  // Вставленные копии в режиме «Задачи» выборки сразу входят в её скоуп.
+  const insert = (update: BoardUpdate, ids: string[]): BoardUpdate =>
+    (scopeInsert ? scopeInsert(update, ids) : update);
   // A clipboard entry is an intentional snapshot, while menu commands obtain
   // the live entity before calling these methods.
   const copyTask = (task: ITask) => { setTasks([cloneTask(task, task.id)]); showToast(t('toast.taskCopied', { name: task.title }), { kind: 'copied' }); };
@@ -30,7 +35,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
   const pasteTask = (target: ITask) => {
     if (!tasks.length) return;
     const copy = { ...cloneTask(tasks[0], crypto.randomUUID()), trackId: target.trackId, archived: undefined };
-    if (execute(taskCommands.insertAfter(target.id, copy), 'pasteTask')) showToast(t('toast.taskPasted', { name: tasks[0].title }), { kind: 'pasted' });
+    if (execute(insert(taskCommands.insertAfter(target.id, copy), [copy.id]), 'pasteTask')) showToast(t('toast.taskPasted', { name: tasks[0].title }), { kind: 'pasted' });
   };
   const trackTasks = (track: ITrack) => read().tasks.filter((task) => task.trackId === track.id && !task.archived);
   const copyTrack = (track: ITrack) => {
@@ -48,7 +53,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
   const pasteTrack = (track: ITrack) => {
     if (!tasks.length) return;
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), trackId: track.id, archived: undefined }));
-    if (execute(taskCommands.add(pasted), 'pasteTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
+    if (execute(insert(taskCommands.add(pasted), pasted.map((task) => task.id)), 'pasteTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Теги: операции «все задачи тега» глобальны — включая задачи в треках,
   // исключённых из разрезов; счётчик тоста показывает полный объём.
@@ -74,7 +79,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     // целевой тег добавляется к прочим тегам копии.
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), archived: undefined,
       tags: mergeTagLists(task.tags ?? [], [tag.name]) }));
-    if (execute(taskCommands.add(pasted), 'pasteTagTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
+    if (execute(insert(taskCommands.add(pasted), pasted.map((task) => task.id)), 'pasteTagTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Типы: операции «все задачи типа» глобальны — включая задачи в треках,
   // исключённых из разрезов; счётчик тоста показывает полный объём.
@@ -100,7 +105,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
     if (!tasks.length) return;
     const pasted = tasks.map((task) => ({ ...cloneTask(task, crypto.randomUUID()), archived: undefined,
       type: type.name }));
-    if (execute(taskCommands.add(pasted), 'pasteTypeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
+    if (execute(insert(taskCommands.add(pasted), pasted.map((task) => task.id)), 'pasteTypeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Исполнители: операции «все задачи исполнителя» глобальны — включая
   // задачи в треках, исключённых из разрезов; счётчик тоста показывает
@@ -131,7 +136,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
       next.assignees = list;
       return next;
     });
-    if (execute(taskCommands.add(pasted), 'pasteAssigneeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
+    if (execute(insert(taskCommands.add(pasted), pasted.map((task) => task.id)), 'pasteAssigneeTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   // Колонки «Без …»: задачи без значения разреза, глобально — включая
   // треки, исключённые из разрезов. Вырезать = положить в буфер и убрать
@@ -164,7 +169,7 @@ export function useBoardClipboard({ read, execute }: BoardApi) {
       if (cut === 'assignee') next.assignees = undefined;
       return next;
     });
-    if (execute(taskCommands.add(pasted), 'pasteNoneTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
+    if (execute(insert(taskCommands.add(pasted), pasted.map((task) => task.id)), 'pasteNoneTasks')) showToast(t('toast.tasksPastedCount'), { kind: 'pasted', count: pasted.length });
   };
   const archiveNoneTasks = (cut: TaskCut) => {
     // Пункт меню показывается только непустой колонке; гонка с опустевшей

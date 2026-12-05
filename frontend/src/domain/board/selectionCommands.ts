@@ -44,6 +44,18 @@ export function addToScope(selectionId: string, taskIds: string | string[], posi
   };
 }
 
+/**
+ * Обёртка «вставка задач с членством в выборке»: выполняет исходное
+ * обновление и тут же кладёт новые задачи в скоуп — обе правки проходят
+ * историю одной undo-точкой (операция откатывается целиком).
+ */
+export function insertIntoScope(update: BoardUpdate, selectionId: string, taskIds: string[]): BoardUpdate {
+  return (board) => addToScope(selectionId, taskIds)(update(board));
+}
+
+/** Обёртка вставки задач в скоуп активной выборки (режим «Задачи»). */
+export type ScopeInsert = (update: BoardUpdate, taskIds: string[]) => BoardUpdate;
+
 /** Удаление задач из выборки. */
 export function removeFromScope(selectionId: string, taskIds: string | string[]): BoardUpdate {
   return (board) => {

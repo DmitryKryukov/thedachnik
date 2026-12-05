@@ -14,6 +14,7 @@ import { typeCommands } from '../../domain/board/typeCommands';
 import { assigneeCommands } from '../../domain/board/assigneeCommands';
 import { matchesCut } from '../../domain/cuts/membership';
 import * as selectionCommands from '../../domain/board/selectionCommands';
+import type { ScopeInsert } from '../../domain/board/selectionCommands';
 import { SELECTION_BACKLOG_KEY, SELECTION_SCOPE_KEY } from '../../domain/cuts/keys';
 import type { TaskPosition } from '../../domain/board/types';
 import { CUT_NONE_KEY } from '../../utils/taskCuts';
@@ -178,17 +179,24 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
     return () => window.clearTimeout(timer);
   }, [selection]);
 
+  // Режим «Задачи» выборки: новые задачи (создание в модалке, дубль,
+  // вставка из буфера) сразу входят в скоуп выборки — одной undo-точкой
+  // вместе с самой операцией. В «Плане» состав правится явно.
+  const scopeInsert: ScopeInsert | undefined = selection && prefs.selectionTab === 'tasks'
+    ? (update, ids) => selectionCommands.insertIntoScope(update, selection.id, ids)
+    : undefined;
+
   const dialogs = useBoardDialogs(board, prefs.saveTaskDraftOnClose,
     // Создание выборки открывает её «План»; правка по «Сохранить» сразу
     // переключает на эту выборку (эталон).
     () => preferences.set('selectionTab', 'scope'),
-    (id) => board.setActiveSelectionId(id));
+    (id) => board.setActiveSelectionId(id), scopeInsert);
   const focus = useTaskFocus();
   const drag = useBoardDrag(board, view, prefs, focus.close, {
     onMove: handleScopeDrop,
     onBubbleDrop: handleBubbleDrop,
-  });
-  const clipboard = useBoardClipboard(board);
+  }, scopeInsert);
+  const clipboard = useBoardClipboard(board, scopeInsert);
   const transfer = useBoardTransfer(board);
   const { uiColor, setUiColor } = useUiColor();
   const { avatarEmotion, setAvatarEmotion } = useAvatarEmotion();
