@@ -1,0 +1,41 @@
+# Задачник в подпапке /thedachnik домена dmitrykryukov.ru.
+# Назначение: (1) скрыть код приложения за фронт-контроллером, (2) отдать
+# ассеты SPA без изменений, (3) выполнить PHP 8.3 через php-cgi-wrap —
+# домен обслуживается PHP 7.4 (нужен блогу), а Laravel 12 требует 8.2+.
+#
+# RewriteBase = путь подпапки. DOCUMENT_ROOT хостинга —
+# /var/www/u1659340/data/www/dmitrykryukov.ru, приложение — в thedachnik/.
+# Файл лежит в репозитории (backend/.htaccess = корень приложения на
+# сервере) и доезжает rsync-ом; серверными спецификами остаются только
+# shebang public/index.php и php-cgi-wrap.
+
+DirectoryIndex public/index.php
+Options -Indexes +ExecCGI
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /thedachnik/
+
+  # Каталог с исходниками Laravel не показываем: без правила mod_dir отвечает
+  # 301 на реальную папку app/ — путь обязан отдаваться обычной 404.
+  RewriteRule ^app(/|$) - [R=404,L]
+
+  # Иконка: HTML ссылается ./favicon.svg от страницы — ловим на любой глубине.
+  RewriteRule (^|/)favicon\.svg$ public/favicon.svg [L]
+
+  # Уже внутри public/ (повторный проход разбора) — не трогаем.
+  RewriteRule ^public/ - [L]
+
+  # Реальный файл public/ (index.html, ассеты SPA) — отдаём напрямую.
+  RewriteCond %{DOCUMENT_ROOT}/thedachnik/public/$1 -f
+  RewriteRule (.*) public/$1 [L]
+
+  # Всё остальное — единая точка входа Laravel (включая /api/* и SPA-фолбэк).
+  RewriteRule .* public/index.php [L]
+</IfModule>
+
+# PHP выполняется как CGI через shebang public/index.php → php-cgi-wrap
+# (PHP 8.3 остаётся локальным для подпапки; общий PHP домена не трогаем).
+<FilesMatch "\.php$">
+  SetHandler cgi-script
+</FilesMatch>

@@ -59,7 +59,8 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
 
 Если SSH/FTP закрыты (рег.ру, ISPmanager), всё то же самое делается через панель:
 
-1. Локально собрать SPA (`npm run build`) и упаковать `backend/` в архив
+1. Локально собрать SPA (`VITE_BASE=/thedachnik/ VITE_API_BASE=/thedachnik/api
+   npm run build`) и упаковать `backend/` в архив
    с исключениями `deploy.sh` (без `vendor/`, `.env`, логов и кэшей), положив
    внутрь `backend/public` (index.html + assets).
 2. «Менеджер файлов» → «Ещё» → «Загрузить» (архив в домашний каталог), затем
@@ -69,8 +70,41 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
    `optimize:clear`, `config:cache`, `route:cache`, `view:cache`
    (CLI PHP 8.3 здесь — `/opt/php/8.3/bin/php`).
 
+### Обновления по SSH на общем хостинге (dmitrykryukov.ru/thedachnik)
+
+Рабочий порядок (то, чем реально пользуемся вместо `deploy.sh` — у него sudo):
+
+```sh
+cd frontend
+VITE_BASE=/thedachnik/ VITE_API_BASE=/thedachnik/api npm run build
+
+rsync -az --delete -e ssh \
+  --exclude 'vendor/' --exclude '.env' --exclude 'database/database*.sqlite*' \
+  --exclude 'storage/logs/' --exclude 'storage/framework/cache/' \
+  --exclude 'storage/framework/sessions/' --exclude 'storage/framework/views/' \
+  --exclude 'bootstrap/cache/' --exclude 'public/hot' --exclude 'php-cgi-wrap' \
+  backend/ u1659340@37.140.192.192:/var/www/u1659340/data/www/dmitrykryukov.ru/thedachnik/
+```
+
+Затем на сервере (пункты «Что важно знать»): восстановить shebang
+`public/index.php`, `chmod 755 public/index.php`, `php artisan migrate --force`,
+`optimize:clear` + `config:cache` + `route:cache` + `view:cache`, проверить
+`curl https://dmitrykryukov.ru/thedachnik/up` → `OK`.
+
+**Сборка только с `VITE_BASE`/`VITE_API_BASE`.** Дефолт `npm run build` — корень
+домена: ассеты и API резолвятся как `/assets/…` и `/api/…` и на подпапке уходят
+в корневой сайт. Хешбасты в `index.html` должны начинаться с `/thedachnik/`.
+
 ## Что важно знать
 
+- **Корневой `.htaccess` приложения — часть репозитория** (`backend/.htaccess`,
+  он же корень приложения на сервере): монтирует подпуть `/thedachnik` на
+  `public/`, отдаёт ассеты, гасит `app/` и запускает PHP через
+  `php-cgi-wrap` (`SetHandler cgi-script`). Раньше файл жил только на сервере,
+  и `rsync --delete` его стирал: запросы уходили в корневой CMS-сайт (его
+  «Страница не найдена» на любой адрес `/thedachnik/…`) и выполнялись общим
+  PHP 7.4 (фатал `str_ends_with`). Теперь файл доезжает вместе с кодом;
+  терять его нельзя.
 - **`public/index.php` обязан быть исполнимым**: `chmod 755 public/index.php`.
   rsync-обновление перезаписывает файл и сбивает бит исполнения — сайт
   отдаёт тот же молчаливый 500 «End of script output before headers», что
