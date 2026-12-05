@@ -395,3 +395,27 @@ test('deep link выборки открывает её «Задачи», чуж�
   await page.waitForFunction((key) => window.location.pathname.startsWith(`/${key}`) && !window.location.pathname.includes('chuzhaja'), board.key);
   assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски: ${page.url()}`);
 });
+
+// Переход «Задачи → План» внутри выборки — смена вкладки, а не выход в
+// «Вся доска»: слаг выборки уходит из адреса (так по спеке адресуется
+// «План»), но выборка остаётся открытой.
+test('вкладка «План» внутри выборки не переключает на «Вся доска»', async (t) => {
+  const page = await setup(t);
+  const board = await serverBoard(page);
+
+  await createSelection(page, 'Спринт планирование');
+  await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
+  await page.waitForFunction(() => window.location.pathname.includes('/sprint-planirovanie'));
+
+  // «План»: адрес канонизируется до доски, но выборка остаётся активной —
+  // переключатель вкладок рендерится только у открытой выборки.
+  await page.locator('.main-header__selection-tabs label:has-text("План")').click();
+  await page.waitForFunction(() => !window.location.pathname.includes('/sprint-planirovanie'));
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски: ${page.url()}`);
+  assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка остаётся открытой');
+
+  // Обратно в «Задачи» — слаг выборки возвращается, выборка открыта.
+  await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
+  await page.waitForFunction(() => window.location.pathname.endsWith('/sprint-planirovanie'));
+  assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка всё ещё открыта');
+});

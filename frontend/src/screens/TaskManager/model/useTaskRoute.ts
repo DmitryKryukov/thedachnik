@@ -97,6 +97,16 @@ export function useTaskRoute(
   // шаг «адрес → состояние», на прочие обновления — «состояние → адрес».
   const appliedUrlRef = useRef<string | null>(null);
 
+  // Навигация «состояние → адрес» ведёт к адресу, порождённому самим
+  // состоянием. Такой адрес не должен переразбираться шагом «адрес →
+  // состояние»: иначе канонизация «Плана» выборки в адрес доски трактуется
+  // как приказ показать «Вся доска», и выборка выключается (тот же эффект
+  // даёт закрытие задачи, открытой из «Плана»).
+  const writeAddress = (path: string, options?: { replace?: boolean }) => {
+    appliedUrlRef.current = path;
+    navigate(path, options);
+  };
+
   const onEditTaskOpened = (task: ITask) => {
     openTaskIdRef.current = task.id;
     const path = taskAddress(activeBoardEntry(), task);
@@ -114,7 +124,7 @@ export function useTaskRoute(
     // Клик внутри приложения — назад по истории; прямой заход — replace на
     // адрес доски/выборки (история не растёт).
     if (state?.taskEntry) navigate(-1);
-    else navigate(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
+    else writeAddress(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
   };
 
   // Сегмент выборки адреса (слаг без ID) → выборка целевой доски.
@@ -242,7 +252,7 @@ export function useTaskRoute(
       const path = task ? taskAddress(activeBoard, task) : null;
       if (path && normalizePath(location.pathname) !== normalizePath(path)) {
         // Replace: запись истории не растёт — закрытие уведёт на список.
-        navigate(path, { replace: true });
+        writeAddress(path, { replace: true });
       }
       return;
     }
@@ -252,16 +262,19 @@ export function useTaskRoute(
 
     if (parsed.kind === 'root') {
       const path = stateAddress(activeBoard);
-      if (path) navigate(path, { replace: true });
+      if (path) writeAddress(path, { replace: true });
       return;
     }
     // Адрес задачи без открытой модалки — транзиент её открытия.
     if (parsed.kind === 'task') return;
 
     // Адрес списка должен совпадать с видимым состоянием: «Задачи» выборки
-    // добавляют слаг выборки, «План» и «Вся доска» убирают его.
+    // добавляют слаг выборки, «План» и «Вся доска» убирают его. Переход
+    // «Задачи → План» внутри выборки только меняет адрес: выборка остаётся
+    // открытой (адрес пишется состоянием и не разбирается как новый deep
+    // link).
     const path = stateAddress(activeBoard);
-    if (path && !canonicalPath(location.pathname, path)) navigate(path);
+    if (path && !canonicalPath(location.pathname, path)) writeAddress(path);
   };
 
   useEffect(() => {

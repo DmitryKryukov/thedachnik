@@ -71,6 +71,12 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
 
 ## Что важно знать
 
+- **`public/index.php` обязан быть исполнимым**: `chmod 755 public/index.php`.
+  rsync-обновление перезаписывает файл и сбивает бит исполнения — сайт
+  отдаёт тот же молчаливый 500 «End of script output before headers», что
+  и при потерянном shebang (artisan работает, лог молчит). Пересборка SPA
+  (`npm run build`) создаёт файл локально без `+x`, поэтому шаг обязателен
+  после каждого обновления вместе с восстановлением shebang.
 - **`public/index.php` на сервере начинается со строки shebang**
   (`#!/.../php-cgi-wrap`): хостинг исполняет index.php как CGI-скрипт через
   собственный враппер `php-cgi-wrap` в корне приложения (кладёт PHP 8.3 и
