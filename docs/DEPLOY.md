@@ -100,6 +100,9 @@ DEPLOY_HOST=user@server ./deploy/deploy.sh
   `BASE_URL` сборки. Поэтому для подпапки собирают так же, как раньше
   (`VITE_BASE=/thedachnik/app/` + `VITE_API_BASE=/thedachnik/api`), и ссылки
   вида `/thedachnik/app/{boardKey}-…/{taskKey}-…` открываются напрямую:
-  Laravel фолбэком отдаёт `index.html` с любого пути, а клиент резолвит
+  Laravel фолбэк отдаёт `index.html` с любого пути, а клиент резолвит
   адрес по постоянным ключам (`docs/ARCHITECTURE.md`, раздел «Deep links»).
+  Канонический адрес SPA — `/thedachnik/app/`. Корень подпапки
+  (`/thedachnik/`) `public/index.php` отдаёт 302 на него: старые закладки
+  продолжают открывать приложение, а API и ассеты редирект не задевает.
 - **Docker** — альтернатива, если привычнее: контейнеры nginx + php-fpm + mysql с тем же `nginx.conf`; приложение контейнеризации не требует.
