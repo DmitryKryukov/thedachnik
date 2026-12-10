@@ -171,9 +171,10 @@ test('server save failure surfaces through saveBoard, recovery unlocks the key',
   assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
 });
 
-test('debounced sync pushes the latest board once', async () => {
+test('серия правок уезжает одним пакетом операций doc.patch', async () => {
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: v5() },
+    { status: 200, body: { revision: 1, ops: [] } },
   ]);
   await loadBoard();
   assert.deepEqual(calls.map((c) => c.method), ['GET']);
@@ -182,27 +183,33 @@ test('debounced sync pushes the latest board once', async () => {
   const second: BoardState = { ...board, tracks: [{ id: 'E', name: 'E' }] };
   saveBoard(second);
   await new Promise((resolve) => setTimeout(resolve, 700));
-  const puts = calls.filter((call) => call.method === 'PUT');
-  assert.equal(puts.length, 1, 'PUT bodies: ' + JSON.stringify(puts.map((call) => call.body)));
-  assert.equal((puts[0].body as Record<string, unknown>).version, 5);
-  assert.equal((puts[0].body as { boards: Array<{ tracks: Array<{ id: string }> }> }).boards[0].tracks[0].id, 'E');
+  const posts = calls.filter((call) => call.method === 'POST');
+  assert.equal(posts.length, 1, 'POST bodies: ' + JSON.stringify(posts.map((call) => call.body)));
+  const ops = (posts[0].body as { ops: Array<Record<string, unknown>> }).ops;
+  assert.ok(ops.length >= 2, 'обе правки в одном пакете: ' + JSON.stringify(ops));
+  assert.equal(posts[0].url.endsWith('/api/board/ops'), true, 'операции уходят операционным API');
 });
 
-test('sync failures are dispatched to onSyncError listeners', async () => {
-  const failures: unknown[] = [];
+// Ошибки сети не теряют правки и не шумят пользователю (офлайн — тихий):
+// очередь переживает сбой и уезжает следующим пакетом.
+test('сетевая ошибка не теряет правки: пакет повторяется и доезжает', async () => {
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: v5() },
-    { status: 500 },
+    new Error('network'),
+    { status: 200, body: { revision: 1, ops: [] } },
   ]);
   const result = await loadBoard();
   assert.equal(result.error, undefined);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  const unsubscribe = onSyncError((error) => failures.push(error));
-  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
+  const board: BoardState = { tasks: [], tracks: [{ id: 'D', name: 'D' }], tags: [], types: [], assignees: [], selections: [] };
+  saveBoard(board);
   await new Promise((resolve) => setTimeout(resolve, 700));
-  unsubscribe();
-  assert.equal(failures.length, 1);
-  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
+  const second: BoardState = { ...board, tracks: [{ id: 'E', name: 'E' }] };
+  saveBoard(second);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const posts = calls.filter((call) => call.method === 'POST');
+  assert.equal(posts.length, 2, 'повтор отправки после сетевой ошибки');
+  const retryOps = (posts[1].body as { ops: Array<Record<string, unknown>> }).ops;
+  assert.ok(retryOps.length >= 1, 'повторная отправка несёт и первую правку: ' + JSON.stringify(retryOps));
 });
 
 test('протухшая CSRF-кука (419) догружается и запрос повторяется', async () => {
@@ -216,31 +223,24 @@ test('протухшая CSRF-кука (419) догружается и запр�
   await loadBoard();
   await new Promise((resolve) => setTimeout(resolve, 20));
   const unsubscribe = onSyncError((error) => failures.push(error));
-  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
+  saveBoard({ tasks: [], tracks: [{ id: 'D', name: 'D' }], tags: [], types: [], assignees: [], selections: [] });
   await new Promise((resolve) => setTimeout(resolve, 700));
   unsubscribe();
-  // GET доски, PUT (419), GET /api/csrf за свежей кукой и повторный PUT.
-  assert.deepEqual(calls.map((call) => call.method), ['GET', 'PUT', 'GET', 'PUT']);
+  // GET доски, POST операций (419), GET /api/csrf за свежей кукой и повтор.
+  assert.deepEqual(calls.map((call) => call.method), ['GET', 'POST', 'GET', 'POST']);
   assert.ok(calls[2].url.endsWith('/api/csrf'));
   assert.equal(failures.length, 0);
 });
 
 // Первый вход нового пользователя: сервер подтверждает пустой реестр, но не
 // ключи — локальная заглушка подтверждением не считается, «не найдено»
-// молчит до выдачи ключей. Эхо PUT с ключами подтверждает документ (AC-006).
-test('пустой сервер не подтверждает заглушку, эхо PUT подтверждает документ', async () => {
+// молчит до выдачи ключей. Принятый сервером пакет операций подтверждает
+// документ (AC-006): вместе с эхом ключи получают созданные строки.
+test('пустой сервер не подтверждает заглушку, принятый пакет операций подтверждает документ', async () => {
   const empty = { version: 5, activeBoardId: '', boards: [] };
-  const withKeys = {
-    version: 5,
-    activeBoardId: 'legacy',
-    boards: [{
-      id: 'legacy', name: 'Задачи', code: 'ZAD', number: 1, key: 'ZAD-1',
-      tracks: [], tasks: [], tags: [], types: [], assignees: [], selections: [],
-    }],
-  };
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: empty },
-    { status: 200, body: withKeys },
+    { status: 200, body: { revision: 1, ops: [] } },
   ]);
   const result = await loadBoard();
   assert.equal(result.serverSynced, false);
@@ -248,12 +248,12 @@ test('пустой сервер не подтверждает заглушку, 
 
   const confirmed: boolean[] = [];
   const unsubscribe = onDocumentConfirmed(() => confirmed.push(isDocumentConfirmed()));
-  saveBoard({ tasks: [], tracks: [], tags: [], types: [], assignees: [], selections: [] });
+  saveBoard({ tasks: [], tracks: [{ id: 'D', name: 'D' }], tags: [], types: [], assignees: [], selections: [] });
   await new Promise((resolve) => setTimeout(resolve, 700));
   unsubscribe();
-  assert.deepEqual(confirmed, [true], 'эхо PUT подтверждает документ ровно один раз');
+  assert.deepEqual(confirmed, [true], 'принятый пакет операций подтверждает документ ровно один раз');
   assert.equal(isDocumentConfirmed(), true);
-  assert.equal(calls.filter((call) => call.method === 'PUT').length, 1);
+  assert.equal(calls.filter((call) => call.method === 'POST').length, 1);
 });
 
 // Ключи deep links: ответ PUT (200 + документ) назначает их только что

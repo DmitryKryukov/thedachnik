@@ -17,6 +17,19 @@ import { seedTypes } from './typeSeed';
 import { seedAssignees } from './assigneeSeed';
 import { ApiError, apiGet, apiPut } from './api';
 import { sessionUserName } from './sessionUser';
+import { applyPatch, diffRegistry, patchIsEmpty, type SyncOp } from './syncOps';
+import {
+  adoptSyncRevision,
+  discardLocalOps,
+  flushSyncOpsKeepalive,
+  noteLocalPatch,
+  onRemoteDocument,
+  onRemoteOps,
+  onSyncAccepted,
+  setLegacySnapshotFlush,
+  startSyncTransport,
+  stopSyncTransport,
+} from './syncTransport';
 
 export const BOARD_STORAGE_KEY = 'dk_board';
 export interface BoardLoadResult {
@@ -72,10 +85,6 @@ export function activeBoardOf(registry: RegistryData): BoardEntry {
   return registry.boards.find((board) => board.id === registry.activeBoardId) ?? registry.boards[0];
 }
 
-const SYNC_DEBOUNCE_MS = 500;
-
-let pendingSyncRegistry: RegistryData | null = null;
-let syncTimer: ReturnType<typeof setTimeout> | null = null;
 const syncErrorListeners = new Set<(error: unknown) => void>();
 
 /** Подписка на ошибки фоновой синхронизации PUT (вызывается с новой ошибкой на каждый сбой). */
@@ -255,6 +264,7 @@ function pushRegistry(registry: RegistryData, keepalive = false): Promise<boolea
       // PUT отвечает 200 с актуальным документом: сервер назначает ключи
       // deep links только что созданным строкам, и клиент обязан их принять.
       applyDocumentKeys(document);
+      if (isPlainTask(document) && typeof document.rev === 'number') adoptSyncRevision(document.rev);
       // Документ подтверждён: все строки известны серверу и имеют ключи —
       // «не найдено» получает право прозвучать (AC-006).
       setDocumentConfirmed(true);
@@ -270,41 +280,82 @@ function pushRegistry(registry: RegistryData, keepalive = false): Promise<boolea
     });
 }
 
-function scheduleSync(registry: RegistryData): void {
-  pendingSyncRegistry = registry;
-  if (syncTimer !== null) clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => {
-    syncTimer = null;
-    const queued = pendingSyncRegistry;
-    pendingSyncRegistry = null;
-    if (queued) void pushRegistry(queued);
-  }, SYNC_DEBOUNCE_MS);
+// Живая синхронизация: каждое локальное изменение реестра — операция
+// doc.patch (полевой дифф), которая транслируется соседним вкладкам и уезжает
+// на сервер операционным API (utils/syncTransport). Replace-контракт
+// (полный PUT) остаётся для импорта/восстановления и для сервера без
+// /api/board/ops — такой сервер уводит транспорт в legacy-режим.
+function commitLocalRegistry(next: RegistryData): void {
+  const prev = currentRegistry;
+  currentRegistry = next;
+  const patch = diffRegistry(prev, next);
+  if (!patchIsEmpty(patch)) noteLocalPatch(patch);
 }
 
-/** Немедленная отправка отложенного снимка (импорт/восстановление). */
+const remoteRegistryListeners = new Set<(registry: RegistryData) => void>();
+
+/**
+ * Подписка на применение чужих операций (вкладка/другое устройство): реестр
+ * изменился синхронно — носитель состояния (useBoard) дотягивает свои
+ * истории досок. Ключи deep links при этом приходят в составе полей опсов.
+ */
+export function onRemoteRegistry(listener: (registry: RegistryData) => void): () => void {
+  remoteRegistryListeners.add(listener);
+  return () => {
+    remoteRegistryListeners.delete(listener);
+  };
+}
+
+/** Чужие операции применены к документу: кэш, слушатели. */
+export function applyRemoteOps(ops: SyncOp[]): void {
+  if (!ops.length) return;
+  let next = currentRegistry;
+  for (const op of ops) next = applyPatch(next, op.patch);
+  currentRegistry = next;
+  const userName = sessionUserName();
+  if (userName) writeRegistryCache(boardCacheKey(userName), next);
+  remoteRegistryListeners.forEach((listener) => listener(next));
+}
+
+/**
+ * Полный документ из синка (журнал операций схлопнут): авторитетен
+ * целиком, кроме личного состояния вида (activeBoardId — «где я смотрю»).
+ */
+export function applyRemoteDocument(document: unknown): void {
+  const decoded = decodeRegistryDocument(document as Record<string, unknown>);
+  if (!decoded.ok || !decoded.registry) return;
+  const next = { ...decoded.registry, activeBoardId: currentRegistry.activeBoardId };
+  currentRegistry = next;
+  const userName = sessionUserName();
+  if (userName) writeRegistryCache(boardCacheKey(userName), next);
+  remoteRegistryListeners.forEach((listener) => listener(next));
+}
+
+// Живая синхронизация: слушатели операций и документов, замыкание на
+// replace-контракт для legacy-серверов (полный снимок тем же дебаунсом).
+onRemoteOps((ops) => applyRemoteOps(ops));
+onRemoteDocument((document) => applyRemoteDocument(document));
+// Сервер принял пакет операций — документ подтверждён (ключи розданы эхом).
+onSyncAccepted(() => setDocumentConfirmed(true));
+setLegacySnapshotFlush((keepalive) => {
+  void pushRegistry(currentRegistry, keepalive ?? false);
+});
+
+/**
+ * Полный снимок немедленно (импорт/восстановление): replace-контракт
+ * перекрывает отложенные операции — локальная очередь выбрасывается, чтобы
+ * старые диффы не накатывались поверх импортированного содержимого.
+ */
 export async function flushBoardSync(): Promise<void> {
-  if (syncTimer !== null) {
-    clearTimeout(syncTimer);
-    syncTimer = null;
-  }
-  const queued = pendingSyncRegistry;
-  pendingSyncRegistry = null;
-  if (queued) await pushRegistry(queued);
+  discardLocalOps();
+  await pushRegistry(currentRegistry);
 }
 
-// Отложенный снимок уходит при закрытии/скрытии вкладки keepalive-запросом:
-// перезагрузка страницы и мгновенное закрытие не теряют последние правки
-// (500ms дебаунса — единственное окно потери).
+// Оставшиеся правки уезжают при закрытии/скрытии вкладки: операции —
+// немедленным flush'ем (keepalive-fetch), legacy-режим — снимком.
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   const flushOnHide = () => {
-    if (syncTimer === null && pendingSyncRegistry === null) return;
-    const queued = pendingSyncRegistry;
-    pendingSyncRegistry = null;
-    if (syncTimer !== null) {
-      clearTimeout(syncTimer);
-      syncTimer = null;
-    }
-    if (queued) void pushRegistry(queued, true);
+    void flushSyncOpsKeepalive();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushOnHide();
@@ -434,6 +485,7 @@ function toResult(registry: RegistryData, error: unknown, migrated: boolean, ser
 let loadState: { user: string | null; promise: Promise<BoardLoadResult> } | null = null;
 
 export function resetBoardLoad(): void {
+  stopSyncTransport();
   loadState = null;
   currentRegistry = emptyRegistry();
   documentKeys = { boards: new Map(), tasks: new Map() };
@@ -443,7 +495,15 @@ export function resetBoardLoad(): void {
 export function loadBoard(): Promise<BoardLoadResult> {
   const user = sessionUserName();
   if (loadState && loadState.user === user) return loadState.promise;
-  loadState = { user, promise: performLoad(user) };
+  loadState = {
+    user,
+    // Живая синхронизация стартует после загрузки документа: поллер и
+    // канал вкладок работают на обогащение (utils/syncTransport).
+    promise: performLoad(user).then((result) => {
+      startSyncTransport();
+      return result;
+    }),
+  };
   return loadState.promise;
 }
 
@@ -479,6 +539,8 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
 
   const decoded = decodeRegistryDocument(serverDocument);
   if (!decoded.ok || !decoded.registry) return failed(scopedKey ?? BOARD_STORAGE_KEY, decoded.issues);
+  // Ревизия документа — отправная точка дельт синка (поллер спрашивает «с неё»).
+  if (typeof serverDocument.rev === 'number') adoptSyncRevision(serverDocument.rev);
 
   // Сервер прислал содержимое (бэкфилл ключей выполняется до ответа, у строк
   // уже есть коды/ключи) — такой документ подтверждён.
@@ -515,32 +577,28 @@ async function performLoad(user: string | null): Promise<BoardLoadResult> {
 export function saveBoard(board: BoardState, recover = false) {
   const userName = sessionUserName();
   let saved: { ok: true } | { ok: false; error: unknown } = { ok: true };
-  currentRegistry = {
+  commitLocalRegistry({
     ...currentRegistry,
     boards: currentRegistry.boards.map((entry) =>
       entry.id === activeBoardOf(currentRegistry).id ? { ...entry, ...board } : entry),
-  };
+  });
   if (userName) {
     const cacheKey = boardCacheKey(userName);
     // Явное восстановление (импорт) снимает защиту битого ключа.
     if (recover) allowStorageWrites(cacheKey);
     saved = writeRegistryCache(cacheKey, currentRegistry);
   }
-  if (saved.ok) {
-    scheduleSync(currentRegistry);
-    if (recover) void flushBoardSync();
-  }
+  if (saved.ok && recover) void flushBoardSync();
   return saved;
 }
 
 /**
  * Правка реестра досок/выборок: применяется к текущему снимку, сразу
- * пишется в кэш и уходит на сервер штатным отложенным снимком.
+ * пишется в кэш и уходит на сервер операцией синхронизации (doc.patch).
  */
 export function mutateRegistry(update: (registry: RegistryData) => RegistryData): RegistryData {
-  currentRegistry = update(currentRegistry);
+  commitLocalRegistry(update(currentRegistry));
   const userName = sessionUserName();
   if (userName) writeRegistryCache(boardCacheKey(userName), currentRegistry);
-  scheduleSync(currentRegistry);
   return currentRegistry;
 }

@@ -132,8 +132,8 @@ export function apiGet(path: string): Promise<unknown> {
   return request('GET', path);
 }
 
-export function apiPost(path: string, body?: unknown): Promise<unknown> {
-  return request('POST', path, body);
+export function apiPost(path: string, body?: unknown, keepalive = false): Promise<unknown> {
+  return request('POST', path, body, keepalive);
 }
 
 export function apiPut(path: string, body: unknown, keepalive = false): Promise<unknown> {

@@ -9,11 +9,13 @@ import {
   mutateRegistry,
   onDocumentConfirmed,
   onDocumentKeys,
+  onRemoteRegistry,
   onRegistryPatched,
   onSyncError,
   saveBoard,
   type BoardLoadResult,
 } from '../../../utils/boardRepository';
+import { getSyncRevision, syncRemoteTouched } from '../../../utils/syncTransport';
 import {
   createBoardEntry,
   DEFAULT_BOARD_ICON,
@@ -116,6 +118,31 @@ export function useBoard() {
     [],
   );
 
+  // Чужие правки (вкладка/другое устройство) приходят операциями синка:
+  // содержимое каждой доски догоняет реестр, а вот undo-истории принадлежат
+  // локальным операциям и сохраняются (undo откатывает только своё).
+  useEffect(
+    () => onRemoteRegistry((next) => {
+      const histories = historiesRef.current;
+      for (const entry of next.boards) {
+        const content = {
+          tracks: entry.tracks, tasks: entry.tasks, tags: entry.tags,
+          types: entry.types, assignees: entry.assignees, selections: entry.selections,
+        };
+        const history = histories.get(entry.id);
+        histories.set(entry.id, history ? { ...history, board: content } : createHistory(content));
+      }
+      for (const id of [...histories.keys()]) {
+        if (!next.boards.some((entry) => entry.id === id)) histories.delete(id);
+      }
+      const current = histories.get(next.activeBoardId) ?? historyRef.current;
+      historyRef.current = current;
+      setHistory(current);
+      setRegistry(next);
+    }),
+    [],
+  );
+
   const persist = useCallback((next: BoardHistory, recover = false) => {
     const saved = saveBoard(next.board, recover);
     setStorageError(saved.ok ? undefined : saved.error);
@@ -127,7 +154,7 @@ export function useBoard() {
 
   const execute = useCallback((update: BoardUpdate, operation: BoardOperation, recover = false): boolean => {
     const current = historyRef.current;
-    const next = commitBoard(current, update, operation);
+    const next = commitBoard(current, update, operation, getSyncRevision());
     if (next === current) {
       if (recover) persist(next, true);
       return false;
@@ -137,13 +164,13 @@ export function useBoard() {
   }, [persist]);
 
   const undo = useCallback(() => {
-    const result = undoBoard(historyRef.current);
+    const result = undoBoard(historyRef.current, syncRemoteTouched);
     if (!result) return null;
     persist(result.history);
     return result.operation;
   }, [persist]);
   const redo = useCallback(() => {
-    const result = redoBoard(historyRef.current);
+    const result = redoBoard(historyRef.current, syncRemoteTouched);
     if (!result) return null;
     persist(result.history);
     return result.operation;
