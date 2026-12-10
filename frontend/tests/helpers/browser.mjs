@@ -85,7 +85,9 @@ export async function beginBackend() {
   // close() не оставлял сирот, сервим в собственной группе процессов
   // (detached) и убиваем группу целиком: одного убитого artisan мало —
   // его `php -S` переживает родителя и висит вечно.
-  const serve = spawn(php, ['artisan', 'serve', '--host=127.0.0.1', `--port=${port}`],
+  // --no-reload обязателен: без него ServeCommand пропускает в дитя только
+  // whitelist окружения и теряет DB_DATABASE — тесты уедут в dev-базу.
+  const serve = spawn(php, ['artisan', 'serve', '--host=127.0.0.1', `--port=${port}`, '--no-reload'],
     { cwd: backendDir, env, stdio: 'ignore', detached: true });
   const backendURL = `http://127.0.0.1:${port}`;
   await waitHealth(backendURL);
