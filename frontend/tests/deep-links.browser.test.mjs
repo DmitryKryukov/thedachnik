@@ -420,6 +420,52 @@ test('вкладка «План» внутри выборки не перекл�
   assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка всё ещё открыта');
 });
 
+// Закрытие модалки задачи — только закрытие: вид под ним не меняется. Задача
+// из «Плана» адресуется через доску (без слага выборки), поэтому возврат по
+// истории после закрытия попадал на адрес доски и переразбирался как deep
+// link «Вся доска» — выборка гасла вместе с открытой панелью скоупа и
+// планированием.
+test('закрытие модалки задачи не гасит выборку: панель скоупа и планирование', async (t) => {
+  const page = await setup(t, { readySelector: '[data-task-id]' });
+  const board = await serverBoard(page);
+
+  await createSelection(page, 'Спринт планирование');
+  // Задача в скоупе: создаётся в режиме «Задачи» — она попадает в скоуп.
+  await page.locator('.main-header__selection-tabs label:has-text("Задачи")').click();
+  await page.locator('[data-track-id="A"]').hover();
+  await page.locator('[data-track-id="A"] .track__add-task').click();
+  const createModal = page.locator('.modal-wrapper--open').filter({ has: page.locator('.task-modal') });
+  await createModal.waitFor();
+  await createModal.locator('.input--title').fill('В скоупе');
+  await createModal.locator('button[type="submit"]').click();
+  await createModal.waitFor({ state: 'detached' });
+  await page.locator('.main-header__selection-tabs label:has-text("План")').click();
+  await page.waitForFunction(() => !window.location.pathname.includes('sprint-planirovanie'));
+
+  // Панель скоупа открыта: клик по задаче в ней открывает модалку задачи.
+  await page.locator('.scope-bubble-rotor button').click();
+  await page.locator('.scope-drawer__list').waitFor();
+  await page.locator('.scope-drawer__task', { hasText: 'В скоупе' }).click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  await page.locator('.modal-wrapper--open .modal__close').click();
+  await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('.modal-wrapper--open'));
+  assert.ok(new URL(page.url()).pathname.startsWith(`/${board.key}-`), `адрес доски на «Плане» после закрытия: ${page.url()}`);
+  assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка остаётся открытой');
+  assert.equal(await page.locator('.scope-drawer__list').count(), 1, 'панель скоупа открыта');
+
+  // Планирование: модалка карточки стека закрывается так же.
+  await page.locator('.scope-drawer__plan').click();
+  await page.locator('[data-scope-planning]').waitFor();
+  await page.locator('.scope-planning__stack li[data-plan-card]:not([data-plan-card="round-end"])').first().click();
+  await page.locator('.modal-wrapper--open .task-modal').waitFor();
+  await page.locator('.modal-wrapper--open .modal__close').click();
+  await page.locator('.modal-wrapper--open').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('.modal-wrapper--open'));
+  assert.equal(await page.locator('[data-scope-planning]').count(), 1, 'планирование открыто');
+  assert.equal(await page.locator('.main-header__selection-tabs').count(), 1, 'выборка всё ещё открыта');
+});
+
 // Удаление задачи (trash) закрывает модалку ровно один раз: закрытие даёт
 // ровно один шаг назад по истории. Двойное закрытие давало второй navigate(-1)
 // — «внезапный» прыжок на лишнюю запись истории без действий пользователя.

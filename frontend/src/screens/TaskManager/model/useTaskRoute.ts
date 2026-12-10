@@ -96,6 +96,12 @@ export function useTaskRoute(
   // Закрытие модалки по Back: адрес уже правильный, состояние его догоняет —
   // писать адрес из состояния в этот момент нельзя.
   const suppressRouteWriteRef = useRef(false);
+  // Адрес, из которого была открыта задача: закрытие модалки возвращает
+  // историю на эту запись (navigate(-1)), и её адрес мог быть порождён
+  // состоянием — «План» выборки живёт по адресу доски. Переразбор такого
+  // адреса как deep link включал «Вся доска» и гасил выборку, а вместе с ней
+  // панель скоупа и планирование при закрытии модалки.
+  const returnToRef = useRef<string | null>(null);
   // Адрес, который роутер уже разобрал: на каждый новый pathname работает
   // шаг «адрес → состояние», на прочие обновления — «состояние → адрес».
   const appliedUrlRef = useRef<string | null>(null);
@@ -115,19 +121,30 @@ export function useTaskRoute(
     const path = taskAddress(activeBoardEntry(), task);
     // Ключ мог ещё не приехать (новая задача до первого сохранения, офлайн):
     // задача открывается без адреса, URL догонит её в applyState.
-    if (path) navigate(path, { state: { taskEntry: true } });
+    if (path) {
+      returnToRef.current = location.pathname;
+      navigate(path, { state: { taskEntry: true } });
+    }
   };
 
   const onEditTaskClosed = () => {
     openTaskIdRef.current = null;
     const parsed = parseDeepLinkPath(location.pathname);
     // Адрес задачи не держался (новая задача без ключа) — закрытие без адреса.
-    if (parsed.kind !== 'task') return;
+    if (parsed.kind !== 'task') {
+      returnToRef.current = null;
+      return;
+    }
     const state = location.state as { taskEntry?: boolean } | null;
     // Клик внутри приложения — назад по истории; прямой заход — replace на
-    // адрес доски/выборки (история не растёт).
+    // адрес доски/выборки (история не растёт). Вид при закрытии не меняется:
+    // возврат по истории «свой» (поверхность задачи — запись, из которой её
+    // открыли), а replace-адрес помечен состоянием через writeAddress.
     if (state?.taskEntry) navigate(-1);
-    else writeAddress(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
+    else {
+      returnToRef.current = null;
+      writeAddress(stateAddress(activeBoardEntry()) ?? '/', { replace: true });
+    }
   };
 
   // Сегмент выборки (идентификатор и слаг) → выборка целевой доски.
@@ -153,8 +170,11 @@ export function useTaskRoute(
   // ложных тостов нет. Возвращаемое значение — «адрес решён»: пока ключ
   // может появиться в ближайшем ответе, резолв откладывается и повторяется
   // после прихода ключей — так /ZAD-1-… нового аккаунта не шлёпается в
-  // «не найдено», а открывает свою же доску.
-  const applyUrl = (pathname: string, parsed: DeepLink): boolean => {
+  // «не найдено», а открывает свою же доску. `preserveView` — адрес порождён
+  // состоянием (возврат на запись, из которой была открыта задача): команда
+  // вида («Вся доска»/«Задачи» выборки) из него не читается, всё остальное
+  // (канонизация, «не найдено», закрытие висящей модалки) работает как обычно.
+  const applyUrl = (pathname: string, parsed: DeepLink, preserveView = false): boolean => {
     const activeBoard = activeBoardEntry();
 
     if (parsed.kind === 'root') {
@@ -195,7 +215,12 @@ export function useTaskRoute(
     // выборки) показывает её «Задачи» — закрытие модалки задачи вернёт на
     // список выборки; адрес доски без выборки уводит в «Вся доска». Задача
     // без слага выборки вид не трогает: она может быть открыта и из «Плана».
-    if (selectionEntry && (board.activeSelectionId !== selectionEntry.id || selection.tab !== 'tasks')) {
+    // Из адреса, порождённого состоянием (preserveView), команда вида не
+    // читается: «План» выборки живёт по адресу доски, и его переразбор
+    // трактовался бы как приказ показать «Вся доска».
+    if (preserveView) {
+      // Вид остаётся за состоянием.
+    } else if (selectionEntry && (board.activeSelectionId !== selectionEntry.id || selection.tab !== 'tasks')) {
       selection.showSelectionTasks(selectionEntry.id);
     } else if (!selectionEntry && board.activeSelectionId && parsed.kind === 'board') {
       selection.showWholeBoard();
@@ -295,6 +320,14 @@ export function useTaskRoute(
     if (board.loading) return;
 
     const parsed = parseDeepLinkPath(pathname);
+    // Возврат на запись, из которой была открыта задача (закрытие модалки по
+    // X/Escape/«Сохранить» зовёт navigate(-1), Back браузера — pop сам): это
+    // «свой» адрес, команда вида из него не читается — закрытие задачи не
+    // гасит выборку, панель скоупа и планирование. Одноразово: следующие
+    // переходы по этому адресу сами решают себя как обычно.
+    const ownReturn = returnToRef.current !== null
+      && normalizePath(pathname) === normalizePath(returnToRef.current);
+    if (ownReturn) returnToRef.current = null;
     // Новый адрес решает сам себя (резолв по ключам и слагам выборок);
     // прочие обновления — состояние догоняет адрес правками replace (ключи
     // из PUT, переименования, смена вида выборки, создание и удаление досок).
@@ -305,7 +338,7 @@ export function useTaskRoute(
       // шагу «состояние → адрес»: на пустом аккаунте у состояния ещё нет
       // адреса (ключи не выданы), а офлайн-кэш продолжает держать адрес
       // за видом, как и прежде.
-      appliedUrlRef.current = applyUrl(pathname, parsed) ? pathname : null;
+      appliedUrlRef.current = applyUrl(pathname, parsed, ownReturn) ? pathname : null;
       if (appliedUrlRef.current === pathname) return;
     }
     applyState(parsed);
