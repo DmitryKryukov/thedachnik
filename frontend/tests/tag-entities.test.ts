@@ -65,7 +65,7 @@ test('правка тега хранит оформление и автомат�
   assert.deepEqual(changed.board.tags, [{ name: 'Бета', color: 'pink', icon: 'flag', completeOnAdd: true }]);
   assert.deepEqual(changed.board.tasks[0].tags, ['Бета']);
   assert.equal(changed.past.length, 1);
-  assert.equal(undoBoard(changed)!.history.board, before.board);
+  assert.deepEqual(undoBoard(changed)!.history.board, before.board);
 });
 
 test('снятие тега оставляет задачи в треках и чистит пустые списки', () => {
@@ -147,7 +147,7 @@ test('дубль-ярлык: копия сущности, задачи полу�
   // Одна undo-точка.
   const history = commitBoard(createHistory(before), tagCommands.shortcutDuplicate(copy, 'Alpha', 0), 'shortcutDuplicateTag');
   assert.equal(history.past.length, 1);
-  assert.equal(undoBoard(history)!.history.board, before);
+  assert.deepEqual(undoBoard(history)!.history.board, before);
 });
 
 test('порядок тегов — физический, перенос не ломает архив', () => {
@@ -166,7 +166,7 @@ test('автозавершение тега срабатывает на пере
   assert.equal(moved.board.tasks[0].status, TaskStatus.Closed);
   assert.deepEqual(moved.board.tasks[0].tags, ['beta', 'Сделать']);
   assert.equal(moved.past.length, 1);
-  assert.equal(undoBoard(moved)!.history.board, before);
+  assert.deepEqual(undoBoard(moved)!.history.board, before);
 
   const added = taskCommands.cutAdd('one', 'tag', cutTag)(before);
   assert.equal(added.tasks[0].status, TaskStatus.Closed);

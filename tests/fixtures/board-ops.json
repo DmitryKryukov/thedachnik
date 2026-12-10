@@ -1,0 +1,171 @@
+{
+  "comment": "Контракт полевых операций синхронизации (doc.patch) — общий источник истины для фронтенда (frontend/tests/sync-ops.test.ts) и бэкенда (backend/tests/SyncOpsTest.php), как таблица транслита tests/fixtures/translit.json. Кейс: before → patch → after (после применения по правилам doc.patch: upserts → deletes → orders; поле LWW, порядки списков — целыми).",
+  "cases": [
+    {
+      "name": "правка поля задачи и порядок списка",
+      "before": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [
+              { "id": "t1", "title": "Первая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] },
+              { "id": "t2", "title": "Вторая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] }
+            ],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": []
+          }
+        ]
+      },
+      "patch": {
+        "upserts": [
+          { "scope": "b1", "kind": "task", "id": "t2", "fields": { "title": "Переименованная", "status": "Closed" } }
+        ],
+        "deletes": [],
+        "orders": [{ "scope": "b1", "list": "tasks", "ids": ["t2", "t1"] }]
+      },
+      "after": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [
+              { "id": "t2", "title": "Переименованная", "trackId": "A", "description": "", "status": "Closed", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] },
+              { "id": "t1", "title": "Первая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] }
+            ],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "создание задачи со всеми полями и членством в выборке",
+      "before": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": [{ "id": "s1", "name": "Спринт", "taskIds": [] }]
+          }
+        ]
+      },
+      "patch": {
+        "upserts": [
+          {
+            "scope": "b1",
+            "kind": "task",
+            "id": "t9",
+            "fields": {
+              "title": "Третья",
+              "trackId": "A",
+              "description": "с описанием",
+              "status": "Open",
+              "createdAt": "2026-02-01T12:00:00.000Z",
+              "priority": "major",
+              "assignees": ["exec-1"],
+              "tags": ["огород"]
+            }
+          }
+        ],
+        "deletes": [],
+        "orders": [
+          { "scope": "b1", "list": "tasks", "ids": ["t9"] },
+          { "scope": "b1", "list": "selectionTaskIds", "id": "s1", "ids": ["t9"] }
+        ]
+      },
+      "after": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [
+              {
+                "id": "t9",
+                "title": "Третья",
+                "trackId": "A",
+                "description": "с описанием",
+                "status": "Open",
+                "createdAt": "2026-02-01T12:00:00.000Z",
+                "priority": "major",
+                "assignees": ["exec-1"],
+                "tags": ["огород"]
+              }
+            ],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": [{ "id": "s1", "name": "Спринт", "taskIds": ["t9"] }]
+          }
+        ]
+      }
+    },
+    {
+      "name": "удаление задачи и мусорного поля хвостом null",
+      "before": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [
+              { "id": "t1", "title": "Первая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [], "comment": "лишнее поле" },
+              { "id": "t2", "title": "Вторая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] }
+            ],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": []
+          }
+        ]
+      },
+      "patch": {
+        "upserts": [
+          { "scope": "b1", "kind": "task", "id": "t1", "fields": { "comment": null } }
+        ],
+        "deletes": [{ "scope": "b1", "kind": "task", "id": "t2" }],
+        "orders": [{ "scope": "b1", "list": "tasks", "ids": ["t1"] }]
+      },
+      "after": {
+        "version": 5,
+        "activeBoardId": "b1",
+        "boards": [
+          {
+            "id": "b1",
+            "name": "Задачи",
+            "tracks": [{ "id": "A", "name": "Огород" }],
+            "tasks": [
+              { "id": "t1", "title": "Первая", "trackId": "A", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "priority": "minor", "assignees": [], "tags": [] }
+            ],
+            "tags": [],
+            "types": [],
+            "assignees": [],
+            "selections": []
+          }
+        ]
+      }
+    }
+  ]
+}

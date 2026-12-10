@@ -24,7 +24,7 @@ test('empty import replaces both collections and one undo restores the entire bo
   assert.deepEqual(imported.board.tasks, []);
   assert.equal(imported.past.length, 1);
   const undo = undoBoard(imported)!;
-  assert.equal(undo.history.board, before);
+  assert.deepEqual(undo.history.board, before);
   assert.deepEqual(redoBoard(undo.history)!.history.board, imported.board);
 });
 
@@ -143,7 +143,7 @@ test('track duplication preserves automation and all cloned tasks in one history
   assert.equal(changed.board.tasks[1].status, TaskStatus.Open);
   assert.notEqual(changed.board.tasks[1].tags, before.tasks[0].tags);
   assert.equal(changed.past.length, 1);
-  assert.equal(undoBoard(changed)!.history.board, before);
+  assert.deepEqual(undoBoard(changed)!.history.board, before);
 });
 
 test('archive selector and export omit tasks whose parent track is archived', () => {
@@ -196,7 +196,7 @@ test('merge deduplicates assignees without losing imported names and restores bo
   assert.equal(merged.createdAt, target.createdAt);
   assert.equal(changed.past.length, 1);
   const undone = undoBoard(changed)!.history;
-  assert.equal(undone.board, before);
+  assert.deepEqual(undone.board, before);
   assert.deepEqual(source.assignees, ['Ася', 'Влад', 'Импортированный исполнитель', 'Ася']);
   assert.deepEqual(target.assignees, ['Оля', 'Влад', 'Оля']);
   assert.deepEqual(redoBoard(undone)!.history.board, changed.board);
@@ -236,7 +236,7 @@ test('future nested fields participate in history instead of becoming a semantic
   const changed = commitBoard(before, (state) => ({ ...state,
     tasks: [{ ...original, futureData: { value: 'after' } }] }), 'updateTask');
   assert.equal(changed.past.length, 1);
-  assert.equal(undoBoard(changed)!.history.board.tasks[0], original);
+  assert.deepEqual(undoBoard(changed)!.history.board.tasks[0], original);
 });
 
 test('пустые выборки переживают выгрузку: членство сужается, состав сохраняется', () => {

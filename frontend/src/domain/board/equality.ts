@@ -7,7 +7,7 @@ import type { BoardState, SelectionData } from './types';
 
 // Persisted entity data consists of primitives, records, arrays and Dates.
 // Compare the full object so a future field cannot become an invisible edit.
-function sameData(a: unknown, b: unknown): boolean {
+export function sameData(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();

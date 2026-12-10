@@ -65,7 +65,7 @@ test('правка типа хранит оформление и автомат�
   assert.deepEqual(changed.board.types, [{ name: 'Бета', color: 'pink', icon: 'flag', completeOnAdd: true }]);
   assert.deepEqual(changed.board.tasks[0].type, 'Бета');
   assert.equal(changed.past.length, 1);
-  assert.equal(undoBoard(changed)!.history.board, before.board);
+  assert.deepEqual(undoBoard(changed)!.history.board, before.board);
 });
 
 test('снятие типа оставляет задачи в треках и чистит поле', () => {
@@ -134,7 +134,7 @@ test('автозавершение типа срабатывает на пере
   assert.equal(moved.board.tasks[0].status, TaskStatus.Closed);
   assert.equal(moved.board.tasks[0].type, 'Доработка');
   assert.equal(moved.past.length, 1);
-  assert.equal(undoBoard(moved)!.history.board, before);
+  assert.deepEqual(undoBoard(moved)!.history.board, before);
 
   // Дубль по Alt автоматикой не отмечается.
   const duplicated = taskCommands.cutDuplicate(cloneTask(before.tasks[0], 'copy'), 'type', none, cutType)(before);

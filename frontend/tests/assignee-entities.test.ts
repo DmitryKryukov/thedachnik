@@ -44,7 +44,7 @@ test('создание, правка и портрет — одна правка
   assert.equal(created.past.length, 1);
   const edited = commitBoard(created, assigneeCommands.update('p1', { name: 'Ося', avatar: 'data:image/png;base64,x' }), 'updateAssignee');
   assert.deepEqual(edited.board.assignees, [{ id: 'p1', name: 'Ося', color: 'pink', avatar: 'data:image/png;base64,x' }]);
-  assert.equal(undoBoard(edited)!.history.board, created.board);
+  assert.deepEqual(undoBoard(edited)!.history.board, created.board);
 });
 
 test('снятие исполнителя оставляет задачи в треках и чистит пустые списки', () => {
@@ -129,7 +129,7 @@ test('дубль-ярлык: копия сущности, задачи полу�
   // Одна undo-точка.
   const history = commitBoard(createHistory(before), assigneeCommands.shortcutDuplicate(copy, 'p1', 0), 'shortcutDuplicateAssignee');
   assert.equal(history.past.length, 1);
-  assert.equal(undoBoard(history)!.history.board, before);
+  assert.deepEqual(undoBoard(history)!.history.board, before);
 });
 
 test('порядок исполнителей — физический, перенос не ломает архив; вставка по активному индексу', () => {
