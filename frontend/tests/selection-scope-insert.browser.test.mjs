@@ -118,3 +118,30 @@ test('в «Плане» создание не даёт членства в ск�
   await page.locator('[data-board-columns] [data-task-id]', { hasText: 'Вне скоупа' }).waitFor();
   assert.equal((await scopeTaskIds(page, 'Скоуп')).length, 0, 'явного членства нет');
 });
+
+test('счётчик колонки в «Задачах» выборки считает скоуп, а не доску', async (t) => {
+  const page = await setup(t, {
+    tracks: [{ id: 'A', name: 'Огород' }, { id: 'B', name: 'Дом' }],
+    tasks: [task('a1'), task('a2'), task('a3'), task('b1', { trackId: 'B' })],
+  });
+  await createSelection(page, 'Скоуп');
+  await openTab(page, 'Задачи');
+  await addTask(page, 'В скоупе');
+
+  // В «Задачах» колонка держит только задачи выборки — счётчик равен им,
+  // а не всем задачам колонки на доске (3 посторонние + одна в скоупе).
+  await page.locator('[data-track-id="A"] [data-task-id]', { hasText: 'В скоупе' }).waitFor();
+  assert.equal(await page.locator('[data-track-id="A"] [data-task-id]').count(), 1, 'в колонке одна задача выборки');
+  assert.equal((await page.locator('[data-track-id="A"] .track-header__count').textContent())?.trim(), '1',
+    'счётчик — задачи выборки, а не доски');
+  assert.equal(await page.locator('[data-track-id="B"] .track-header__count').count(), 0,
+    'вне скоупа задач нет — счётчик скрыт');
+
+  // «План» — вся доска: счётчики снова полные числа колонок.
+  await openTab(page, 'План');
+  await page.locator('[data-track-id="A"] [data-task-id]').first().waitFor();
+  assert.equal((await page.locator('[data-track-id="A"] .track-header__count').textContent())?.trim(), '4',
+    'вне выборки колонка считает все свои задачи');
+  assert.equal((await page.locator('[data-track-id="B"] .track-header__count').textContent())?.trim(), '1',
+    'соседняя колонка считает свои задачи');
+});

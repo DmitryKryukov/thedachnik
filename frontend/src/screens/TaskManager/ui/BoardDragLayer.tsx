@@ -20,7 +20,7 @@ interface Props { state: BoardState; view: BoardView; dragApi: BoardDragApi }
 export function BoardDragLayer({ state, view, dragApi }: Props) {
   const { t } = useTranslation();
   const { tasks, tracks } = state;
-  const { cut, cutSections, cutInstances, cutTotals, tasksByTrack, totalTasksByTrack, emptyMessage } = view;
+  const { cut, cutSections, cutInstances, tasksByTrack, emptyMessage } = view;
   const { mergeGhostRef, mergeLabelRef } = dragApi;
   const { drag, targetTrackId, targetSectionId, mergeTargetId, ghostRef,
     cmdAddSectionId: cmdAddSectionIdRaw } = dragApi.taskDrag;
@@ -288,7 +288,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
           <Track
             track={trackDrag.entity}
             tasks={tasksByTrack.get(trackDrag.entity.id) ?? []}
-            taskCount={totalTasksByTrack.get(trackDrag.entity.id) ?? 0}
+            taskCount={(tasksByTrack.get(trackDrag.entity.id) ?? []).length}
             tags={view.tags} types={view.types} assignees={view.assignees}
             emptyMessage={emptyMessage}
             isDropTarget={false}
@@ -374,7 +374,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
               types={view.types} assignees={view.assignees}
               tracks={view.activeTracks}
               tasks={cutInstances.get(key) ?? []}
-              taskCount={cutTotals.get(key) ?? 0}
+              taskCount={(cutInstances.get(key) ?? []).length}
               emptyMessage={emptyMessage}
               isDropTarget={false}
               draggingTaskId={null}
@@ -449,7 +449,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
               types={view.types} assignees={view.assignees}
               tracks={view.activeTracks}
               tasks={cutInstances.get(key) ?? []}
-              taskCount={cutTotals.get(key) ?? 0}
+              taskCount={(cutInstances.get(key) ?? []).length}
               emptyMessage={emptyMessage}
               isDropTarget={false}
               draggingTaskId={null}
@@ -521,7 +521,7 @@ export function BoardDragLayer({ state, view, dragApi }: Props) {
               types={view.types} assignees={view.assignees}
               tracks={view.activeTracks}
               tasks={cutInstances.get(key) ?? []}
-              taskCount={cutTotals.get(key) ?? 0}
+              taskCount={(cutInstances.get(key) ?? []).length}
               emptyMessage={emptyMessage}
               isDropTarget={false}
               draggingTaskId={null}

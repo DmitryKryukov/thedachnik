@@ -167,7 +167,8 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
                 }}
               />
             ) : <Track key={track.id} track={track}
-              tasks={view.tasksByTrack.get(track.id) ?? []} taskCount={view.totalTasksByTrack.get(track.id) ?? 0}
+              tasks={view.tasksByTrack.get(track.id) ?? []}
+              taskCount={(view.tasksByTrack.get(track.id) ?? []).length}
               tags={view.tags} types={view.types} assignees={view.assignees}
               emptyMessage={view.emptyMessage} isDropTarget={taskDrag.targetTrackId === track.id}
               isDragSource={drag.trackDrag.drag?.entity.id === track.id} draggingTaskId={taskDrag.drag?.task.id ?? null}
@@ -265,7 +266,7 @@ export function BoardColumns({ view, drag, dialogs, clipboard, onToggleStatus, o
               return <TaskSection key={section.key} cut={view.cut} section={section}
                 tracks={view.activeTracks} tags={view.tags} types={view.types} assignees={view.assignees}
                 tag={tag} type={type} assignee={assignee}
-                tasks={view.cutInstances.get(section.key) ?? []} taskCount={view.cutTotals.get(section.key) ?? 0}
+                tasks={view.cutInstances.get(section.key) ?? []} taskCount={(view.cutInstances.get(section.key) ?? []).length}
                 emptyMessage={view.emptyMessage} isDropTarget={taskDrag.targetSectionId === section.key}
                 isDragSource={tag ? drag.tagDrag.drag?.entity.name === tag.name
                   : type ? isTypeDragSource : isAssigneeDragSource}

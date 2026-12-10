@@ -3,7 +3,7 @@ import type { BoardState } from '../../../domain/board/types';
 import type { BoardPreferences } from './useBoardPreferences';
 import { TaskStatus, type ITask } from '../../../types/task';
 import { useTranslation } from '../../../i18n/LangContext';
-import { buildCutInstances, buildCutSections, buildCutTotals } from '../../../utils/taskCuts';
+import { buildCutInstances, buildCutSections } from '../../../utils/taskCuts';
 import { CUT_NONE_KEY } from '../../../domain/cuts/keys';
 import { matchesSearchQuery } from '../../../utils/taskSearch';
 import { activeBoardTasks } from './boardSelectors';
@@ -33,17 +33,10 @@ export function useBoardView(board: BoardState, preferences: BoardPreferences, q
     for (const task of filteredTasks) result.get(task.trackId)?.push(task);
     return result;
   }, [activeTracks, filteredTasks]);
-  const totalTasksByTrack = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const task of activeTasks) result.set(task.trackId, (result.get(task.trackId) ?? 0) + 1);
-    return result;
-  }, [activeTasks]);
   const cutSections = useMemo(() => buildCutSections(cut, board.tracks, t, board.tags, board.types, board.assignees ?? []), [cut, board.tracks, t, board.tags, board.types, board.assignees]);
   const eligible = useMemo(() => new Set(activeTracks.filter((track) => !track.excludedFromCuts).map((track) => track.id)), [activeTracks]);
-  const cutTasks = useMemo(() => activeTasks.filter((task) => eligible.has(task.trackId)), [activeTasks, eligible]);
   const cutFilteredTasks = useMemo(() => filteredTasks.filter((task) => eligible.has(task.trackId)), [filteredTasks, eligible]);
   const cutInstances = useMemo(() => buildCutInstances(cut, cutSections, cutFilteredTasks), [cut, cutSections, cutFilteredTasks]);
-  const cutTotals = useMemo(() => buildCutTotals(cut, cutSections, cutTasks), [cut, cutSections, cutTasks]);
   // Секция «Без …» видима всегда, даже пустая: настройка показа пустых
   // колонок (и временный Cmd-режим) скрывает только содержательные секции.
   // Линии-сепараторы — пустые колонки: скрываются настройкой показа пустых
@@ -69,7 +62,7 @@ export function useBoardView(board: BoardState, preferences: BoardPreferences, q
   return { cut, activeTracks, renderTracks, contentTracks, activeTasks, filteredTasks, tags: board.tags.filter((tag) => !tag.archived),
     types: board.types.filter((type) => !type.archived),
     assignees: (board.assignees ?? []).filter((assignee) => !assignee.archived),
-    tasksByTrack, totalTasksByTrack, cutSections, cutInstances, cutTotals,
+    tasksByTrack, cutSections, cutInstances,
     visibleCutSections, emptyMessage: t(query.trim() ? 'empty.notFound' : 'empty.none') };
 }
 
