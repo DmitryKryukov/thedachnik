@@ -27,6 +27,9 @@ Route::middleware('spa')->group(function () {
 
         Route::get('/board', [BoardController::class, 'show']);
         Route::put('/board', [BoardController::class, 'update']);
+        // Живая синхронизация (doc.patch): дельты и пакеты операций.
+        Route::get('/board/ops', [BoardController::class, 'opsIndex']);
+        Route::post('/board/ops', [BoardController::class, 'opsStore']);
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::delete('/account', [ProfileController::class, 'destroy']);
     });
