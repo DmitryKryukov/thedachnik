@@ -21,3 +21,12 @@ Rezerv.json
 
 # Выгрузки досок (экспорт JSON, содержит рабочие данные) — локально.
 exports/
+
+# Артефакты установки Laravel Boost и личные скиллы агентов:
+# восстанавливаются установщиком/принадлежат разработчику, в git не нужны.
+backend/.agents/
+backend/.claude/
+backend/boost.json
+backend/.mcp.json
+backend/opencode.json
+.opencode/skills/
