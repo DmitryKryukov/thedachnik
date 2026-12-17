@@ -85,28 +85,35 @@
   opacity: 0;
 }
 
-// Кнопка «Добавить задачу» с разделителем видна в колонках постоянно —
-// настройка «Всегда показывать кнопку добавления задач» включена по
-// умолчанию. При выключенной настройке (data-add-buttons="hover") кнопка и
-// разделитель скрыты и появляются/исчезают мгновенно при наведении на
-// колонку и уходе курсора — чистый visibility, без анимаций, затуханий и
-// подъёма снизу. В пустом разрезе (ни одной задачи ни в одной колонке,
-// data-add-tasks="always") кнопки показываются даже при выключенной
-// настройке; разделитель гаснет под курсором на самой кнопке (правило выше
-// — эталонное).
-[data-board-columns][data-add-buttons='hover'] .track__footer-divider,
-[data-board-columns][data-add-buttons='hover'] .track__add-task {
-  visibility: hidden;
+.track__footer {
+  display: contents;
 }
 
-[data-board-columns][data-add-buttons='hover'][data-add-tasks='always'] .track__footer-divider,
-[data-board-columns][data-add-buttons='hover'][data-add-tasks='always'] .track__add-task {
-  visibility: visible;
-}
+[data-board-columns][data-add-buttons='hover']:not([data-add-tasks='always']) {
+  .track:not(:hover):not(:has(.track__add-task:focus-visible)) > .track__footer {
+    visibility: hidden;
+  }
 
-[data-board-columns][data-add-buttons='hover'] .track:hover .track__footer-divider,
-[data-board-columns][data-add-buttons='hover'] .track:hover .track__add-task,
-[data-board-columns][data-add-buttons='hover'] .track:has(.track__add-task:focus-visible) .track__footer-divider,
-[data-board-columns][data-add-buttons='hover'] .track:has(.track__add-task:focus-visible) .track__add-task {
-  visibility: visible;
+  // Высота списка и предел прокрутки не зависят от наведения.
+  // В пустой колонке футер остаётся в потоке и удерживает «Нет задач» на месте.
+  .track:has(> .task-scroller) {
+    --add-task-height: 48px;
+    --footer-height: calc(var(--add-task-height) + 1px);
+
+    > .task-scroller {
+      padding-bottom: var(--footer-height);
+      scroll-padding-bottom: var(--footer-height);
+    }
+
+    > .track__footer {
+      display: block;
+      position: absolute;
+      inset: auto 0 0;
+      background-color: inherit;
+
+      .track__add-task {
+        height: var(--add-task-height);
+      }
+    }
+  }
 }

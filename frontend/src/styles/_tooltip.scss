@@ -33,6 +33,11 @@
   transition: none;
 }
 
+.tooltip--contrast {
+  --background-base: #000;
+  --tooltip-label: #fff;
+}
+
 .tooltip__balloon {
   display: flex;
   align-items: center;

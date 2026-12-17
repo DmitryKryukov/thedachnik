@@ -1,3 +1,4 @@
+@use '../tints';
 @use '../fonts' as *;
 
 .track-menu {
@@ -264,7 +265,7 @@
 // базовом тексте без тинта. Правило идёт после базового .track-menu__item,
 // чтобы перекрыть его color.
 .track-move-menu__item--tinted {
-  color: color-mix(in srgb, var(--track-color, var(--foreground-body)) 26%, var(--foreground-body));
+  @include tints.track-ink(26%);
 
   .track-menu__item-icon {
     color: currentColor;

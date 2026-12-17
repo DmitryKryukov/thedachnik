@@ -4,7 +4,7 @@
   --track-color: var(--background-base);
   background-color: color-mix(
     in srgb,
-    var(--track-color) 10%,
+    var(--track-color) var(--surface-tint, 10%),
     var(--background-base)
   );
   border-radius: 16px;
@@ -20,6 +20,11 @@
   .drag-task-backdrop {
     @extend %drag-card-surface;
     filter: var(--drag-ghost-filter);
+
+    // Копия под курсором и оставшийся в колонке оригинал имеют общий класс.
+    .task--drag-source {
+      opacity: var(--drag-ghost-opacity, 0.4);
+    }
   }
 }
 

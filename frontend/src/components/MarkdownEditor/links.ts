@@ -29,3 +29,11 @@ export function normalizeHref(raw: string): string | null {
 export function isValidHref(url: string): boolean {
   return normalizeHref(url) !== null;
 }
+
+/** Браузер может положить в text/plain подпись, а сам адрес — в text/uri-list. */
+export function pastedHref(data: DataTransfer | null): string | null {
+  if (!data || data.files.length) return null;
+  const urls = data.getData('text/uri-list').split(/\r?\n/).filter((line) => line && !line.startsWith('#'));
+  const value = (urls.length ? urls.join('\n') : data.getData('text/plain')).trim();
+  return isValidHref(value) ? value : null;
+}

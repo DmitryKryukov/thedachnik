@@ -93,6 +93,10 @@ export function addModalLayer(layer: ModalLayer): () => void {
       if (previous?.isConnected && !previous.closest('[inert], [aria-hidden="true"]') &&
           (!topLayer() || contains(topLayer(), previous))) previous.focus({ preventScroll: true });
       else if (topLayer()) focusBoundary(topLayer());
+      // Меню, из которого открыли настройки, могло уже исчезнуть. Снимаем
+      // фокус до следующего события клавиатуры, пока браузер обрабатывает inert.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && layer.root.contains(active) && layer.root.inert) active.blur();
     });
   };
 }

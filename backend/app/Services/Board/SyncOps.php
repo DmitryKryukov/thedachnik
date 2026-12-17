@@ -29,6 +29,7 @@ class SyncOps
         foreach (($patch['orders'] ?? []) as $order) {
             $document = self::applyOrder($document, $order);
         }
+
         return $document;
     }
 
@@ -37,8 +38,8 @@ class SyncOps
      * когда сервер назначил ключи созданным строкам): клиенты-приёмники
      * увидят ключи в составе полей и смогут строить deep links.
      *
-     * @param array<string, mixed> $patch
-     * @param array<string, mixed> $document
+     * @param  array<string, mixed>  $patch
+     * @param  array<string, mixed>  $document
      * @return array<string, mixed>
      */
     public static function enrich(array $patch, array $document): array
@@ -68,11 +69,12 @@ class SyncOps
                 }
             }
         }
+
         return $patch;
     }
 
     /**
-     * @param array<string, mixed> $board
+     * @param  array<string, mixed>  $board
      * @return array<string, mixed>|null
      */
     private static function boardOf(array $document, string $scope): ?array
@@ -82,11 +84,12 @@ class SyncOps
                 return $board;
             }
         }
+
         return null;
     }
 
     /**
-     * @param array<string, mixed> $board
+     * @param  array<string, mixed>  $board
      * @return array<string, mixed>|null
      */
     private static function entityOf(array $board, string $kind, string $id): ?array
@@ -100,11 +103,12 @@ class SyncOps
                 return $entity;
             }
         }
+
         return null;
     }
 
     /**
-     * @param array<string, mixed> $entity
+     * @param  array<string, mixed>  $entity
      * @return array<string, int|string|null>
      */
     private static function keyFields(string $kind, array $entity): array
@@ -119,17 +123,18 @@ class SyncOps
         if ($kind === 'task') {
             return ['key' => $entity['key'] ?? null];
         }
+
         return [];
     }
 
     private static function collection(string $kind): string
     {
-        return $kind === 'board' ? 'boards' : ($kind === 'selection' ? 'selections' : $kind . 's');
+        return $kind === 'board' ? 'boards' : ($kind === 'selection' ? 'selections' : $kind.'s');
     }
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, mixed> $upsert
+     * @param  array<string, mixed>  $document
+     * @param  array<string, mixed>  $upsert
      */
     private static function applyUpsert(array $document, array $upsert): array
     {
@@ -155,6 +160,7 @@ class SyncOps
             if (! $found) {
                 $document['boards'][] = self::mergeFields(['id' => $id], $fields);
             }
+
             return $document;
         }
         foreach ($document['boards'] ?? [] as $index => $board) {
@@ -177,12 +183,13 @@ class SyncOps
             }
             $document['boards'][$index][$collection] = $items;
         }
+
         return $document;
     }
 
     /**
-     * @param array<string, mixed> $entity
-     * @param array<string, mixed> $fields
+     * @param  array<string, mixed>  $entity
+     * @param  array<string, mixed>  $fields
      * @return array<string, mixed>
      */
     private static function mergeFields(array $entity, array $fields): array
@@ -197,12 +204,13 @@ class SyncOps
                 $entity[$field] = $value;
             }
         }
+
         return $entity;
     }
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, mixed> $deleted
+     * @param  array<string, mixed>  $document
+     * @param  array<string, mixed>  $deleted
      */
     private static function applyDelete(array $document, array $deleted): array
     {
@@ -219,6 +227,7 @@ class SyncOps
                     fn (array $board) => (string) ($board['id'] ?? '') !== $id
                 ));
             }
+
             return $document;
         }
         foreach ($document['boards'] ?? [] as $index => $board) {
@@ -231,12 +240,13 @@ class SyncOps
                 fn (array $item) => (string) ($item['id'] ?? $item['name'] ?? '') !== $id
             ));
         }
+
         return $document;
     }
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, mixed> $order
+     * @param  array<string, mixed>  $document
+     * @param  array<string, mixed>  $order
      */
     private static function applyOrder(array $document, array $order): array
     {
@@ -250,6 +260,7 @@ class SyncOps
             if ($list === 'boards') {
                 $document['boards'] = self::reorder($document['boards'] ?? [], $ids);
             }
+
             return $document;
         }
         foreach ($document['boards'] ?? [] as $index => $board) {
@@ -262,16 +273,18 @@ class SyncOps
                         $document['boards'][$index]['selections'][$selectionIndex]['taskIds'] = $ids;
                     }
                 }
+
                 continue;
             }
             $document['boards'][$index][$list] = self::reorder($board[$list] ?? [], $ids);
         }
+
         return $document;
     }
 
     /**
-     * @param array<int, array<string, mixed>> $items
-     * @param array<int, string> $ids
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int, string>  $ids
      * @return array<int, array<string, mixed>>
      */
     private static function reorder(array $items, array $ids): array
@@ -296,6 +309,7 @@ class SyncOps
                 unset($byId[$id]);
             }
         }
+
         return $result;
     }
 }

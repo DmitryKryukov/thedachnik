@@ -7,7 +7,7 @@
 
 .scope-drawer__overlay--planned {opacity:0;pointer-events:none}
 
-.scope-drawer,.scope-drawer__task--inverted {--scope-drawer-bg: var(--foreground-body);--scope-drawer-fg: var(--background-base);--scope-drawer-card: #0d0d0d;--scope-drawer-card-hover: #212121;--scope-drawer-border: #333;--task-tag-bg: #3e3e3e;--task-tag-text: #808080;--empty-state-foreground: rgba(255, 255, 255, 0.14);--scrollbar-thumb: #323232}
+.scope-drawer,.scope-drawer__task--inverted {--scope-drawer-bg: var(--foreground-body);--scope-drawer-fg: var(--background-base);--scope-drawer-card: #0d0d0d;--scope-drawer-card-hover: #212121;--scope-drawer-border: #333;--task-tag-bg: #3e3e3e;--task-tag-text: oklch(86% 0.005 255);--empty-state-foreground: rgba(255, 255, 255, 0.14);--scrollbar-thumb: #323232}
 
 .scope-drawer {--scope-drawer-w: 280px;position:fixed;top:0;right:0;z-index:2;width:var(--scope-drawer-w);height:100vh;display:flex;flex-direction:column;align-items:flex-start;overflow:visible;background-color:var(--scope-drawer-bg);color:var(--scope-drawer-fg);transform:translateX(calc(100% + 41px));transition:transform .4s var(--ease-out-quint),width .5s var(--ease-out-quint),background-color .3s var(--ease-out-quint)}
 
@@ -119,3 +119,15 @@
 // В планировании шапка прозрачна (pointer-events:none), но кнопка «Назад»
 // остаётся кликабельной (эталон ноябрьской сборки).
 .scope-drawer--planning .scope-drawer__close {pointer-events:auto}
+
+// В светлой теме боковая панель инвертирована, а планирование остаётся светлым.
+@mixin inverted-scope-text {
+  .scope-drawer:not(.scope-drawer--planning), .scope-drawer__task--inverted {
+    --foreground-muted: oklch(75% 0.005 255);
+  }
+}
+
+:root[data-theme='light'] { @include inverted-scope-text; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { @include inverted-scope-text; }
+}

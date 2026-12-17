@@ -11,6 +11,7 @@ import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from 'mdast-
 import type { Nodes, Parent, Root, RootContent, BlockContent, Paragraph, ListItem, List, PhrasingContent } from 'mdast';
 import { blockTaskMarkdown, restoreBlockTaskItems } from './markdownCompatibility';
 import type { EditorAction, ToolState } from './editorCommands';
+import { pastedHref } from './links';
 import { EMPTY_TOOLS } from './editorCommands';
 
 export interface SourceEdit { from: number; to: number; insert: string; anchor: number; head: number }
@@ -306,4 +307,24 @@ export function applySourceAction(view: EditorView, action: EditorAction): void 
   const edit = sourceEdit(view.state.doc.toString(), from, to, action);
   view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: EditorSelection.range(edit.anchor, edit.head), scrollIntoView: true, userEvent: 'input' });
   view.focus();
+}
+
+export function pasteSourceLink(event: ClipboardEvent, view: EditorView): boolean {
+  const { main, ranges } = view.state.selection;
+  if (main.empty || ranges.length !== 1) return false;
+  const href = pastedHref(event.clipboardData);
+  if (!href) return false;
+  const { from, to } = main;
+  const label = view.state.sliceDoc(from, to);
+  if (!label.trim() || /[\n\[\]]/.test(label)) return false;
+  const path = pathAt(parse(view.state.doc.toString()), from);
+  if (path.some((node) => ['code', 'inlineCode', 'link', 'linkReference', 'image'].includes(node.type))) return false;
+  const escaped = href.replace(/[<>]/g, encodeURIComponent);
+  const destination = /[()]/.test(escaped) ? `<${escaped}>` : escaped;
+  view.dispatch({
+    changes: { from, to, insert: `[${label}](${destination})` },
+    selection: EditorSelection.range(from + 1, to + 1),
+    userEvent: 'input.paste',
+  });
+  return true;
 }

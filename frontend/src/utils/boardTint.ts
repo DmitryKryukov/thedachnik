@@ -10,8 +10,8 @@ import type { TrackColor } from '../types/track';
 export function boardTriggerVars(color?: TrackColor): CSSProperties {
   if (!color) return {};
   return {
-    '--board-tint-bg': `color-mix(in srgb, var(--track-${color}) 10%, var(--background-base))`,
-    '--board-tint-hover': `color-mix(in srgb, var(--track-${color}) 18%, var(--background-card))`,
+    '--board-tint-bg': `color-mix(in srgb, var(--track-${color}) var(--surface-tint, 10%), var(--background-base))`,
+    '--board-tint-hover': `color-mix(in srgb, var(--track-${color}) var(--surface-tint-hover, 18%), var(--background-card))`,
   } as CSSProperties;
 }
 

@@ -11,6 +11,13 @@ import {
   resetBoardLoad,
   saveBoard,
 } from '../src/utils/boardRepository';
+import {
+  flushSyncOps,
+  getSyncRevision,
+  noteLocalPatch,
+  syncRemoteTouched,
+} from '../src/utils/syncTransport';
+import type { SyncOp, SyncPatch } from '../src/utils/syncOps';
 import type { BoardState } from '../src/domain/board/types';
 import { TaskStatus, type ITask } from '../src/types/task';
 
@@ -174,7 +181,7 @@ test('server save failure surfaces through saveBoard, recovery unlocks the key',
 test('серия правок уезжает одним пакетом операций doc.patch', async () => {
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: v5() },
-    { status: 200, body: { revision: 1, ops: [] } },
+    { status: 200, body: { revision: 1, full: true, document: v5({ tracks: [{ id: 'E', name: 'E' }] }) } },
   ]);
   await loadBoard();
   assert.deepEqual(calls.map((c) => c.method), ['GET']);
@@ -196,7 +203,7 @@ test('сетевая ошибка не теряет правки: пакет п�
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: v5() },
     new Error('network'),
-    { status: 200, body: { revision: 1, ops: [] } },
+    { status: 200, body: { revision: 1, full: true, document: v5({ tracks: [{ id: 'E', name: 'E' }] }) } },
   ]);
   const result = await loadBoard();
   assert.equal(result.error, undefined);
@@ -218,7 +225,7 @@ test('протухшая CSRF-кука (419) догружается и запр�
     { status: 200, body: v5() },
     { status: 419 },
     { status: 204 },
-    { status: 200, body: v5() },
+    { status: 200, body: { revision: 1, full: true, document: v5({ tracks: [{ id: 'D', name: 'D' }] }) } },
   ]);
   await loadBoard();
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -240,7 +247,7 @@ test('пустой сервер не подтверждает заглушку, 
   const empty = { version: 5, activeBoardId: '', boards: [] };
   const { calls } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
     { status: 200, body: empty },
-    { status: 200, body: { revision: 1, ops: [] } },
+    { status: 200, body: { revision: 1, full: true, document: v5({ tracks: [{ id: 'E', name: 'E' }] }) } },
   ]);
   const result = await loadBoard();
   assert.equal(result.serverSynced, false);
@@ -312,4 +319,74 @@ test('поздний ответ PUT применяет только ключи: 
   const board = getRegistry().boards[0];
   assert.equal(board.tasks[0].title, 'Другое имя');
   assert.equal(board.tasks[0].key, 'ZAD-1');
+});
+
+const renamePatch = (name: string): SyncPatch => ({
+  upserts: [{ scope: '', kind: 'board', id: 'legacy', fields: { name } }], deletes: [], orders: [],
+});
+
+const syncDoc = (rev: number, name: string) => Object.assign({}, v5({ name }) as object, { rev });
+const ack = (revision: number, ops: unknown[]) => ({ status: 200, body: { revision, ops } });
+const outboxKey = 'dk_sync_outbox:QA';
+
+test('повреждённый патч и сбой восстановления сохраняют очередь и ревизию до удачного повтора', async () => {
+  const broken = { id: 'bad', patch: { upserts: [], deletes: [], orders: [{ scope: 'legacy', list: 'tasks', ids: {} }] } };
+  const { calls, values } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
+    { status: 200, body: syncDoc(1, 'Начало') },
+    ack(2, [broken]), { status: 200, body: { rev: 2, boards: 'damaged' } },
+    ack(2, [broken]), { status: 200, body: syncDoc(2, 'Восстановлено') },
+  ]);
+  await loadBoard();
+  noteLocalPatch(renamePatch('Отправлено'));
+  await flushSyncOps();
+  assert.equal(getSyncRevision(), 1);
+  assert.ok(values.has(outboxKey));
+  await flushSyncOps();
+  assert.equal(getSyncRevision(), 2);
+  assert.equal(values.has(outboxKey), false);
+  assert.equal(getRegistry().boards[0].name, 'Восстановлено');
+  assert.deepEqual(calls.map((call) => call.method), ['GET', 'POST', 'GET', 'POST', 'GET']);
+  assert.deepEqual(calls[1].body, calls[3].body);
+});
+
+test('ответ POST применяет полную историю и сохраняет локальную правку, сделанную во время запроса', async () => {
+  const { values } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
+    { status: 200, body: syncDoc(4, 'Начало') },
+  ]);
+  await loadBoard();
+  noteLocalPatch(renamePatch('Запрос'));
+  const [echo] = JSON.parse(values.get(outboxKey)!) as SyncOp[];
+  const agent = { id: 'agent', patch: {
+    upserts: [{ scope: 'legacy', kind: 'track', id: 'a', fields: { name: 'Трек' } }], deletes: [], orders: [],
+  } };
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => ({
+    ok: true, status: 200, json: async () => ({ revision: 6, ops: [agent, echo] }),
+  }) });
+  const sending = flushSyncOps();
+  noteLocalPatch(renamePatch('Новая'));
+  await sending;
+  assert.equal(getSyncRevision(), 6);
+  assert.equal(getRegistry().boards[0].name, 'Новая');
+  assert.equal(getRegistry().boards[0].tracks[0].name, 'Трек');
+  assert.equal(syncRemoteTouched({ scope: 'legacy', entity: 'track', id: 'a' }, 4), true);
+  assert.equal(syncRemoteTouched({ scope: '', entity: 'board', id: 'legacy' }, 4), false);
+  assert.equal(JSON.parse(values.get(outboxKey)!).length, 1);
+  resetBoardLoad();
+});
+
+test('при разрыве истории POST принимает снимок и повторно накладывает несохранённые изменения', async () => {
+  const { values } = harness({ [session]: JSON.stringify({ name: 'QA' }) }, [
+    { status: 200, body: syncDoc(1, 'Начало') },
+    { status: 200, body: { revision: 600, full: true, document: v5({ tracks: [{ id: 'a', name: 'Трек' }] }) } },
+  ]);
+  await loadBoard();
+  noteLocalPatch(renamePatch('Запрос'));
+  const sending = flushSyncOps();
+  noteLocalPatch(renamePatch('Новая'));
+  await sending;
+  assert.equal(getSyncRevision(), 600);
+  assert.equal(getRegistry().boards[0].name, 'Новая');
+  assert.equal(getRegistry().boards[0].tracks[0].id, 'a');
+  assert.equal(JSON.parse(values.get(outboxKey)!).length, 1);
+  resetBoardLoad();
 });

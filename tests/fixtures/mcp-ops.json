@@ -1,0 +1,193 @@
+{
+  "comment": "Контракт операций MCP («документ до → вызов инструмента → документ после») — общий источник истины для бэкенда (backend/tests/Feature/McpOpsFixtureTest.php гоняет реальные MCP-инструменты) и фронтенда (frontend/tests/mcp-ops.test.ts применяет доменные команды). Одинаковость семантики проверяется на одних и тех же кейсах. Серверные ключи (code/number/key) и формат дат нормализуются обеими сторонами сравнения.",
+  "cases": [
+    {
+      "name": "task_update: очистка типа и тегов, переименование",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "type": "Баг", "priority": "major", "tags": ["огород"], "assignees": ["asya"] }
+        ],
+        "tags": [{ "name": "огород" }],
+        "types": [{ "name": "Баг" }],
+        "assignees": [{ "id": "asya", "name": "Ася" }],
+        "selections": []
+      },
+      "tool": {
+        "name": "task_update",
+        "arguments": { "board": "b1", "task": "t1", "title": " Проверить полив ", "type": null, "tags": [] }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Проверить полив", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "priority": "major", "tags": [], "assignees": ["asya"] }
+        ],
+        "tags": [{ "name": "огород" }],
+        "types": [{ "name": "Баг" }],
+        "assignees": [{ "id": "asya", "name": "Ася" }],
+        "selections": []
+      }
+    },
+    {
+      "name": "task_merge: слияние задач (названия через /, описания через ———, выборка чистится)",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "assignees": ["asya"] },
+          { "id": "t2", "title": "Закрыть теплицу", "description": "холодной", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr1", "tags": ["лето"] }
+        ],
+        "tags": [{ "name": "лето" }],
+        "types": [],
+        "assignees": [{ "id": "asya", "name": "Ася" }],
+        "selections": [{ "id": "s1", "name": "Спринт", "taskIds": ["t1", "t2"] }]
+      },
+      "tool": {
+        "name": "task_merge",
+        "arguments": { "board": "b1", "source": "t2", "target": "t1" }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Полить грядки / Закрыть теплицу", "description": "тёплой водой\n\n———\n\nхолодной", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "priority": "normal", "tags": ["лето"], "assignees": ["asya"] }
+        ],
+        "tags": [{ "name": "лето" }],
+        "types": [],
+        "assignees": [{ "id": "asya", "name": "Ася" }],
+        "selections": [{ "id": "s1", "name": "Спринт", "taskIds": ["t1"] }]
+      }
+    },
+    {
+      "name": "task_append_description: дописывание блока в конец",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Отчёт", "description": "## Статус", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" }
+        ],
+        "tags": [], "types": [], "assignees": [], "selections": []
+      },
+      "tool": {
+        "name": "task_append_description",
+        "arguments": { "board": "b1", "task": "t1", "text": "- первый пункт" }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Отчёт", "description": "## Статус\n\n- первый пункт", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" }
+        ],
+        "tags": [], "types": [], "assignees": [], "selections": []
+      }
+    },
+    {
+      "name": "column_strip: тег снят со всех задач",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": ["огород"] },
+          { "id": "t2", "title": "Вторая", "description": "", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr1", "tags": ["лето"] }
+        ],
+        "tags": [{ "name": "огород" }, { "name": "лето" }],
+        "types": [], "assignees": [], "selections": []
+      },
+      "tool": {
+        "name": "column_strip",
+        "arguments": { "board": "b1", "cut": "tag", "column": "огород" }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": [] },
+          { "id": "t2", "title": "Вторая", "description": "", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr1", "tags": ["лето"] }
+        ],
+        "tags": [{ "name": "огород" }, { "name": "лето" }],
+        "types": [], "assignees": [], "selections": []
+      }
+    },
+    {
+      "name": "column_archive (тег): архив сущности снимает значение с задач",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": ["лето"] }
+        ],
+        "tags": [{ "name": "лето" }],
+        "types": [], "assignees": [], "selections": []
+      },
+      "tool": {
+        "name": "column_archive",
+        "arguments": { "board": "b1", "cut": "tag", "column": "лето" }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": [] }
+        ],
+        "tags": [{ "name": "лето", "archived": true }],
+        "types": [], "assignees": [], "selections": []
+      }
+    },
+    {
+      "name": "board_delete_archive: архив удаляется целиком, значения с живых задач снимаются",
+      "board": {
+        "tracks": [
+          { "id": "tr1", "name": "Огород" },
+          { "id": "tr2", "name": "Старое", "archived": true }
+        ],
+        "tasks": [
+          { "id": "t1", "title": "Живая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": ["лето"], "assignees": ["asya"] },
+          { "id": "t2", "title": "Архивная", "description": "", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr2" }
+        ],
+        "tags": [{ "name": "лето", "archived": true }],
+        "types": [],
+        "assignees": [{ "id": "asya", "name": "Ася", "archived": true }],
+        "selections": [{ "id": "s1", "name": "Спринт", "taskIds": ["t1", "t2"] }]
+      },
+      "tool": {
+        "name": "board_delete_archive",
+        "arguments": { "board": "b1" }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }],
+        "tasks": [
+          { "id": "t1", "title": "Живая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": [], "assignees": [] }
+        ],
+        "tags": [],
+        "types": [],
+        "assignees": [],
+        "selections": [{ "id": "s1", "name": "Спринт", "taskIds": ["t1"] }]
+      }
+    },
+    {
+      "name": "task_create: сущности тегов создаются, placement в начало секции трека",
+      "board": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }, { "id": "tr2", "name": "Дом" }],
+        "tasks": [
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+          { "id": "b1x", "title": "Домашняя", "description": "", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr2" }
+        ],
+        "tags": [], "types": [], "assignees": [], "selections": []
+      },
+      "tool": {
+        "name": "task_create",
+        "arguments": {
+          "board": "b1",
+          "title": "Новая грядка",
+          "track": "tr1",
+          "tags": ["новый"],
+          "position": "start",
+          "id": "t-new",
+          "created_at": "2026-01-05T00:00:00.000Z"
+        }
+      },
+      "after": {
+        "tracks": [{ "id": "tr1", "name": "Огород" }, { "id": "tr2", "name": "Дом" }],
+        "tasks": [
+          { "id": "t-new", "title": "Новая грядка", "description": "", "status": "Open", "createdAt": "2026-01-05T00:00:00.000Z", "trackId": "tr1", "tags": ["новый"] },
+          { "id": "t1", "title": "Первая", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+          { "id": "b1x", "title": "Домашняя", "description": "", "status": "Open", "createdAt": "2026-01-02T00:00:00.000Z", "trackId": "tr2" }
+        ],
+        "tags": [{ "name": "новый" }],
+        "types": [], "assignees": [], "selections": []
+      }
+    }
+  ]
+}

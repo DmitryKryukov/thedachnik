@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, readStoredBoard } from './helpers/browser.mjs';
+import { createBrowserFixture, readStoredBoard, themeColor } from './helpers/browser.mjs';
 
 const tasks = [
   { id: 't1', title: 'Полить', trackId: 'A', status: 'Open', createdAt: '2026-10-22T00:00:00Z' },
@@ -57,8 +57,8 @@ test('создание трека с дефис-именем даёт линию
   assert.equal(stored.tracks.find((track) => track.id !== 'A').separator, true);
   assert.equal(stored.tracks.find((track) => track.id !== 'A').name, '--');
   // Дизайн линии из макета: 48px колонка без черты; цвет — токен
-  // --separator-line (в светлой теме #F2F2F2).
-  assert.equal(await line(page).evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(242, 242, 242)');
+  // --separator-line.
+  assert.equal(await line(page).evaluate((node) => getComputedStyle(node).backgroundColor), await themeColor(page, '--separator-line'));
   assert.equal(await line(page).evaluate((node) => getComputedStyle(node).width), '48px');
   assert.equal(await line(page).locator('.track__separator-line').count(), 0);
 });

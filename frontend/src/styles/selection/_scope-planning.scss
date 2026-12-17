@@ -21,7 +21,7 @@
 
 .scope-planning__card--dragging {transition:none;pointer-events:none;background-color:var(--scope-drawer-card-hover)}
 
-.scope-planning__card--dragging.scope-planning__card--tinted {background-color:color-mix(in srgb,var(--tint-color) 10%,var(--scope-drawer-card))}
+.scope-planning__card--dragging.scope-planning__card--tinted {background-color:color-mix(in srgb,var(--tint-color) var(--surface-tint, 10%),var(--scope-drawer-card))}
 
 .scope-planning__card--closed .scope-drawer__task-title {text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--accent-danger)}
 
@@ -128,4 +128,16 @@
   70% {transform:scale(.96)}
   88% {transform:scale(1.01)}
   100% {transform:scale(1)}
+}
+
+// Цвет портрета сохраняет насыщенность, имя на светлом фоне требует меньшей светлоты.
+@mixin planning-name-light {
+  .scope-planning__assignee-name {
+    color: oklch(from var(--assignee-color, var(--foreground-muted)) min(l, 0.42) c h);
+  }
+}
+
+:root[data-theme='light'] { @include planning-name-light; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { @include planning-name-light; }
 }

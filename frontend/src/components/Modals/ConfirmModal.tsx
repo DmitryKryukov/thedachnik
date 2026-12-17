@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { Button, type ButtonVariant } from '../Button/Button';
 import { useTranslation } from '../../i18n/LangContext';
 import { useModalFocus } from '../../hooks/useModalFocus';
@@ -8,7 +8,12 @@ interface ConfirmModalProps {
   open: boolean;
   title: string;
   text?: string;
-  confirmLabel?: string;
+  children?: ReactNode;
+  background?: ReactNode;
+  firstFieldRef?: RefObject<HTMLElement>;
+  confirmDisabled?: boolean;
+  confirmLabel?: ReactNode;
+  confirmRef?: RefObject<HTMLButtonElement>;
   // Стиль подтверждающей кнопки — под действие: destructive (danger) или
   // акцентный (primary). По умолчанию danger.
   confirmVariant?: ButtonVariant;
@@ -24,7 +29,12 @@ export function ConfirmModal({
   open,
   title,
   text,
+  children,
+  background,
+  firstFieldRef,
+  confirmDisabled,
   confirmLabel,
+  confirmRef,
   confirmVariant = 'danger',
   onConfirm,
   onCancel,
@@ -32,7 +42,7 @@ export function ConfirmModal({
   const { t } = useTranslation();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useModalFocus({ open, wrapperRef, firstFieldRef: closeRef, onEscape: onCancel });
+  useModalFocus({ open, wrapperRef, firstFieldRef: firstFieldRef ?? closeRef, onEscape: onCancel });
 
   return (
     <div
@@ -40,13 +50,14 @@ export function ConfirmModal({
       tabIndex={-1}
       data-modal-layer
       className={`confirm-modal${open ? ' confirm-modal--open' : ''}`}
-      role="alertdialog"
+      role={children ? 'dialog' : 'alertdialog'}
       aria-modal="true"
       aria-label={title}
       aria-hidden={!open}
     >
       <div className="confirm-modal__overlay" onClick={onCancel} />
       <div className="confirm-modal__dialog">
+        {background}
         <div className="confirm-modal__body">
           <div className="confirm-modal__header">
             <h2 className="confirm-modal__title">{title}</h2>
@@ -55,9 +66,10 @@ export function ConfirmModal({
             </button>
           </div>
           {text && <p className="confirm-modal__text">{text}</p>}
+          {children}
         </div>
         <footer className="confirm-modal__footer">
-          <Button type="button" variant={confirmVariant} onClick={onConfirm}>
+          <Button ref={confirmRef} type="button" variant={confirmVariant} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel ?? t('common.delete')}
           </Button>
         </footer>

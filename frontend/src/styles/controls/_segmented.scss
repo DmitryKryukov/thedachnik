@@ -21,7 +21,7 @@
   z-index: -1;
   pointer-events: none;
   border-radius: 8px;
-  background-color: var(--chip-active);
+  background-color: var(--segment-active-bg, var(--chip-active));
   transition: transform 0.32s var(--ease-out-quint), width 0.32s var(--ease-out-quint), height 0.32s var(--ease-out-quint);
 }
 

@@ -26,6 +26,7 @@ const HIDE_ANIMATION_MS = 250;
 
 interface TooltipProps {
   label: string;
+  contrast?: boolean;
   keys?: ShortcutKey[];
   /** Сторона триггера: 'top' (по умолчанию) или 'bottom' (хвост смотрит вверх). */
   placement?: 'top' | 'bottom';
@@ -56,6 +57,7 @@ function BalloonTail(props: SVGProps<SVGSVGElement>) {
 
 export function Tooltip({
   label,
+  contrast = false,
   keys,
   placement = 'top',
   offsetX = 0,
@@ -182,7 +184,7 @@ export function Tooltip({
             ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
-            className={`tooltip${placement === 'bottom' ? ' tooltip--bottom' : ''}${
+            className={`tooltip${contrast ? ' tooltip--contrast' : ''}${placement === 'bottom' ? ' tooltip--bottom' : ''}${
               visible ? ' tooltip--visible' : ''
             }`}
             style={pos ? { left: pos.left, top: pos.top } : undefined}

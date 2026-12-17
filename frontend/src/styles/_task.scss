@@ -517,7 +517,7 @@
   padding: 10px 10px 10px 12px;
   background-color: color-mix(
     in srgb,
-    var(--track-color) 10%,
+    var(--track-color) var(--surface-tint, 10%),
     var(--background-base)
   );
   border-radius: 16px;

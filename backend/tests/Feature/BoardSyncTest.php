@@ -62,7 +62,7 @@ class BoardSyncTest extends ApiTestCase
         ];
     }
 
-    public function testContractFixturesApplyMirrored(): void
+    public function test_contract_fixtures_apply_mirrored(): void
     {
         $fixturePath = base_path('../tests/fixtures/board-ops.json');
         $this->assertFileExists($fixturePath);
@@ -72,7 +72,7 @@ class BoardSyncTest extends ApiTestCase
             $this->assertSame(
                 json_decode(json_encode($case['after']['boards']), true),
                 json_decode(json_encode($result['boards']), true),
-                'кейс: ' . $case['name'],
+                'кейс: '.$case['name'],
             );
         }
 
@@ -86,7 +86,7 @@ class BoardSyncTest extends ApiTestCase
         }
     }
 
-    public function testOpsApplyAssignKeysAndAdvanceRevision(): void
+    public function test_ops_apply_assign_keys_and_advance_revision(): void
     {
         $this->putJson('/api/board', $this->document())->assertOk();
         // replace-контракт двигает ревизию и схлопывает журнал.
@@ -131,7 +131,7 @@ class BoardSyncTest extends ApiTestCase
         $this->assertSame('A', collect($boards['tasks'])->firstWhere('id', 't1')['trackId']);
     }
 
-    public function testEmptyStringFieldsSurviveAndNullRemoves(): void
+    public function test_empty_string_fields_survive_and_null_removes(): void
     {
         // Пустая строка — легальное значение (описание задачи), null — «поле
         // убрано». Регресс: глобальный ConvertEmptyStringsToNull превращал ''
@@ -161,7 +161,7 @@ class BoardSyncTest extends ApiTestCase
         $this->assertSame('', collect($echoed)->firstWhere('id', 't1')['fields']['description']);
     }
 
-    public function testDeltasByRevisionAndFullOnCollapse(): void
+    public function test_deltas_by_revision_and_full_on_collapse(): void
     {
         $this->putJson('/api/board', $this->document())->assertOk();
 

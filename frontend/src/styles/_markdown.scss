@@ -293,12 +293,12 @@
   }
 
   a {
-    color: var(--accent-primary);
+    color: var(--accent-text, var(--accent-primary));
     // Подчёркивание из макета: полупрозрачный акцент (50%), толщина 6.5% кегля
     // (~1px при 16px), без разрывов на выносных элементах. Смешиваем в самом
     // display-p3 — color-mix в srgb с display-p3-акцентом даёт отрицательные
     // каналы (артефакт), и линия выходит грязно-зелёной, а не чистым акцентом.
-    text-decoration-color: color-mix(in display-p3, var(--accent-primary) 50%, transparent);
+    text-decoration-color: color-mix(in display-p3, var(--accent-text, var(--accent-primary)) 50%, transparent);
     text-decoration-thickness: 6.5%;
     text-decoration-skip-ink: none;
     // У Roboto Flex auto-позиция подчёркивания опускается ниже линий текста —
@@ -332,11 +332,11 @@
   }
 }
 
-// Cmd/Ctrl зажат + наведение на ссылку — подсветка белым: признак того, что
+// Cmd/Ctrl зажат + наведение на ссылку — подсветка контрастным цветом: признак того, что
 // клик откроет ссылку (класс is-cmd вешает MarkdownEditor на <html>).
 :root.is-cmd .md-editor__styled a:hover {
-  color: #fff;
-  text-decoration-color: #fff;
+  color: var(--link-open-color, #fff);
+  text-decoration-color: var(--link-open-color, #fff);
   cursor: pointer;
 }
 

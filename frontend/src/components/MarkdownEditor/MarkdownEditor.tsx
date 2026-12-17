@@ -13,6 +13,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { insertNewlineAndIndent } from '@codemirror/commands';
 import '@mdxeditor/editor/style.css';
+import { pasteSourceLink } from './sourceCommands';
 import { LinkDialog } from './LinkDialog';
 import { isValidHref, normalizeHref } from './links';
 import { EditorUIContext } from './EditorUIContext';
@@ -37,6 +38,7 @@ type ToolIcon = ComponentType<SVGProps<SVGSVGElement>>;
  */
 const plainSourceExtensions: Extension[] = [
   EditorState.languageData.of(() => [{ closeBrackets: { brackets: [] } }]),
+  EditorView.domEventHandlers({ paste: pasteSourceLink }),
   EditorView.updateListener.of(({ view }) => syncSourceTools(view)),
 ];
 

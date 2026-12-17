@@ -55,7 +55,7 @@
   --accentBorder: var(--background-raised);
   --accentSolid: var(--accent-primary);
   --accentSolidHover: var(--accent-primary);
-  --accentText: var(--accent-primary);
+  --accentText: var(--accent-text, var(--accent-primary));
   --accentTextContrast: var(--accent-foreground);
 
   --error-color: var(--accent-danger);
@@ -231,7 +231,7 @@
 }
 
 .md-switch:focus-visible .md-switch__track {
-  outline: 1px solid var(--accent-primary);
+  outline: 1px solid var(--accent-text, var(--accent-primary));
   outline-offset: 1px;
 }
 
@@ -245,12 +245,13 @@
 }
 
 .md-switch[aria-checked='true'] .md-switch__knob {
+  background-color: var(--switch-on-thumb, var(--background-card));
   translate: 14px 0;
 }
 
 // Во включённом состоянии палочка красится акцентом: цвет задаём на кнопке,
 // чтобы иконка (svg) наследовала его через color: inherit.
 .md-switch[aria-checked='true'] {
-  color: var(--accent-primary);
+  color: var(--accent-text, var(--accent-primary));
 }
 

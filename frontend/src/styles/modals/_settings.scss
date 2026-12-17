@@ -1,4 +1,8 @@
+@use 'sass:list';
 @use '../fonts' as *;
+
+$lang-chip-width: 84px;
+$chip-gap: 4px;
 
 .settings-modal {
   gap: 4px;
@@ -46,6 +50,601 @@
   --modal-tail-padding: 16px;
   padding: 16px;
   border-radius: 0 0 28px 28px;
+}
+
+// Остров MCP. Место под отзыв зарезервировано и в покое, чтобы
+// название и статусы не сдвигались при наведении.
+.settings-floor--mcp {
+  --modal-tail-padding: 4px;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+
+  .settings-caption {
+    margin-bottom: -2px;
+
+    &--empty {
+      margin-bottom: 15px;
+    }
+  }
+
+  .settings-row__desc {
+    padding: 10px 4px;
+  }
+}
+
+.mcp-tokens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  .settings-divider {
+    margin-left: 36px;
+  }
+}
+
+.mcp-token,
+.mcp-create {
+  padding: 9px 8px 9px 4px;
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--foreground-body);
+  @include md-weight(500);
+}
+
+.mcp-token {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 28px;
+  column-gap: 4px;
+  align-items: center;
+
+  &__star {
+    display: block;
+    width: 28px;
+    height: 28px;
+    margin-left: -4px;
+    mask: url('/src/components/Icons/IconMcpToken.svg') center no-repeat;
+    background-color: var(--accent-primary);
+    rotate: 5deg;
+    transition: rotate 0.3s var(--ease-out-quint);
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 28px;
+  }
+
+  &__name {
+    overflow: hidden;
+    white-space: nowrap;
+    margin-right: 4px;
+
+    &--fade {
+      mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    }
+  }
+
+  &__status {
+    display: grid;
+    place-items: center;
+    flex: 0 0 20px;
+    height: 20px;
+    translate: 0 -1px;
+    color: var(--foreground-dim);
+    cursor: help;
+
+    &::before {
+      content: '';
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      mask: center no-repeat;
+      rotate: -5deg;
+    }
+
+    &--danger {
+      color: var(--settings-danger);
+
+      &::before {
+        mask-image: url('/src/components/Icons/IconMcpDanger.svg');
+      }
+    }
+
+    &--read::before {
+      mask-image: url('/src/components/Icons/IconMcpReadOnly.svg');
+      rotate: 3deg;
+    }
+
+    &--one::before {
+      mask-image: url('/src/components/Icons/IconMcpOneBoard.svg');
+    }
+
+    &--multiple {
+      flex-basis: auto;
+      min-width: 20px;
+      font-size: 13px;
+      @include md-weight(600);
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+
+  &__meta {
+    grid-column: 2 / -1;
+    color: var(--foreground-dim);
+    font-size: 14px;
+    line-height: 14px;
+    @include md-weight(400);
+    text-wrap: balance;
+    transition: color 0.25s var(--ease-out-quint);
+
+    span {
+      margin-inline: 4px;
+    }
+
+    time:first-child {
+      white-space: nowrap;
+    }
+  }
+
+  &__revoke {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--mcp-danger);
+    cursor: pointer;
+    transition: opacity 0.2s var(--ease-out-quint), color 0.2s var(--ease-out-quint);
+
+    &:hover, &:focus-visible {
+      color: var(--settings-danger);
+    }
+  }
+
+  &:is(:hover, :focus-within) &__meta {
+    color: var(--foreground-body);
+  }
+
+  &:is(:hover, :focus-within) &__star {
+    mask-image: url('/src/components/Icons/IconMcpTokenHover.svg');
+    rotate: -5deg;
+  }
+
+  // На экране без наведения первое касание выбирает строку.
+  @media (hover: hover) {
+    &:not(:hover) &__revoke {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  @media (hover: none) {
+    &:not(:focus-within) &__revoke {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
+.mcp-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-out-quint);
+
+  &::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    mask: url('/src/components/Icons/IconMcpPlus.svg') center no-repeat;
+    background-color: currentColor;
+  }
+
+  &:hover, &:focus-visible {
+    color: var(--accent-text, var(--accent-primary));
+  }
+}
+
+.confirm-modal:has(.token-stage) {
+  height: 100dvh;
+
+  .confirm-modal__close {
+    --foreground-dim: var(--foreground-muted);
+  }
+
+  .confirm-modal__dialog {
+    gap: 16px;
+    max-height: calc(100dvh - 32px);
+  }
+
+  .confirm-modal__body {
+    min-height: 0;
+    gap: 16px;
+  }
+
+  .confirm-modal__header,
+  .confirm-modal__footer {
+    flex-shrink: 0;
+  }
+}
+
+// Два ряда с общей длительностью: один сворачивается до нуля, другой
+// раскрывается до естественной высоты содержимого, в том числе на телефоне.
+.token-stage {
+  margin: -2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+
+  &__form,
+  &__result {
+    display: grid;
+    grid-template-rows: 1fr;
+
+    > * {
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+
+  &__result,
+  &--issued &__form {
+    grid-template-rows: 0fr;
+  }
+
+  // Оба ряда меняют высоту одновременно, когда форма уже размылась.
+  &--issued &__form,
+  &--issued &__result {
+    transition: grid-template-rows 0.44s var(--ease-out-quint) 0.16s;
+  }
+
+  &--issued &__result {
+    grid-template-rows: 1fr;
+  }
+}
+
+.token-submit[aria-hidden="true"] {
+  position: absolute;
+}
+
+// Только уходящий шаг. При повторном открытии форма сразу резкая.
+.token-stage--issued .token-stage__form,
+.token-submit[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+  animation: token-step-out 0.28s var(--ease-out-quint);
+}
+
+@keyframes token-step-out {
+  from { visibility: visible; opacity: 1; filter: blur(0); }
+  36% { opacity: 0.72; filter: blur(2px); }
+  to { visibility: visible; opacity: 0; filter: blur(9px); }
+}
+
+.confirm-modal:not(.confirm-modal--open) .token-stage {
+  visibility: hidden;
+
+  * {
+    transition: none;
+  }
+}
+
+.token-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  // Свет слева, гребень верхней ленты и дальний план. Углы и кнопка
+  // используют исходный акцент. Зелёный по умолчанию меняется вместе с темой.
+  --aurora-left: #0ee9b7;
+  --aurora-center: color-mix(in srgb, var(--accent-primary) 30%, #c4ff78);
+  --aurora-right: #7757ff;
+
+  $palettes: (
+    'gray': (#838588, #d3d5d8, #a8aaae),
+    'pink': (#ff4024, #ff519a, #d4005a),
+    'orange': (#f5374e, #ffac48, #b62273),
+    'yellow': (#ff9528, #fff26d, #ff4451),
+    'cyan': (#13e8a8, #27caff, #009080),
+    'blue': (#612cf8, #42c2ff, #ab34ff),
+    'violet': (#19caff, #df6fff, #293bff),
+    'magenta': (#772bff, #ff75df, #d12def),
+  );
+
+  @each $accent, $stops in $palettes {
+    :root[data-ui-color='#{$accent}'] & {
+      --aurora-left: #{list.nth($stops, 1)};
+      --aurora-center: #{list.nth($stops, 2)};
+      --aurora-right: #{list.nth($stops, 3)};
+    }
+  }
+
+  animation: token-aurora-in 0.56s var(--ease-out-quint) 0.1s backwards;
+
+  // Запасной фон нужен только до первого кадра WebGL и при потере контекста.
+  &:not(:has(canvas[data-ready])) {
+    background:
+      radial-gradient(ellipse 55% 24% at 70% 22%, var(--aurora-center), transparent),
+      radial-gradient(ellipse 64% 36% at 16% 26%, var(--aurora-left), transparent),
+      radial-gradient(ellipse 65% 48% at 86% 61%, var(--aurora-right), transparent),
+      radial-gradient(ellipse 50% 32% at 12% 100%, var(--accent-primary), transparent),
+      #070710;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+
+    &[data-ready] {
+      visibility: visible;
+    }
+  }
+
+  &::after {
+    content: '';
+    mix-blend-mode: overlay;
+    position: absolute;
+    inset: 0;
+    // Оставляем свет между строками токена и подписью. На низких
+    // экранах яркая область сверху сужается вместе с отступом.
+    background:
+      linear-gradient(#02020a8c, #01010768 11%,
+        transparent min(25%, calc(40px + var(--aurora-space))),
+        #03030982 min(35%, calc(64px + var(--aurora-space))),
+        #0202088c 50%, #00000564 59%, #020209a8 69% 74%, transparent),
+      radial-gradient(ellipse 65% 38% at 49% 49%, #03030952, transparent);
+  }
+}
+
+@keyframes token-aurora-in {
+  from { opacity: 0; mask-position: 0 100%; }
+  to { opacity: 1; mask-position: 0 0; }
+
+  0%, 100% {
+    mask-image: linear-gradient(to top, transparent 32%, #000 65%);
+    mask-size: 100% 300%;
+  }
+}
+
+.confirm-modal__dialog:has(.token-aurora) {
+  --aurora-space: clamp(8px, calc(50dvh - 176px), 46px);
+  position: relative;
+  isolation: isolate;
+  // Один контур для готовой композиции. Под холстом нет яркой подложки,
+  // которая могла бы просвечивать сквозь сглаженные пиксели по краю.
+  clip-path: inset(0 round 32px);
+  background-color: #071016;
+  box-shadow: none;
+  transition: background-color 0.3s var(--ease-out-quint) 0.1s;
+
+  .confirm-modal__title {
+    color: white;
+    transition: color 0.3s var(--ease-out-quint) 0.1s;
+  }
+
+  .confirm-modal__close {
+    --foreground-dim: white;
+    --foreground-body: white;
+    background-color: transparent;
+
+    svg {
+      transition: scale 0.2s var(--ease-out-quint);
+    }
+
+    svg path {
+      transition: fill 0.3s var(--ease-out-quint) 0.1s;
+    }
+
+    &:hover svg,
+    &:focus-visible svg {
+      scale: 1.15;
+    }
+  }
+
+  // При переводе фокуса с формы на копирование сохраняем исходный акцент.
+  .button--primary:focus:not(:hover, :focus-visible) {
+    filter: none;
+  }
+}
+
+.token-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--aurora-space) + 4px);
+  padding: calc(var(--aurora-space) + 2px) 6px 4px;
+  text-align: center;
+  color: white;
+
+  &__code {
+    display: block;
+    font-family: 'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: clamp(15px, 4.8vw, 18px);
+    line-height: 28px;
+    @include md-weight(700);
+    word-break: break-all;
+    text-wrap: balance;
+    user-select: all;
+    cursor: text;
+    animation: token-reveal 0.42s var(--ease-out-quint) 0.25s both;
+  }
+
+  p {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    line-height: 17px;
+  }
+
+  p:not([role="alert"]) {
+    animation: token-reveal 0.36s var(--ease-out-quint) 0.33s both;
+  }
+
+  p[role="alert"] {
+    color: color-mix(in srgb, white 80%, var(--accent-danger));
+  }
+}
+
+.token-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: token-reveal 0.32s var(--ease-out-quint) 0.15s both;
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@keyframes token-reveal {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.token-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 2px;
+
+  .form-field__label {
+    color: light-dark(var(--foreground-dim), var(--foreground-muted));
+  }
+
+  > :first-child {
+    margin-top: 2px;
+  }
+
+  > :last-child {
+    margin-bottom: 2px;
+  }
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  .token-form__input {
+    height: 48px;
+    min-width: 0;
+    padding: 12px 14px;
+    text-indent: 0;
+    font-size: 18px;
+    line-height: 24px;
+    @include md-weight(450);
+  }
+
+  .form-field__error {
+    padding: 0 4px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .token-form__chip {
+    position: relative;
+    flex: 1 1 0;
+    height: 40px;
+    padding: 0 2px;
+    font-size: clamp(13px, 4vw, 16px);
+    @include md-weight(500);
+
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--foreground-muted);
+      outline-offset: 1px;
+    }
+  }
+
+  &__permissions {
+    padding: 0 4px;
+  }
+
+  &__danger {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.36s var(--ease-out-quint),
+      opacity 0.28s var(--ease-out-quint),
+      visibility 0s var(--ease-out-quint);
+
+    > div {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    &[aria-hidden="true"] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition-delay: 0s, 0s, 0.36s;
+    }
+  }
+
+  &__switch {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 10px;
+    gap: 12px;
+    cursor: pointer;
+  }
+
+  &__board {
+    display: flex;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  &__name {
+    overflow: hidden;
+
+    &--fade {
+      mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    }
+  }
+
+  &__hint {
+    margin: -4px 0 4px;
+    padding-right: 48px;
+    font-size: 14px;
+    line-height: 19px;
+    color: var(--foreground-muted);
+    text-wrap: pretty;
+
+    @media (max-width: 360px) {
+      padding-right: 0;
+    }
+  }
 }
 
 // Этаж «Специальные возможности»: в макете скругление 24px (у остальных 28px).
@@ -188,7 +787,7 @@
 
     &::after {
       translate: 16.8px 0;
-      background-color: var(--background-base);
+      background-color: var(--switch-on-thumb, var(--background-base));
     }
   }
 }
@@ -210,7 +809,7 @@
 
 .settings-chip-group {
   display: flex;
-  gap: 4px;
+  gap: $chip-gap;
   width: 100%;
 }
 
@@ -239,7 +838,7 @@
 }
 
 .settings-chip--lang {
-  flex: 0 0 84px;
+  flex: 0 0 $lang-chip-width;
 }
 
 .settings-chip--theme {
@@ -304,7 +903,7 @@
   &:focus {
     transition: none;
     background-color: var(--settings-danger);
-    filter: brightness(0.8) contrast(1.2);
+    filter: var(--action-hover-filter, brightness(0.8) contrast(1.2));
   }
 }
 

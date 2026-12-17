@@ -311,6 +311,9 @@ export function applyRemoteOps(ops: SyncOp[]): void {
   if (!ops.length) return;
   let next = currentRegistry;
   for (const op of ops) next = applyPatch(next, op.patch);
+  if (!next.boards.some((board) => board.id === next.activeBoardId)) {
+    next = { ...next, activeBoardId: next.boards[0]?.id ?? '' };
+  }
   currentRegistry = next;
   const userName = sessionUserName();
   if (userName) writeRegistryCache(boardCacheKey(userName), next);
@@ -321,10 +324,14 @@ export function applyRemoteOps(ops: SyncOp[]): void {
  * Полный документ из синка (журнал операций схлопнут): авторитетен
  * целиком, кроме личного состояния вида (activeBoardId — «где я смотрю»).
  */
-export function applyRemoteDocument(document: unknown): void {
+export function applyRemoteDocument(document: unknown, pending: SyncOp[] = []): void {
   const decoded = decodeRegistryDocument(document as Record<string, unknown>);
-  if (!decoded.ok || !decoded.registry) return;
-  const next = { ...decoded.registry, activeBoardId: currentRegistry.activeBoardId };
+  if (!decoded.ok || !decoded.registry) throw new Error('Invalid remote registry');
+  let next = decoded.registry;
+  for (const op of pending) next = applyPatch(next, op.patch);
+  if (next.boards.some((board) => board.id === currentRegistry.activeBoardId)) {
+    next = { ...next, activeBoardId: currentRegistry.activeBoardId };
+  }
   currentRegistry = next;
   const userName = sessionUserName();
   if (userName) writeRegistryCache(boardCacheKey(userName), next);
@@ -334,7 +341,7 @@ export function applyRemoteDocument(document: unknown): void {
 // Живая синхронизация: слушатели операций и документов, замыкание на
 // replace-контракт для legacy-серверов (полный снимок тем же дебаунсом).
 onRemoteOps((ops) => applyRemoteOps(ops));
-onRemoteDocument((document) => applyRemoteDocument(document));
+onRemoteDocument(applyRemoteDocument);
 // Сервер принял пакет операций — документ подтверждён (ключи розданы эхом).
 onSyncAccepted(() => setDocumentConfirmed(true));
 setLegacySnapshotFlush((keepalive) => {

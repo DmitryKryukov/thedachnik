@@ -18,7 +18,7 @@ import { IconCheck, IconCopy, IconLinkOff, IconLinkOpen, IconPencilSmall } from 
 import { isValidHref, normalizeHref } from './links';
 import { EditorUIContext } from './EditorUIContext';
 import { ModalLayerContext } from '../ModalShell/ModalLayerContext';
-import { useToast } from '../Toast/ToastContext';
+import { useCopyFeedback } from '../../hooks/useCopyFeedback';
 import { useTranslation } from '../../i18n/LangContext';
 
 type ActiveLinkDialog = EditLinkDialog | PreviewLinkDialog;
@@ -142,20 +142,9 @@ function LinkPreview({ state }: { state: PreviewLinkDialog }) {
   const { t } = useTranslation();
   const switchToEdit = usePublisher(switchFromPreviewToLinkEdit$);
   const removeLink = usePublisher(removeLink$);
-  const { showToast } = useToast();
   const urlRef = useRef<HTMLAnchorElement>(null);
-  const [copied, setCopied] = useState(false);
-  // Инкремент на каждый клик: меняем `key` кнопки, чтобы CSS-анимация
-  // перезапускалась при повторном нажатии (один и тот же класс `--copied`
-  // не перезапускает анимацию).
-  const [bump, setBump] = useState(0);
-  // Смена «копия → галочка» анимируется только в момент первого перехода
-  // на скопированное состояние (`swapping`). При повторном нажатии (галочка
-  // уже показана) кнопка только подпрыгивает, иконки не меняются.
-  const [swapping, setSwapping] = useState(false);
-  // Случайный угол поворота кнопки на каждый клик.
-  const [bounceRotate, setBounceRotate] = useState(14);
-  const copiedTimer = useRef<number | null>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const { copied, confirmCopy } = useCopyFeedback(copyButton);
   const [overflow, setOverflow] = useState(false);
   const href = normalizeHref(state.url) ?? undefined;
   const external = href?.startsWith('http');
@@ -171,21 +160,7 @@ function LinkPreview({ state }: { state: PreviewLinkDialog }) {
     if (typeof navigator.clipboard?.writeText !== 'function') return;
     navigator.clipboard
       .writeText(href ?? state.url)
-      .then(() => {
-        // Если галочка ещё не показана — анимируем смену «копия → галочка»;
-        // если уже показана — только подпрыгиваем, иконка не меняется.
-        setSwapping(!copied);
-        // Случайный угол поворота: направление случайное, магнитуда 8..18°.
-        const dir = Math.random() < 0.5 ? -1 : 1;
-        setBounceRotate(Math.round(dir * (8 + Math.random() * 10)));
-        setCopied(true);
-        setBump((n) => n + 1);
-        showToast(t('link.copiedToast'), { kind: 'copied' });
-        // Сбрасываем предыдущий таймер, чтобы повторные клики не «отламывали»
-        // анимацию ранним сбросом галочки.
-        if (copiedTimer.current) window.clearTimeout(copiedTimer.current);
-        copiedTimer.current = window.setTimeout(() => setCopied(false), 1000);
-      })
+      .then(confirmCopy)
       .catch(() => {});
   };
 
@@ -222,11 +197,10 @@ function LinkPreview({ state }: { state: PreviewLinkDialog }) {
           <IconPencilSmall />
         </button>
         <button
-          key={bump}
+          ref={copyButton}
           type="button"
-          className={`md-link-balloon__button${copied ? ' md-link-balloon__button--copied' : ''}${swapping ? ' md-link-balloon__button--swapping' : ''}`}
-          style={{ '--bounce-rotate': `${bounceRotate}deg` } as React.CSSProperties}
-          title={t('link.copy')}
+          className={`md-link-balloon__button${copied ? ' md-link-balloon__button--copied' : ''}`}
+          title={t(copied ? 'link.copiedToast' : 'link.copy')}
           aria-label={t('link.copy')}
           onClick={copyUrl}
         >
@@ -294,10 +268,13 @@ function LinkEditForm({ state }: { state: EditLinkDialog }) {
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLFormElement>) => {
     // Shift+Enter — сохранить ссылку (обычный Enter сохраняет нативной
     // отправкой формы).
-    if (event.key === 'Enter' && event.shiftKey) {
-      event.preventDefault();
+    if (event.key === 'Enter') {
+      // События портала всплывают до формы задачи, где Enter блокируется.
       event.stopPropagation();
-      event.currentTarget.requestSubmit();
+      if (event.shiftKey && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        event.currentTarget.requestSubmit();
+      }
       return;
     }
     if (event.key === 'Escape') {
@@ -321,7 +298,6 @@ function LinkEditForm({ state }: { state: EditLinkDialog }) {
           onChange={(event) => { setUrl(event.target.value); setUrlError(''); }}
           autoComplete="off"
           spellCheck={false}
-          autoFocus
         />
         {urlError && <span id={urlErrorId} className="md-editor__error" role="alert">{urlError}</span>}
       </label>
@@ -401,14 +377,27 @@ export function LinkDialog() {
     // Плашка приклеена к ссылке: пересчитываем только на ресайзе. Скролл же
     // гасит плашку — как и остальные всплывающие меню: иначе fixed-плашка
     // «прилипает» к вьюпорту, пока ссылка уезжает вместе со скроллом.
-    const dismissOnScroll = () => publishLinkDialogState({ type: 'inactive' });
+    const dismissOnScroll = (event: Event) => {
+      // При вставке длинного текста поле само прокручивается к каретке.
+      if (event.target instanceof Node && balloonRef.current?.contains(event.target)) return;
+      publishLinkDialogState({ type: 'inactive' });
+    };
     // Расфокус поля описания тоже закрывает плашку. Плашка живёт в портале на
     // body (вне .md-editor), поэтому ловим focusout и оставляем плашку, только
     // если фокус уходит внутрь самого поля или плашки (кнопки и её поля ввода).
     const dismissOnFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Node | null;
       const field = editor?.getRootElement()?.closest<HTMLElement>('.md-editor');
-      if (next && ((field?.contains(next) ?? false) || (rootRef?.current?.contains(next) ?? false))) return;
+      const inside = (node: Node | null) => field?.contains(node) || rootRef?.current?.contains(node);
+      if (inside(next)) return;
+      // При замене превью формой сфокусированная кнопка удаляется раньше,
+      // чем фокус переходит в поле URL. В этот момент relatedTarget пуст.
+      if (!next) {
+        queueMicrotask(() => {
+          if (!inside(document.activeElement)) publishLinkDialogState({ type: 'inactive' });
+        });
+        return;
+      }
       publishLinkDialogState({ type: 'inactive' });
     };
     window.addEventListener('resize', measure);
@@ -420,6 +409,14 @@ export function LinkDialog() {
       document.removeEventListener('focusout', dismissOnFocusOut);
     };
   }, [dialogState, editor, publishLinkDialogState, rootRef]);
+
+  // До первого замера плашка скрыта, поэтому нативный autoFocus не срабатывает.
+  const positioned = position !== null;
+  useLayoutEffect(() => {
+    if (positioned && dialogState.type === 'edit') {
+      balloonRef.current?.querySelector<HTMLInputElement>('input[name="url"]')?.focus({ preventScroll: true });
+    }
+  }, [positioned, dialogState.type]);
 
   // Плагин ждёт компонент, всегда возвращающий JSX.Element: когда диалог
   // неактивен, рисуем пустой фрагмент.

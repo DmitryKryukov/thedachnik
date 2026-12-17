@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBrowserFixture, assigneeSectionKey, readStoredCut } from './helpers/browser.mjs';
+import { createBrowserFixture, assigneeSectionKey, readStoredCut, themeColor } from './helpers/browser.mjs';
 
 const { setup: createPage } = createBrowserFixture({
   motion: true, tracks: [{ id: 'A', name: 'A' }],
@@ -30,15 +30,16 @@ for (const theme of ['light', 'dark']) {
   test(`muted icons/text, immediate hover and smooth exit: ${theme}`, async (t) => {
     const page = await setup(t, { theme });
     const inactive = option(page, 'assignee');
-    assert.equal(await inactive.evaluate((el) => getComputedStyle(el).color), 'rgb(128, 128, 128)');
-    assert.equal(await inactive.locator('svg').evaluate((el) => getComputedStyle(el).color), 'rgb(128, 128, 128)');
-    assert.equal(await option(page, 'track').evaluate((el) => getComputedStyle(el).color), theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)');
+    const muted = await themeColor(page, '--foreground-muted');
+    assert.equal(await inactive.evaluate((el) => getComputedStyle(el).color), muted);
+    assert.equal(await inactive.locator('svg').evaluate((el) => getComputedStyle(el).color), muted);
+    assert.equal(await option(page, 'track').evaluate((el) => getComputedStyle(el).color), await themeColor(page, '--foreground-body'));
     await inactive.hover();
     const hovered = await inactive.evaluate((el) => ({
       color: getComputedStyle(el).backgroundColor, duration: getComputedStyle(el).transitionDuration,
       token: getComputedStyle(el).getPropertyValue('--background-raised').trim(),
     }));
-    assert.equal(hovered.color, theme === 'dark' ? 'rgb(51, 51, 51)' : 'rgb(227, 228, 227)');
+    assert.equal(hovered.color, await themeColor(page, '--background-raised'));
     assert.equal(hovered.duration, '0s');
     await page.mouse.move(0, 0);
     assert.match(await inactive.evaluate((el) => getComputedStyle(el).transitionDuration), /0.3s/);

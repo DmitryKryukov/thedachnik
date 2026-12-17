@@ -1,0 +1,85 @@
+{
+  "comment": "Контракт языка поиска задач («+» — И внутри группы, «|» — ИЛИ между группами, подстрока без учёта регистра) — общий источник истины для фронтенда (frontend/tests/mcp-task-search.test.ts) и бэкенда (backend/tests/Feature/TaskSearchContractTest.php). Ярлыки полей передаются извне (в фикстуре — фиксированный словарь), чтобы обе стороны считали одинаково.",
+  "labels": {
+    "cut.withoutType": "без типа",
+    "priority.minor": "низкий",
+    "priority.normal": "обычный",
+    "priority.major": "высокий"
+  },
+  "cases": [
+    {
+      "name": "пустой запрос — всё подряд",
+      "query": "",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": ["огород"], "assignees": ["asya"] },
+      "assignees": [{ "id": "asya", "name": "Ася" }],
+      "matches": true
+    },
+    {
+      "name": "термин в названии",
+      "query": "грядки",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": true
+    },
+    {
+      "name": "регистр не важен",
+      "query": "ГРЯДКИ",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": true
+    },
+    {
+      "name": "«+» — И внутри группы",
+      "query": "грядки+тёплой",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": true
+    },
+    {
+      "name": "«+» — не все термины группы",
+      "query": "грядки+холодной",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": false
+    },
+    {
+      "name": "«|» — ИЛИ между группами",
+      "query": "отчёты|грядки",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": true
+    },
+    {
+      "name": "поиск по исполнителю — имена сущностей",
+      "query": "Ася",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "assignees": ["asya"] },
+      "assignees": [{ "id": "asya", "name": "Ася" }],
+      "matches": true
+    },
+    {
+      "name": "поиск по тегу",
+      "query": "огород",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "tags": ["огород"] },
+      "matches": true
+    },
+    {
+      "name": "поиск по типу",
+      "query": "баг",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "type": "Баг" },
+      "matches": true
+    },
+    {
+      "name": "ярлык «без типа» для задачи без типа",
+      "query": "без типа",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": true
+    },
+    {
+      "name": "ярлык приоритета",
+      "query": "высокий",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1", "priority": "major" },
+      "matches": true
+    },
+    {
+      "name": "ничего не найдено",
+      "query": "репа",
+      "task": { "id": "t1", "title": "Полить грядки", "description": "тёплой водой", "status": "Open", "createdAt": "2026-01-01T00:00:00.000Z", "trackId": "tr1" },
+      "matches": false
+    }
+  ]
+}

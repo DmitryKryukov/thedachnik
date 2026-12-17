@@ -1,3 +1,4 @@
+@use '../tints';
 @use '../fonts' as *;
 
 .task-type {
@@ -343,7 +344,7 @@
 
 .task-track__option-label,
 .task-track__option-icon {
-  color: color-mix(in srgb, var(--track-color, var(--foreground-body)) 30%, var(--foreground-body));
+  @include tints.track-ink(30%);
 }
 
 .priority-select {
@@ -474,7 +475,7 @@
 
 .assignee-select__trigger:hover .assignee-select__avatar,
 .assignee-select__trigger--open .assignee-select__avatar {
-  filter: brightness(1.2) saturate(1.2);
+  filter: var(--surface-hover-filter, brightness(1.2) saturate(1.2));
 }
 
 // Стопка портретов выбранных исполнителей в триггере. Портреты лежат
@@ -660,7 +661,7 @@
 }
 
 .assignee-select__option:hover .assignee-select__option-avatar {
-  filter: brightness(1.2) saturate(1.2);
+  filter: var(--surface-hover-filter, brightness(1.2) saturate(1.2));
 }
 
 // Загрузчик портрета исполнителя (узлы 540-11267 / 540-15196): превью

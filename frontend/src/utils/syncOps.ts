@@ -244,7 +244,8 @@ function upsertEntity(list: unknown[], id: string, fields: Record<string, unknow
     ? { ...(items[index] as Record<string, unknown>) }
     : ({ id } as Record<string, unknown>);
   applyFields(target, fields);
-  target.id ??= id;
+  // У старых тегов и типов ключом служит имя. При переименовании
+  // не добавляем прежнее имя как постоянный id только на клиенте.
   if (index >= 0) items[index] = target;
   else items.push(target);
   return items;

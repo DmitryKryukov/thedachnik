@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BoardController;
+use App\Http\Controllers\McpTokenController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 // middleware `auth` отвечает 401 исключением, а ответ, построенный из
 // исключения, не проходит через добавление XSRF-TOKEN cookie — и первый же
 // мутирующий запрос получает 419 («ошибка сервера» на фронте). Вместо этого
-// контроллер сам возвращает 401 обычным JSON, и cookie выдаётся всегда.
+// контроллер сам возвращает 401 обычным JSON, а cookie выдаётся всегда.
 Route::middleware('spa')->group(function () {
     Route::get('/csrf', fn () => response()->noContent());
     Route::get('/user', [AuthController::class, 'me']);
@@ -32,5 +33,10 @@ Route::middleware('spa')->group(function () {
         Route::post('/board/ops', [BoardController::class, 'opsStore']);
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::delete('/account', [ProfileController::class, 'destroy']);
+
+        // Персональные токены MCP (секрет возвращается один раз, при создании).
+        Route::get('/mcp-tokens', [McpTokenController::class, 'index']);
+        Route::post('/mcp-tokens', [McpTokenController::class, 'store']);
+        Route::delete('/mcp-tokens/{id}', [McpTokenController::class, 'destroy']);
     });
 });

@@ -1,7 +1,7 @@
 @use '../fonts' as *;
 
 .track--drop {
-  filter: brightness(1.2) saturate(1.2);
+  filter: var(--surface-hover-filter, brightness(1.2) saturate(1.2));
 }
 
 .track--new {
@@ -25,8 +25,8 @@
 
   &:hover,
   &:focus-visible {
-    border-color: var(--accent-primary);
-    color: var(--accent-primary);
+    border-color: var(--accent-text, var(--accent-primary));
+    color: var(--accent-text, var(--accent-primary));
     transition: none;
   }
 }
@@ -53,7 +53,7 @@
 
 .track--new:hover .track__new-icon,
 .track--new:focus-visible .track__new-icon {
-  color: var(--accent-primary);
+  color: var(--accent-text, var(--accent-primary));
 }
 
 .track--new:hover .track__new-label,

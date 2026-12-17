@@ -2,7 +2,7 @@
 
 // Markdown-редактор описания задачи (MDXEditor): визуальный режим и режим
 // исходного Markdown, панель инструментов в нижней части поля.
-.mdxeditor-popup-container {
+.mdxeditor-popup-container.md-editor__root {
   // Контейнер попапов MDXEditor прилетает в <body> с z-index: 2 — ниже
   // модалки (z-index: 3). Из-за этого диалог ссылки нельзя кликнуть:
   // клики перехватывает форма модалки. Поднимаем над модалкой, но оставляем
@@ -53,7 +53,7 @@
   display: block;
   max-width: 236px;
   overflow: hidden;
-  color: var(--accent-primary);
+  color: var(--accent-text, var(--accent-primary));
   font-size: 16px;
   line-height: 20px;
   @include md-weight(500);
@@ -108,7 +108,7 @@
 // Кнопка «открыть» — акцентная: в макете её иконка лаймовая, у остальных —
 // приглушённая. На ховере обе становятся цветом текста.
 .md-link-balloon__button--accent {
-  color: var(--accent-primary);
+  color: var(--accent-text, var(--accent-primary));
 }
 
 // Микроанимация «скопировать ссылку»: кнопка подпрыгивает вверх с лёгким
@@ -144,46 +144,14 @@
   transform: rotate(-60deg) scale(0.4);
 }
 
-// Статичное «скопировано»: галочка показана, копия спрятана. Задано здесь,
-// а не только в конце swap-анимации, чтобы при повторном нажатии (галочка
-// уже видна) кнопка подпрыгивала, не возвращаясь на мгновение к «копии».
-.md-link-balloon__button--copied {
-  animation: md-link-copy-bounce 0.4s var(--ease-out-quint);
-}
-
+// Кнопка остаётся на месте в DOM. Повторный клик перезапускает
+// прыжок в useCopyFeedback, но не анимацию смены иконки.
 .md-link-balloon__button--copied .md-link-balloon__copy-icon-copy {
-  opacity: 0;
-  transform: rotate(-70deg) scale(0.5);
-}
-
-.md-link-balloon__button--copied .md-link-balloon__copy-icon-check {
-  opacity: 1;
-  transform: rotate(0deg) scale(1);
-}
-
-// Смена «копия → галочка» анимируется только при первом переходе в копированное
-// состояние (`--swapping`). При повторном клике класс отсутствует, иконки
-// остаются в статичном скопированном виде выше.
-.md-link-balloon__button--swapping .md-link-balloon__copy-icon-copy {
   animation: md-link-copy-out 0.4s var(--ease-out-quint) forwards;
 }
 
-.md-link-balloon__button--swapping .md-link-balloon__copy-icon-check {
+.md-link-balloon__button--copied .md-link-balloon__copy-icon-check {
   animation: md-link-check-in 0.4s var(--ease-out-quint) forwards;
-}
-
-// Прыжок кнопки: вверх (пик ~50%) со случайным поворотом, затем мягко на место.
-// Угол поворота задаётся на лету через `--bounce-rotate` (из React).
-@keyframes md-link-copy-bounce {
-  0% {
-    transform: translateY(0) rotate(0deg) scale(1);
-  }
-  50% {
-    transform: translateY(-13px) rotate(var(--bounce-rotate, 14deg)) scale(1.06);
-  }
-  100% {
-    transform: translateY(0) rotate(0deg) scale(1);
-  }
 }
 
 // «Копировать» держится до пика, затем улетает с поворотом в другую сторону.
@@ -277,7 +245,7 @@
 
   &:hover {
     transition: none;
-    filter: brightness(0.8) contrast(1.2);
+    filter: var(--action-hover-filter, brightness(0.8) contrast(1.2));
   }
 }
 
@@ -296,7 +264,7 @@
 
   &:hover {
     transition: none;
-    filter: brightness(0.8) contrast(1.2);
+    filter: var(--action-hover-filter, brightness(0.8) contrast(1.2));
   }
 }
 

@@ -1,90 +1,152 @@
 :root {
   color-scheme: light;
 
-  --background-body: #f2f2f2;
-  --background-base: #fff;
-  --background-card: #ededed;
-  --background-ghost: #f2f2f2;
-  --background-raised: #e3e4e3;
-  --dropdown-accent: #e5e5e5;
-  --chip-hover: #e3e4e3;
-  --chip-active: #d7d8d7;
-  --scrollbar-thumb: #323232;
-  // Тонкий скроллбар markdown-редактора (из макета: ползунок #595959, pill).
-  --editor-scrollbar-thumb: #595959;
-  --foreground-body: #000;
-  --foreground-muted: #808080;
-  --foreground-dim: #808080;
-  --track-placeholder: #d7d8d7;
-  --track-placeholder-hover: #c9cac9;
-  // Линия-сепаратор: цвет черты в обеих темах. В светлой — #F2F2F2 из макета
-  // (подложка колонки = фону ленты), в тёмной — чёрная колонка.
-  --separator-line: #f2f2f2;
-  --separator-line-hover: #e3e4e3;
-  --separator-dot: #3e3e3e;
-  --separator-dot-hover: #808080;
-  --foreground-inverted: #fff;
-  // Чернила на акцентных поверхностях (кнопки в цвет интерфейса, кейкап-баджи
-  // на них): константный тёмный в обеих темах — как --foreground-inverted
-  // тёмной темы. На ярких акцентах палитры интерфейса белые надписи не читаются.
-  --accent-foreground: #000;
-  --accent-primary: #00a31b;
-  --accent-primary: color(display-p3 0 0.64 0.1067);
-  --accent-danger: #ff7033;
-  --accent-danger: color(display-p3 1 0.44 0.2);
-  --modal-overlay: #000000cc;
-  // Чип тэга: в светлой теме тёмный с светлым текстом, в тёмной — белый
-  // с тёмным (инверсия по темам, значения из макета Task After).
-  --tag-bg: #3e3e3e;
-  --tag-text: #808080;
-  // Тэги на карточке задачи: в светлой теме светлый чип с тёмно-серым
-  // текстом, в тёмной (dark-vars) — приглушённый тёмный чип.
-  --task-tag-bg: #e3e4e3;
-  --task-tag-text: #404040;
-  --checkbox-base: #e3e4e3;
-  --checkbox-base-hover: #d7d8d7;
-  --checkbox-base-press: #c9cac9;
-  --checkbox-mark: #0b0b0b;
-  --checkbox-checked: #00a31b;
-  --checkbox-checked: color(display-p3 0 0.64 0.1067);
-  --checkbox-checked-hover: #dbfe80;
-  --checkbox-checked-press: #e1fe94;
-  --drag-ghost-filter: brightness(1.15) saturate(1.2);
-  --icon-muted: #808080;
-  // Плашка ссылки в markdown-редакторе: адаптивна под тему (в тёмной — #404040
-  // из макета Link Editor, в светлой — поверхности попапов проекта).
+  --background-body: oklch(97% 0.005 255);
+  --background-base: oklch(100% 0 255);
+  --background-card: oklch(93% 0.005 255);
+  --background-ghost: oklch(95% 0.005 255);
+  --background-raised: oklch(90% 0.005 255);
+  --dropdown-accent: oklch(86% 0.005 255);
+  --chip-hover: oklch(88% 0.005 255);
+  --chip-active: oklch(86% 0.005 255);
+  --scrollbar-thumb: oklch(57% 0.005 255);
+  --editor-scrollbar-thumb: oklch(49% 0.005 255);
+  --foreground-body: oklch(19% 0.005 255);
+  --foreground-muted: oklch(49% 0.005 255);
+  --foreground-dim: oklch(44% 0.005 255);
+  --track-placeholder: oklch(62% 0.005 255);
+  --track-placeholder-hover: oklch(49% 0.005 255);
+  --separator-line: oklch(97% 0.005 255);
+  --separator-line-hover: oklch(86% 0.005 255);
+  --separator-dot: oklch(19% 0.005 255);
+  --separator-dot-hover: oklch(49% 0.005 255);
+  --foreground-inverted: oklch(100% 0 255);
+
+  --accent-foreground: oklch(12% 0.005 255);
+  --accent-primary: var(--ui-green);
+  --accent-danger: oklch(51% 0.28 28);
+  --modal-overlay: oklch(15% 0.006 255 / 44%);
+
+  --tag-bg: oklch(29% 0.005 255);
+  --tag-text: oklch(96% 0.005 255);
+  --task-tag-bg: oklch(92% 0.005 255);
+  --task-tag-text: oklch(38% 0.005 255);
+
+  --checkbox-base: oklch(81% 0.005 255);
+  --checkbox-base-hover: oklch(73% 0.005 255);
+  --checkbox-base-press: oklch(65% 0.005 255);
+  --checkbox-mark: oklch(12% 0.005 255);
+  --checkbox-checked: var(--ui-green);
+  --checkbox-checked-hover: var(--ui-green-hover);
+  --checkbox-checked-press: var(--ui-green-press);
+  --drag-ghost-filter: none;
+  --icon-muted: oklch(57% 0.005 255);
+
   --link-balloon-bg: var(--background-base);
   --link-balloon-hover-bg: var(--chip-hover);
   --link-balloon-input-bg: var(--background-ghost);
-  // Блок кода — инверсия карточки по теме: в светлой тёмно-серая плашка с белым
-  // текстом, в тёмной — белая плашка с тёмным текстом.
-  --code-bg: #404040;
-  --code-foreground: #fff;
-  --code-link-color: #c9ff00;
-  --code-checkbox-bg: #737373;
-  // Инлайн-код — свой фон: в светлой светло-серый чип, в тёмной #404040.
-  --code-inline-bg: #e3e4e3;
-  // Тултипы (универсальный Tooltip): подпись, подложка и текст кейкапов клавиш.
-  // В светлой — по макету Tooltips, в тёмной — инверсия поверх --background-base.
-  --tooltip-label: #212121;
-  --tooltip-key-bg: #e5e6e5;
-  --tooltip-key-fg: #b2b2b2;
-  // Кейкапы на экране горячих клавиш: адаптивная подложка и текст. В светлой
-  // теме — светлая поднятая плашка с тёмным текстом, в тёмной — тёмная плашка
-  // с белым текстом (как «правильный» вариант из макета).
-  --hotkey-key-bg: #e3e4e3;
-  --hotkey-key-fg: #212121;
 
-  // Экран входа/регистрации: поля кода и имени. В светлой теме — стандартные
-  // поверхности полей приложения, в тёмной — значения из макета auth-экрана
-  // (пустое поле #131313, сфокусированное #1f1f1f).
+  --code-bg: oklch(23% 0.005 255);
+  --code-foreground: oklch(100% 0 255);
+  --code-link-color: var(--ui-green);
+  --code-checkbox-bg: oklch(60% 0.005 255);
+  --code-inline-bg: oklch(90% 0.005 255);
+
+  --tooltip-label: oklch(23% 0.005 255);
+  --tooltip-key-bg: oklch(92% 0.005 255);
+  --tooltip-key-fg: oklch(44% 0.005 255);
+  --hotkey-key-bg: oklch(92% 0.005 255);
+  --hotkey-key-fg: oklch(23% 0.005 255);
+
   --auth-field-bg: var(--background-card);
-  --auth-field-bg-focus: var(--background-ghost);
-  // Ошибка неверного кода-пароля: красный из макета экрана входа.
-  --auth-error-color: #de3021;
-  // Плоский красный опасных действий (модалка настроек): константен в обеих темах.
-  --settings-danger: #de3021;
+  --auth-field-bg-focus: oklch(89% 0.005 255);
+  --auth-error-color: oklch(51% 0.28 28);
+  --settings-danger: oklch(51% 0.28 28);
+  --mcp-danger: var(--settings-danger);
 
+  --track-red: oklch(63% 0.32 28);
+  --track-orange: oklch(70% 0.27 52);
+  --track-yellow: oklch(83% 0.26 99);
+  --track-green: oklch(70% 0.32 147);
+  --track-cyan: oklch(75% 0.23 200);
+  --track-blue: oklch(63% 0.26 252);
+  --track-violet: oklch(64% 0.31 299);
+  --track-pink: oklch(65% 0.33 331);
+
+  --ui-gray-deep: oklch(43% 0 0);
+  --ui-gray: oklch(70% 0.005 255);
+  --ui-gray-hover: oklch(76% 0.005 255);
+  --ui-gray-press: oklch(64% 0.005 255);
+  --ui-pink: oklch(74% 0.27 8);
+  --ui-pink-deep: oklch(43% 0.27 8);
+  --ui-pink-hover: oklch(79% 0.27 8);
+  --ui-pink-press: oklch(69% 0.27 8);
+  --ui-orange: oklch(76% 0.27 52);
+  --ui-orange-deep: oklch(43% 0.27 52);
+  --ui-orange-hover: oklch(81% 0.27 52);
+  --ui-orange-press: oklch(71% 0.27 52);
+  --ui-yellow: oklch(89% 0.26 99);
+  --ui-yellow-deep: oklch(43% 0.26 99);
+  --ui-yellow-hover: oklch(94% 0.26 99);
+  --ui-yellow-press: oklch(84% 0.26 99);
+  --ui-green: oklch(76% 0.32 147);
+  --ui-green-deep: oklch(43% 0.32 147);
+  --ui-green-hover: oklch(81% 0.32 147);
+  --ui-green-press: oklch(71% 0.32 147);
+  --ui-cyan: oklch(81% 0.23 200);
+  --ui-cyan-deep: oklch(43% 0.23 200);
+  --ui-cyan-hover: oklch(86% 0.23 200);
+  --ui-cyan-press: oklch(76% 0.23 200);
+  --ui-blue: oklch(69% 0.26 252);
+  --ui-blue-deep: oklch(43% 0.26 252);
+  --ui-blue-hover: oklch(74% 0.26 252);
+  --ui-blue-press: oklch(64% 0.26 252);
+  --ui-violet: oklch(74% 0.31 299);
+  --ui-violet-deep: oklch(43% 0.31 299);
+  --ui-violet-hover: oklch(79% 0.31 299);
+  --ui-violet-press: oklch(69% 0.31 299);
+  --ui-magenta: oklch(71% 0.33 331);
+  --ui-magenta-deep: oklch(43% 0.33 331);
+  --ui-magenta-hover: oklch(76% 0.33 331);
+  --ui-magenta-press: oklch(66% 0.33 331);
+
+  --ui-gray-code: oklch(82% 0 0);
+  --ui-green-code: var(--ui-green);
+  --ui-pink-code: var(--ui-pink);
+  --ui-orange-code: var(--ui-orange);
+  --ui-yellow-code: var(--ui-yellow);
+  --ui-cyan-code: var(--ui-cyan);
+  --ui-blue-code: var(--ui-blue);
+  --ui-violet-code: var(--ui-violet);
+  --ui-magenta-code: var(--ui-magenta);
+
+  --container-padding: 16px;
+
+  --toast-bg: oklch(19% 0.005 255);
+  --toast-foreground: oklch(100% 0 255);
+  --toast-count-bg: oklch(29% 0.005 255);
+  --toast-count-foreground: oklch(87% 0.005 255);
+  --toast-error-bg: oklch(51% 0.28 28);
+  --toast-error-foreground: oklch(100% 0 255);
+  --scope-chip-border: oklch(44% 0.005 255);
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
+
+}
+
+@mixin dark-vars {
+  color-scheme: dark;
+
+  // Прежние общие значения, которые наследовала тёмная тема.
+  --scrollbar-thumb: #323232;
+  --editor-scrollbar-thumb: #595959;
+  --foreground-muted: #808080;
+  --accent-foreground: #000;
+  --modal-overlay: #000000cc;
+  --auth-error-color: #de3021;
+  --settings-danger: #de3021;
+  --mcp-danger: color-mix(in srgb, var(--settings-danger) 50%, transparent);
   --track-red: #e73535;
   --track-red: color(display-p3 0.906 0.208 0.208);
   --track-orange: #eb7932;
@@ -101,17 +163,6 @@
   --track-violet: color(display-p3 0.576 0.263 0.965);
   --track-pink: #ec65f8;
   --track-pink: color(display-p3 0.925 0.396 0.973);
-
-  // Палитра интерфейса (модалка «Управление аккаунтом»): значения — точно
-  // из макета Account (Display P3; у хроматических цветов P3-компоненты
-  // совпадают с sRGB — так экспортирует Figma и так заданы трековые цвета).
-  // Значения константны в обеих темах, кроме зелёного — он точный текущий
-  // акцент темы (deep в светлой, pastel в тёмной). hover/press — производные
-  // checked-состояний галочки (в макете их нет; как у зелёного
-  // #dbfe80/#e1fe94). -deep хранит значения светлой темы — используется
-  // только ссылками в код-блоке тёмной темы (его фон инвертирован, pastel
-  // на белом не читается). Выбор применяется ремап-блоками [data-ui-color]
-  // в конце файла.
   --ui-gray: #808080;
   --ui-gray-hover: #d8d8d8;
   --ui-gray-press: #dddddd;
@@ -177,48 +228,8 @@
   --ui-magenta-hover: color(display-p3 0.952 0.7732 1);
   --ui-magenta-press: #f4ccff;
   --ui-magenta-press: color(display-p3 0.9583 0.8008 1);
-
-  // Рабочее значение зелёного различается по темам (точный акцент);
-  // хроматические значения выше константны. Ссылки в код-блоке: его фон
-  // инвертируется по теме, поэтому светлая тема берёт значение палитры
-  // (фон кода тёмный), тёмная — -deep (фон кода белый). Зелёные ссылки —
-  // точные текущие значения темы.
-  --ui-gray-code: var(--ui-gray);
-  --ui-green: var(--ui-green-deep);
-  --ui-green-code: var(--ui-green-pastel);
-  --ui-pink-code: var(--ui-pink);
-  --ui-orange-code: var(--ui-orange);
-  --ui-yellow-code: var(--ui-yellow);
-  --ui-cyan-code: var(--ui-cyan);
-  --ui-blue-code: var(--ui-blue);
-  --ui-violet-code: var(--ui-violet);
-  --ui-magenta-code: var(--ui-magenta);
-
-  --container-padding: 16px;
-
-  // Тосты — инверсия темы, как в макете: в светлой теме тёмная плашка со
-  // светлым текстом, в тёмной — светлая с тёмным. Пилюля счёта — свой чип.
-  --toast-bg: #131313;
-  --toast-foreground: #fff;
-  --toast-count-bg: #2a2a2a;
-  --toast-count-foreground: #808080;
   --toast-error-bg: #de3021;
   --toast-error-foreground: #fff;
-
-  // Рамка счётчика задач на пузыре «Скоуп»: пузырь инвертирован относительно
-  // темы (светлая тема — чёрный пузырь, тёмная — белая), поэтому граница
-  // чипа — своя на каждый случай: в светлой приглушённый тёмно-серый на
-  // чёрном, в тёмной — #dedede из макета 697:7096 на белом.
-  --scope-chip-border: #404040;
-
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Симметричный изинг для туда-обратных циклов (пульсация): разгон и
-     торможение на обоих концах, без рывка в точках разворота. */
-  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
-}
-
-@mixin dark-vars {
-  color-scheme: dark;
 
   --background-body: #000;
   --background-base: #131313;
@@ -314,10 +325,37 @@
 // перекрашивает акцентные поверхности — кнопки (в футерах модалок и окне
 // ссылок markdown-редактора), свитчи, чекбоксы, ссылки в код-блоке и
 // подложку аватара (она на --accent-primary). Блоки идут последними и
-// перекрывают значения тем; значения палитры константны в обеих темах,
-// кроме ссылок в код-блоке (--ui-<цвет>-code). Зелёный совпадает с
+// перекрывают значения тем; цвета берутся из палитры темы. Зелёный совпадает с
 // дефолтным акцентом, но блок оставлен явно: выбор пинится к палитре.
-@each $c in ('gray', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'violet', 'magenta') {
+$ui-colors: 'gray', 'pink', 'orange', 'yellow', 'green', 'cyan', 'blue', 'violet', 'magenta';
+
+@mixin light-interactions {
+  --segment-active-bg: var(--background-base);
+  // Светлые поверхности при brightness > 1 быстро теряют оттенок.
+  --surface-hover-filter: brightness(0.93) saturate(1.12);
+  --action-hover-filter: brightness(0.92) contrast(1.03);
+  --switch-on-thumb: var(--background-base);
+  --link-open-color: var(--foreground-body);
+  --selected-swatch-ring: inset 0 0 0 2px var(--foreground-body);
+  --shortcut-tint: oklch(100% 0 0 / 32%);
+  --drag-ghost-opacity: 1;
+  --surface-tint: 13%;
+  --surface-tint-hover: 21%;
+
+  --accent-text: var(--ui-green-deep);
+  @each $c in $ui-colors {
+    &[data-ui-color='#{$c}'] {
+      --accent-text: var(--ui-#{$c}-deep);
+    }
+  }
+}
+
+:root[data-theme='light'] { @include light-interactions; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { @include light-interactions; }
+}
+
+@each $c in $ui-colors {
   :root[data-ui-color='#{$c}'] {
     --accent-primary: var(--ui-#{$c});
     --checkbox-checked: var(--ui-#{$c});

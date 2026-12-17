@@ -29,6 +29,10 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     titleKey: 'help.tasks',
     items: [
+      {
+        titleKey: 'help.bulkTasks.title',
+        paragraphKeys: ['help.bulkTasks.move', 'help.bulkTasks.copy', 'help.bulkTasks.filters'],
+      },
       { titleKey: 'help.duplicateTask.title', textKey: 'help.duplicateTask.text' },
       { titleKey: 'help.duplicateTrack.title', textKey: 'help.duplicateTrack.text' },
       { titleKey: 'help.merge.title', textKey: 'help.merge.text' },
@@ -47,15 +51,38 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     titleKey: 'help.board',
     items: [
+      {
+        titleKey: 'help.boards.title',
+        paragraphKeys: ['help.boards.switch', 'help.boards.edit'],
+      },
       { titleKey: 'help.separators.title', textKey: 'help.separators.text' },
       { titleKey: 'help.transfer.title', textKey: 'help.transfer.text' },
       { titleKey: 'help.history.title', textKey: 'help.history.text' },
     ],
   },
   {
+    titleKey: 'help.selections',
+    items: [
+      {
+        titleKey: 'help.selection.title',
+        paragraphKeys: ['help.selection.intro', 'help.selection.create'],
+      },
+      { titleKey: 'help.selectionTabs.title', textKey: 'help.selectionTabs.text' },
+      {
+        titleKey: 'help.scope.title',
+        paragraphKeys: ['help.scope.add', 'help.scope.order', 'help.scope.filters'],
+      },
+      {
+        titleKey: 'help.scopePlanning.title',
+        paragraphKeys: ['help.scopePlanning.assign', 'help.scopePlanning.manual', 'help.scopePlanning.skip', 'help.scopePlanning.done'],
+      },
+    ],
+  },
+  {
     titleKey: 'help.cuts',
     items: [
       { titleKey: 'help.cutsIntro.title', textKey: 'help.cutsIntro.text' },
+      { titleKey: 'help.excludeTrack.title', textKey: 'help.excludeTrack.text' },
       { titleKey: 'help.cmdDrag.title', textKey: 'help.cmdDrag.text' },
       { titleKey: 'help.cmdEmptyCuts.title', textKey: 'help.cmdEmptyCuts.text' },
       { titleKey: 'help.tagEntity.title', textKey: 'help.tagEntity.text' },
@@ -73,7 +100,25 @@ const HELP_SECTIONS: HelpSection[] = [
     titleKey: 'help.editing',
     items: [
       { titleKey: 'help.tags.title', textKey: 'help.tags.text' },
+      {
+        titleKey: 'help.markdown.title',
+        paragraphKeys: ['help.markdown.format', 'help.markdown.checklist', 'help.markdown.source'],
+      },
+      { titleKey: 'help.draft.title', textKey: 'help.draft.text' },
       { titleKey: 'help.save.title', textKey: 'help.save.text' },
+    ],
+  },
+  {
+    titleKey: 'help.mcp',
+    items: [
+      {
+        titleKey: 'help.mcpConnect.title',
+        paragraphKeys: ['help.mcpConnect.issue', 'help.mcpConnect.configure'],
+      },
+      {
+        titleKey: 'help.mcpAccess.title',
+        paragraphKeys: ['help.mcpAccess.permissions', 'help.mcpAccess.revoke'],
+      },
     ],
   },
 ];

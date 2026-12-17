@@ -1,0 +1,18 @@
+// У цветных подписей сохраняем тон трека. Ограничиваем светлоту,
+// чтобы и жёлтый, и голубой читались на подсвеченной строке меню.
+@mixin track-ink($dark-share) {
+  // При снижении L пропорционально уменьшаем C. Иначе при выводе в sRGB
+  // красный и оранжевый обрезаются до почти одинакового красного.
+  $ink: oklch(from var(--track-color, var(--foreground-body)) min(l, 0.4) calc(c * 0.4 / max(l, 0.4)) h);
+  color: color-mix(in srgb, var(--track-color, var(--foreground-body)) $dark-share, var(--foreground-body));
+
+  :root[data-theme='light'] & {
+    color: $ink;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme]) & {
+      color: $ink;
+    }
+  }
+}

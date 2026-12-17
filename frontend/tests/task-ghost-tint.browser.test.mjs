@@ -135,3 +135,26 @@ test('дефолтная цель сбрасывает цвет источник
   assert.equal(await tint(page.locator('.task-section--assignee-entity').first()),
     none, 'исполнитель: цветной источник сбрасывается дефолтной целью');
 });
+
+test('перенос задачи: светлая копия сохраняет контраст, оригинал приглушён', async (t) => {
+  const page = await setupBoard(t);
+  const source = page.locator('[data-task-id="t1"]');
+  const card = await source.boundingBox();
+  const target = await page.locator('[data-track-id="D"]').boundingBox();
+  await page.mouse.move(card.x + 20, card.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 50, target.y + 60);
+  const ghost = page.locator('.drag-ghost .drag-task-backdrop');
+  await ghost.waitFor();
+  const appearance = () => ghost.evaluate((node) => ({
+    opacity: getComputedStyle(node.querySelector('.task')).opacity,
+    filter: getComputedStyle(node).filter,
+  }));
+  assert.deepEqual(await appearance(), { opacity: '1', filter: 'none' });
+  assert.equal(await source.evaluate((node) => getComputedStyle(node).opacity), '0.4');
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  const dark = await appearance();
+  assert.equal(dark.opacity, '0.4');
+  assert.match(dark.filter, /brightness\(1\.9\)/);
+  await page.mouse.up();
+});

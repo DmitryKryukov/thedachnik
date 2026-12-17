@@ -424,7 +424,7 @@
 }
 
 .cut-toggle:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--accent-text, var(--accent-primary));
   outline-offset: 2px;
 }
 
@@ -587,7 +587,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--accent-primary);
+    outline: 2px solid var(--accent-text, var(--accent-primary));
     outline-offset: 2px;
   }
 }
@@ -608,7 +608,7 @@
   background-color: var(--accent-primary);
 
   .switch__thumb {
-    background-color: var(--foreground-inverted);
+    background-color: var(--switch-on-thumb, var(--foreground-inverted));
     transform: translateX(14px);
   }
 }

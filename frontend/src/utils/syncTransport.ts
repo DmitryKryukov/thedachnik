@@ -28,15 +28,15 @@ export const SYNC_FLUSH_DEBOUNCE_MS = 400;
 export const SYNC_RETENTION_ROWS = 500;
 
 const OUTBOX_KEY = (user: string) => `dk_sync_outbox:${user}`;
-const APPLIED_ID_CAP = 300;
+
 
 type RemoteListener = (ops: SyncOp[], source: 'poll' | 'channel' | 'echo') => void;
 
 const remoteListeners = new Set<RemoteListener>();
 let revision = 0;
 let outbox: SyncOp[] = [];
-let appliedIds = new Set<string>();
-let appliedOrder: string[] = [];
+let generation = 0;
+let fullRevision = 0;
 // Чужие правки сущностей/списков по ревизиям: undo молча не откатывает их.
 const remoteTouchAt = new Map<string, number>();
 // Полный снимок вместо операций: сервер не знает /api/board/ops (старый
@@ -60,7 +60,7 @@ export function adoptSyncRevision(next: number): void {
 /** Правка чужой (не из этой вкладки) затронула сущность после `sinceRevision`. */
 export function syncRemoteTouched(touch: SyncTouch, sinceRevision: number): boolean {
   const at = remoteTouchAt.get(touchKey(touch));
-  return at !== undefined && at > sinceRevision;
+  return fullRevision > sinceRevision || (at !== undefined && at > sinceRevision);
 }
 
 const acceptedListeners = new Set<() => void>();
@@ -83,25 +83,14 @@ export function onRemoteOps(listener: RemoteListener): () => void {
   };
 }
 
-function notifyRemote(ops: SyncOp[], source: 'poll' | 'channel' | 'echo'): void {
+// BroadcastChannel даёт предварительный результат. Курсор меняется только
+// после применения непрерывной серверной истории вместе с выданными ключами.
+function notifyRemote(ops: SyncOp[], source: 'poll' | 'channel' | 'echo', next: number, pending: SyncOp[]): void {
   if (!ops.length) return;
-  const fresh = ops.filter((op) => {
-    if (appliedIds.has(op.id)) return false;
-    appliedIds.add(op.id);
-    appliedOrder.push(op.id);
-    return true;
-  });
-  if (!fresh.length) return;
-  if (appliedOrder.length > APPLIED_ID_CAP) {
-    for (const id of appliedOrder.slice(0, appliedOrder.length - APPLIED_ID_CAP)) appliedIds.delete(id);
-    appliedOrder = appliedOrder.slice(-APPLIED_ID_CAP);
-  }
-  for (const op of fresh) {
-    if (source !== 'echo') {
-      for (const touch of touchesOf(op.patch)) remoteTouchAt.set(touchKey(touch), revision);
-    }
-  }
-  remoteListeners.forEach((listener) => listener(fresh, source));
+  const own = new Set(outbox.map((op) => op.id));
+  const touches = ops.filter((op) => !own.has(op.id)).flatMap((op) => touchesOf(op.patch));
+  remoteListeners.forEach((listener) => listener([...ops, ...pending], source));
+  for (const touch of touches) remoteTouchAt.set(touchKey(touch), next);
 }
 
 const hasDom = (): boolean => typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -148,12 +137,11 @@ function loadChannel(): void {
   // Канал — только для вкладок браузера: в Node (юнит-тесты) BroadcastChannel
   // существует, но держит event loop живым после завершения тестов.
   if (channel || !hasDom() || typeof BroadcastChannel === 'undefined') return;
-  channel = new BroadcastChannel('dk-board-sync');
+  channel = new BroadcastChannel('dk-board-sync:' + sessionUserName());
   channel.onmessage = (event: MessageEvent) => {
     const data = event.data as { type?: string; ops?: SyncOp[]; revision?: number } | null;
     if (!data || data.type !== 'ops' || !Array.isArray(data.ops)) return;
-    adoptSyncRevision(Number(data.revision) || 0);
-    notifyRemote(data.ops, 'channel');
+    notifyRemote(data.ops, 'channel', revision + 1, outbox);
   };
 }
 
@@ -189,24 +177,20 @@ export async function flushSyncOps(keepalive = false): Promise<void> {
   }
   if (!outbox.length) return;
   flushInFlight = true;
-  const batch = outbox;
+  const batch = outbox.slice(0, SYNC_RETENTION_ROWS);
+  const since = revision;
+  const session = generation;
   try {
-    const response = await apiPost('/board/ops', { since: revision, ops: batch }, keepalive) as {
-      revision?: unknown; ops?: unknown[];
-    };
-    const confirmed = Number(response?.revision);
-    if (Number.isFinite(confirmed)) revision = confirmed;
+    const response = await apiPost('/board/ops', { since, ops: batch }, keepalive) as OpsResponse;
+    if (session !== generation) return;
+    await receive(response, since, batch, session);
+    if (session !== generation) return;
     outbox = outbox.slice(batch.length);
     writeOutbox();
-    // Эхо операций (сервер обогащает созданные сущности ключами deep links)
-    // применяется и к этой вкладке: повторное применение идемпотентно.
-    const echoed = Array.isArray(response?.ops) ? (response.ops as SyncOp[]) : [];
-    if (echoed.length) notifyRemote(echoed, 'echo');
-    // Сервер принял документ — он подтверждён (ключи выданы строкам в эхе).
     acceptedListeners.forEach((listener) => listener());
-    // Догнать чужие ревизии после своей отправки мешает только поллер:
-    // немедленный pull здесь дёргал бы API без нужды (поллер успеет сам).
+    if (outbox.length) scheduleFlush();
   } catch (error) {
+    if (session !== generation) return;
     if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
       // Сервер без операционного API: уходим на replace-контракт — иначе
       // правки не доедут вообще.
@@ -217,7 +201,7 @@ export async function flushSyncOps(keepalive = false): Promise<void> {
     }
     // Прочие ошибки (сеть, 5xx): очередь остаётся, повторит следующий flush.
   } finally {
-    flushInFlight = false;
+    if (session === generation) flushInFlight = false;
   }
 }
 
@@ -228,7 +212,7 @@ interface OpsResponse {
   document?: unknown;
 }
 
-type DocumentListener = (document: unknown) => void;
+type DocumentListener = (document: unknown, pending: SyncOp[]) => void;
 const documentListeners = new Set<DocumentListener>();
 
 /** Полный документ (журнал схлопнут или первый синк): принимающий решает, как принять. */
@@ -239,24 +223,44 @@ export function onRemoteDocument(listener: DocumentListener): () => void {
   };
 }
 
-async function pollOnce(): Promise<void> {
+async function receive(response: OpsResponse, since: number, batch: SyncOp[], session: number): Promise<void> {
+  const pending = () => outbox.slice(batch.length);
+  const snapshot = (document: unknown, next: number) => {
+    if (!Number.isSafeInteger(next) || next < revision) throw new Error('Invalid snapshot revision');
+    documentListeners.forEach((listener) => listener(document, pending()));
+    fullRevision = revision = next;
+  };
   try {
-    const response = await apiGet(`/board/ops?since=${revision}`) as OpsResponse;
-    const next = Number(response?.revision);
-    if (response?.full) {
-      if (Number.isFinite(next)) revision = next;
-      documentListeners.forEach((listener) => listener(response.document));
+    const next = response.revision;
+    if (typeof next !== 'number' || !Number.isSafeInteger(next) || next < 0) throw new Error('Invalid revision');
+    if (next < revision) return; // параллельный запрос уже применил более свежую историю
+    if (response.full) {
+      snapshot(response.document, next);
       return;
     }
-    if (Number.isFinite(next)) {
-      const ops = Array.isArray(response?.ops) ? (response.ops as SyncOp[]) : [];
-      if (Number.isFinite(next)) revision = Math.max(revision, next);
-      notifyRemote(ops as SyncOp[], 'poll');
-    }
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) legacyMode = true;
-    // офлайн/другие ошибки: поллер просто повторит позже
+    if (!Array.isArray(response.ops) || response.ops.length !== next - since) throw new Error('Missing operations');
+    const ops = response.ops.slice(revision - since) as SyncOp[];
+    const seen = new Set(ops.map((op) => op.id));
+    notifyRemote(ops, batch.length ? 'echo' : 'poll', next, pending().filter((op) => !seen.has(op.id)));
+    revision = next;
+  } catch {
+    // Повторное чтение вместо пропуска неразобранного патча. При сбое
+    // сохраняем и старый курсор, и очередь, включая отправленный пакет.
+    const doc = await apiGet('/board') as { rev: number };
+    if (session === generation) snapshot(doc, doc.rev);
   }
+}
+
+async function pollOnce(): Promise<void> {
+  const session = generation;
+  const since = revision;
+  try {
+    const response = await apiGet('/board/ops?since=' + since) as OpsResponse;
+    if (session === generation) await receive(response, since, [], session);
+  } catch (error) {
+    if (session === generation && error instanceof ApiError && (error.status === 404 || error.status === 405)) legacyMode = true;
+  }
+  if (session === generation && outbox.length && !flushTimer && !flushInFlight) scheduleFlush();
 }
 
 function schedulePoll(delay: number): void {
@@ -284,8 +288,8 @@ const onVisible = () => {
  */
 export function startSyncTransport(): void {
   if (!hasDom()) return; // юнит-тесты без DOM: живой синк стартует только в браузере
-  outbox = readOutbox();
   if (started) return;
+  outbox = readOutbox();
   started = true;
   loadChannel();
   if (hasDom()) {
@@ -313,8 +317,9 @@ export function stopSyncTransport(): void {
   channel?.close();
   channel = null;
   outbox = [];
-  appliedIds = new Set();
-  appliedOrder = [];
+  generation++;
+  flushInFlight = false;
+  fullRevision = 0;
   remoteTouchAt.clear();
   revision = 0;
   legacyMode = false;
@@ -327,6 +332,8 @@ export function setLegacySnapshotFlush(flush: (keepalive?: boolean) => void | Pr
 
 /** Выбросить локальную очередь (импорт/восстановление шлёт полный снимок). */
 export function discardLocalOps(): void {
+  generation++;
+  flushInFlight = false;
   outbox = [];
   writeOutbox();
 }

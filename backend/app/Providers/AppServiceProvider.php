@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Mcp\McpContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,7 +15,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Идентичность вызывающего MCP (пользователь + флаг «только чтение»)
+        // живёт на запрос: HTTP-мидлвара или stdio-команда заполняют её до
+        // вызова инструментов.
+        $this->app->scoped(McpContext::class);
     }
 
     /**
@@ -28,6 +32,12 @@ class AppServiceProvider extends ServiceProvider
             return app()->runningUnitTests()
                 ? [Limit::none()]
                 : [Limit::perMinute(10)->by($request->ip())];
+        });
+
+        // MCP-транспорт: агенту доступны частые чтения и серии вызовов —
+        // лимит мягкий, по IP.
+        RateLimiter::for('mcp', function (Request $request) {
+            return [Limit::perMinute(120)->by('mcp:'.$request->ip())];
         });
     }
 }

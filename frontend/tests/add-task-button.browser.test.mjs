@@ -112,3 +112,48 @@ test('по умолчанию кнопка видна всегда, без на�
   assert.equal(await page.locator('[data-board-columns]').getAttribute('data-add-buttons'), 'always',
     'режим «всегда» отмечен на ленте');
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`кнопка поверх списка не сдвигает карточки в конце прокрутки (${theme})`, async (t) => {
+    const page = await fullBoard.setup(t, {
+      theme, height: 600,
+      tasks: Array.from({ length: 20 }, (_, i) => task('t' + i)),
+    });
+    const column = page.locator('[data-track-id="A"]');
+    const list = column.locator('.task-scroller');
+    await page.evaluate(() => document.fonts.ready);
+    await page.mouse.move(4, 4);
+    await list.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    const geometry = () => list.evaluate((node) => ({
+      scroll: node.scrollTop,
+      bottom: node.getBoundingClientRect().bottom,
+      last: node.querySelector('.task:last-child').getBoundingClientRect().bottom,
+    }));
+    const before = await geometry();
+    assert.ok(before.scroll > 0);
+    assert.equal(before.bottom, await column.evaluate((node) => node.getBoundingClientRect().bottom));
+    await column.hover();
+    await column.locator('.track__add-task').waitFor();
+    assert.deepEqual(await geometry(), before);
+    const dividerTop = await column.locator('.track__footer-divider').evaluate((node) => node.getBoundingClientRect().top);
+    assert.ok(before.last <= dividerTop, 'последняя карточка видна целиком');
+    await page.mouse.move(4, 4);
+    assert.deepEqual(await geometry(), before);
+  });
+}
+
+test('картинка и подпись пустой колонки не сдвигаются при появлении кнопки', async (t) => {
+  const page = await fullBoard.setup(t);
+  const column = page.locator('[data-track-id="B"]');
+  const positions = () => column.locator('.task--zero > *').evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().top));
+  await page.evaluate(() => document.fonts.ready);
+  await column.hover();
+  const visible = await positions();
+  assert.equal(visible.length, 2);
+  await page.mouse.move(4, 4);
+  assert.equal(await column.locator('.track__add-task').isVisible(), false);
+  assert.deepEqual(await positions(), visible);
+  await column.hover();
+  assert.deepEqual(await positions(), visible);
+});

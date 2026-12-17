@@ -5,12 +5,12 @@ import {
 import {
   $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection,
   $createParagraphNode, $createTextNode, COMMAND_PRIORITY_HIGH,
-  DELETE_CHARACTER_COMMAND, HISTORY_PUSH_TAG, INSERT_PARAGRAPH_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND,
+  $addUpdateTag, PASTE_COMMAND, DELETE_CHARACTER_COMMAND, HISTORY_PUSH_TAG, INSERT_PARAGRAPH_COMMAND, KEY_DOWN_COMMAND, KEY_TAB_COMMAND,
 } from 'lexical';
 import type { LexicalEditor } from 'lexical';
 import { $isCodeBlockNode } from '@mdxeditor/editor';
-import { $isLinkNode } from '@lexical/link';
-import { normalizeHref } from './links';
+import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { normalizeHref, pastedHref } from './links';
 import { EditorView } from '@codemirror/view';
 import { $exitContainers, $indentListSelection, $insertEditorParagraph, $removeEmptyCodeBlock, $runAction, $toolState, actionForKey, EMPTY_TOOLS } from './editorCommands';
 import type { EditorAction } from './editorCommands';
@@ -117,6 +117,16 @@ export const editorBehaviorPlugin = realmPlugin({
         }
       });
       const removeUpdate = rootEditor.registerUpdateListener(sync);
+      const removePaste = rootEditor.registerCommand(PASTE_COMMAND, (event) => {
+        if (!(event instanceof ClipboardEvent) || event.defaultPrevented || literalKey) return false;
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || selection.isCollapsed() || !selection.getTextContent().trim()) return false;
+        const href = pastedHref(event.clipboardData);
+        if (!href || !rootEditor.dispatchCommand(TOGGLE_LINK_COMMAND, href)) return false;
+        $addUpdateTag(HISTORY_PUSH_TAG);
+        event.preventDefault();
+        return true;
+      }, COMMAND_PRIORITY_HIGH);
       const removeKeys = rootEditor.registerCommand(KEY_DOWN_COMMAND, (event) => {
         if (event.isComposing) return false;
         const action = actionForKey(event);
@@ -176,7 +186,7 @@ export const editorBehaviorPlugin = realmPlugin({
           sourceListeners.delete(owner);
         };
       });
-      return () => { removeUpdate(); removeKeys(); removeTab(); removeEnter(); removeBackspace(); removeRoot(); removeDOM(); editor = null; };
+      return () => { removeUpdate(); removePaste(); removeKeys(); removeTab(); removeEnter(); removeBackspace(); removeRoot(); removeDOM(); editor = null; };
     });
   },
 });

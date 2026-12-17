@@ -76,6 +76,7 @@
   .track-appearance__chip-swatch {
     position: absolute;
     inset: 0;
+    box-shadow: var(--selected-swatch-ring, none);
     border-radius: 12px;
   }
 }

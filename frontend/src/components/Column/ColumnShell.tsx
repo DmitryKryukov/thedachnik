@@ -41,13 +41,15 @@ export function ColumnShell({
       </header>
       <div className="track__header-divider" aria-hidden="true" />
       <TaskList {...taskListProps} />
-      <div className="track__footer-divider" aria-hidden="true" />
-      <button type="button" className="track__add-task" onClick={onAddTask}>
-        <span className="track__add-task-label">{t('track.addTask')}</span>
-        <span className="track__add-task-aside">
-          <span className="track__add-task-icon-btn"><IconPlus className="icon-20" /></span>
-        </span>
-      </button>
+      <div className="track__footer">
+        <div className="track__footer-divider" aria-hidden="true" />
+        <button type="button" className="track__add-task" onClick={onAddTask}>
+          <span className="track__add-task-label">{t('track.addTask')}</span>
+          <span className="track__add-task-aside">
+            <span className="track__add-task-icon-btn"><IconPlus className="icon-20" /></span>
+          </span>
+        </button>
+      </div>
     </section>
   );
 }

@@ -72,6 +72,7 @@ export async function beginBackend() {
     ...process.env,
     APP_ENV: 'testing',
     DB_CONNECTION: 'sqlite',
+    DB_URL: '',
     DB_DATABASE: database,
     BCRYPT_ROUNDS: '4',
   };
@@ -93,6 +94,9 @@ export async function beginBackend() {
   await waitHealth(backendURL);
   return {
     backendURL,
+    startStdio: (secret) => spawn(php, ['artisan', 'mcp:serve'], {
+      cwd: backendDir, env: { ...env, MCP_TOKEN: secret }, stdio: 'pipe',
+    }),
     close: async () => {
       const exited = new Promise((resolve) => {
         serve.once('exit', resolve);
@@ -118,12 +122,12 @@ export async function beginBackend() {
 // state, while subsequent tests cannot inherit cookies or localStorage.
 export async function useTestPage(t, {
   baseURL, tasks = [], tracks = [], tags = [], settings = {}, theme = 'light', motion = false,
-  width = 1440, height = 1000, username = 'Browser QA',
+  width = 1440, height = 1000, username = 'Browser QA', hasTouch = false,
   readySelector = '.main-header', storage = 'board',
 } = {}) {
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, hasTouch });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -188,26 +192,28 @@ export async function useTestPage(t, {
 
 export async function beginServer() {
   // Сначала Laravel, чтобы Vite проксировал /api на поднятый artisan.
-  const { backendURL, close } = await beginBackend();
+  const { backendURL, close, startStdio } = await beginBackend();
   process.env.BACKEND_URL = backendURL;
   const server = await createServer({ server: { host: '127.0.0.1', port: 0, open: false } });
   await server.listen();
   const baseURL = server.resolvedUrls.local[0];
-  return { server, baseURL, closeBackend: close };
+  return { server, baseURL, closeBackend: close, startStdio };
 }
 
 export function createBrowserFixture(defaults = {}) {
   let server;
   let baseURL;
   let closeBackend;
+  let startStdio;
   before(async () => {
-    ({ server, baseURL, closeBackend } = await beginServer());
+    ({ server, baseURL, closeBackend, startStdio } = await beginServer());
   });
   after(async () => {
     await server?.close();
     await closeBackend?.();
   });
   return {
+    startStdio: (secret) => startStdio(secret),
     setup: (t, options = {}) => useTestPage(t, {
       ...defaults, ...options,
       settings: { ...defaults.settings, ...options.settings },
@@ -305,4 +311,19 @@ export async function runTaskMove(page, targetTitle) {
   const flyout = page.locator('.track-move-menu');
   await flyout.waitFor();
   await flyout.locator(`.track-menu__item:has-text("${targetTitle}")`).click();
+}
+
+/** Chromium сериализует HEX и OKLCH по-разному. Сравниваем фактический
+ * цвет элемента с вычисленным значением заданного токена текущей темы. */
+export async function themeColor(page, token) {
+  return page.evaluate((name) => {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!CSS.supports('color', value)) throw new Error('Invalid theme color ' + name);
+    const probe = document.createElement('span');
+    probe.style.color = value;
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, token);
 }

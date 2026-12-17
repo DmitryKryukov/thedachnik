@@ -16,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // MCP-транспорт живёт вне web/api групп: своя Bearer-аутентификация
+            // вместо cookie-сессии и CSRF (см. routes/mcp.php).
+            require __DIR__.'/../routes/mcp.php';
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Группа для stateful SPA-запросов к /api: cookie-сессии и CSRF.
@@ -32,6 +37,6 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*') || $request->is('mcp') || $request->expectsJson(),
         );
     })->create();

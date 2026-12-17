@@ -13,7 +13,7 @@
     min-height: var(--track-ghost-min-height, none);
     border-radius: 28px;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
-    filter: brightness(1.2) saturate(1.2);
+    filter: var(--surface-hover-filter, brightness(1.2) saturate(1.2));
   }
 
   .task {

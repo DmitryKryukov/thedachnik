@@ -29,7 +29,7 @@
 .track--color-blue,
 .track--color-violet,
 .track--color-pink {
-  background-color: color-mix(in srgb, var(--track-color) 10%, var(--background-base));
+  background-color: color-mix(in srgb, var(--track-color) var(--surface-tint, 10%), var(--background-base));
 }
 
 .track__header {
