@@ -16,8 +16,6 @@ tasks/backlog/*
 tasks/done/*
 !tasks/backlog/.gitkeep
 !tasks/done/.gitkeep
-# Служебные выгрузки трека «Резерв» — в git не коммитятся.
-Rezerv.json
 
 # Выгрузки досок (экспорт JSON, содержит рабочие данные) — локально.
 exports/
