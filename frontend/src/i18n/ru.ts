@@ -381,7 +381,6 @@ export const ru = {
   // Личные токены MCP-сервера (раздел настроек «MCP-токены»).
   'settings.mcpTokens': 'MCP-токены',
   'settings.mcpEmpty': 'MCP-токенов нет',
-  'settings.mcpTokenLoading': 'Загрузка…',
   'settings.mcpTokenListError': 'Не удалось загрузить токены',
   'settings.mcpTokenTitle': 'Токен',
   'settings.mcpTokenPlaceholder': 'Название токена',

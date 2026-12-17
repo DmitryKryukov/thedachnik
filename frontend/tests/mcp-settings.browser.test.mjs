@@ -424,7 +424,14 @@ test('Высота диалога плавно меняется при смен�
   assert.ok(expand.matches && expand.start < expand.middle && expand.middle < expand.end);
   const collapse = await measure('#js-checkbox-mcp-readonly', '.token-form__danger');
   assert.ok(collapse.matches && collapse.start > collapse.middle && collapse.middle > collapse.end);
+  const canvas = dialog.locator('.token-aurora canvas');
+  const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  if (webgl) await dialog.locator('canvas[data-ready]').waitFor({ state: 'attached' });
+  const prepared = await canvas.elementHandle();
+  assert.equal(await dialog.locator('.token-aurora').evaluate((el) => getComputedStyle(el).opacity), '0');
   const reveal = await measure('.confirm-modal__footer button', '.token-stage__result');
+  assert.ok(await prepared.evaluate((el) => el.isConnected && el.parentElement.matches('.token-aurora--active')),
+    'Первый шаг передаёт готовый холст второму');
   assert.ok(reveal.matches && reveal.start > reveal.middle && reveal.middle > reveal.end);
   assert.deepEqual(reveal.blurred.sort(), ['token-stage__form', 'token-submit'],
     'При выпуске поля и подпись «Выпустить» исчезают через размытие');
@@ -459,7 +466,8 @@ test('Высота диалога плавно меняется при смен�
   });
   assert.ok(jumped);
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.token-aurora').count(), 0);
+  assert.equal(await page.locator('.token-result__code').count(), 0);
+  await page.locator('.token-aurora').waitFor({ state: 'detached' });
 });
 
 test('Волна поднимается от кнопки при выдаче и каждом успешном копировании токена', async (t) => {

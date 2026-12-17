@@ -117,7 +117,7 @@ export function ModalShell({
         onClick={() => onClose('overlay')}
         style={
           instantOverlay
-            ? { backgroundColor: 'var(--modal-overlay)', transition: 'none' }
+            ? { opacity: 1, transition: 'none' }
             : instantActive
               ? { transition: 'none' }
               : undefined

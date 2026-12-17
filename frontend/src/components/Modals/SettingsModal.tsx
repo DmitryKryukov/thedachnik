@@ -1,7 +1,6 @@
 import {
   FormEvent,
-  useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -22,16 +21,16 @@ import { useAlwaysShowAddTask } from '../../hooks/useAlwaysShowAddTask';
 import { useTranslation } from '../../i18n/LangContext';
 import { LangSelect } from '../LangSelect/LangSelect';
 import { IconOption, IconShift, IconCommand, IconSkull } from '../Icons';
-import { ApiError } from '../../utils/api';
+import { useMcpTokens } from '../../hooks/useMcpTokens';
+import type { McpTokenStore } from '../../utils/mcpTokenStore';
 import {
   createMcpToken,
-  fetchMcpTokens,
-  revokeMcpToken,
   type CreatedMcpToken,
   type McpToken,
 } from '../../utils/mcpTokensApi';
 
 interface SettingsModalProps {
+  mcpStore: McpTokenStore;
   open: boolean;
   theme: ThemeMode;
   markCopyOnDuplicate: boolean;
@@ -60,6 +59,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({
+  mcpStore,
   open,
   theme,
   markCopyOnDuplicate,
@@ -90,18 +90,14 @@ export function SettingsModal({
   const [isConfirmArchiveOpen, setIsConfirmArchiveOpen] = useState(false);
   const [isConfirmArchiveAllOpen, setIsConfirmArchiveAllOpen] = useState(false);
   const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
-  // MCP-токены: список личных токенов MCP-сервера и форма создания.
-  const [mcpTokens, setMcpTokens] = useState<McpToken[]>([]);
-  const [mcpLoading, setMcpLoading] = useState(false);
-  const [mcpListError, setMcpListError] = useState(false);
+  const mcp = useMcpTokens(mcpStore, open);
   // Секрет доступен только до закрытия диалога выпуска.
   const [mcpDialog, setMcpDialog] = useState<'form' | CreatedMcpToken | null>(null);
-  const [mcpRevokeError, setMcpRevokeError] = useState(false);
   const mcpSession = useRef(0);
-  const mcpListRequest = useRef(0);
-  // Между мутациями (создание/отзыв) кнопки формы заблокированы.
   const [mcpBusy, setMcpBusy] = useState(false);
+  // Оставляем имя в тексте до конца анимации закрытия подтверждения.
   const [mcpRevokeTarget, setMcpRevokeTarget] = useState<McpToken | null>(null);
+  const [revokeOpen, setRevokeOpen] = useState(false);
   const { hotkeysEnabled, setHotkeysEnabled } = useHotkeys();
   const { motionEnabled, setMotionEnabled } = useMotion();
   const { notificationsEnabled, setNotificationsEnabled } = useToast();
@@ -109,41 +105,18 @@ export function SettingsModal({
   const { alwaysShowAddTask, setAlwaysShowAddTask } = useAlwaysShowAddTask();
   const { t } = useTranslation();
 
-  const loadMcpTokens = useCallback(async () => {
-    const request = ++mcpListRequest.current;
-    setMcpListError(false);
-    try {
-      const tokens = await fetchMcpTokens();
-      if (request === mcpListRequest.current) setMcpTokens(tokens);
-    } catch {
-      if (request === mcpListRequest.current) setMcpListError(true);
-    } finally {
-      if (request === mcpListRequest.current) setMcpLoading(false);
-    }
-  }, []);
-
-  const prevOpenRef = useRef(false);
-  useEffect(() => {
-    if (open && !prevOpenRef.current) {
+  useLayoutEffect(() => {
+    if (!open) {
+      mcpSession.current++;
+      setMcpDialog(null);
+      setMcpBusy(false);
+    } else {
       setIsConfirmArchiveOpen(false);
       setIsConfirmArchiveAllOpen(false);
       setIsConfirmDeleteOpen(false);
-      setMcpDialog(null);
-      setMcpRevokeTarget(null);
-      setMcpBusy(false);
-      setMcpLoading(true);
-      void loadMcpTokens();
+      setRevokeOpen(false);
     }
-    // Секрет не переживает закрытие настроек.
-    if (!open) {
-      mcpSession.current++;
-      mcpListRequest.current++;
-      setMcpDialog(null);
-      setMcpTokens([]);
-      setMcpRevokeError(false);
-    }
-    prevOpenRef.current = open;
-  }, [open, loadMcpTokens]);
+  }, [open]);
 
   const handleMcpCreate = async (...args: Parameters<typeof createMcpToken>) => {
     if (mcpBusy) return;
@@ -151,14 +124,9 @@ export function SettingsModal({
     setMcpBusy(true);
     try {
       const created = await createMcpToken(...args);
+      mcpStore.add(created.token);
       if (session !== mcpSession.current) return;
-      // Список получает только метаданные, даже если диалог закрыли до ответа.
-      setMcpTokens((prev) => [
-        created.token,
-        ...prev.filter((token) => token.id !== created.token.id),
-      ]);
       setMcpDialog((current) => current === 'form' ? created : current);
-      void loadMcpTokens();
     } catch (error) {
       if (session !== mcpSession.current) return;
       throw error;
@@ -167,29 +135,10 @@ export function SettingsModal({
     }
   };
 
-  const handleMcpRevoke = async () => {
-    const target = mcpRevokeTarget;
-    if (!target || mcpBusy) return;
-    setMcpRevokeTarget(null);
-    const session = mcpSession.current;
-    mcpListRequest.current++;
-    setMcpBusy(true);
-    try {
-      setMcpRevokeError(false);
-      await revokeMcpToken(target.id);
-      if (session !== mcpSession.current) return;
-      setMcpTokens((prev) => prev.filter((token) => token.id !== target.id));
-    } catch (error) {
-      if (session !== mcpSession.current) return;
-      if (error instanceof ApiError && error.status === 404) {
-        setMcpTokens((prev) => prev.filter((token) => token.id !== target.id));
-      } else {
-        setMcpRevokeError(true);
-      }
-      void loadMcpTokens();
-    } finally {
-      if (session === mcpSession.current) setMcpBusy(false);
-    }
+  const handleMcpRevoke = () => {
+    if (!mcpRevokeTarget) return;
+    void mcpStore.revoke(mcpRevokeTarget.id);
+    setRevokeOpen(false);
   };
 
   const handleSubmit = onClose;
@@ -226,13 +175,13 @@ export function SettingsModal({
           </div>
 
           <McpTokenList
-            tokens={mcpTokens}
+            {...mcp}
             busy={mcpBusy}
-            loading={mcpLoading}
-            listError={mcpListError}
-            revokeError={mcpRevokeError}
             onCreate={() => setMcpDialog('form')}
-            onRevoke={setMcpRevokeTarget}
+            onRevoke={(token) => {
+              setMcpRevokeTarget(token);
+              setRevokeOpen(true);
+            }}
           />
 
           <div className="settings-floor">
@@ -567,12 +516,12 @@ export function SettingsModal({
       />
 
       <ConfirmModal
-        open={open && mcpRevokeTarget !== null}
+        open={open && revokeOpen}
         title={t('settings.mcpTokenRevokeTitle')}
         text={t('settings.mcpTokenRevokeText', { name: mcpRevokeTarget?.name ?? '' })}
         confirmLabel={t('settings.mcpTokenRevoke')}
-        onConfirm={() => void handleMcpRevoke()}
-        onCancel={() => setMcpRevokeTarget(null)}
+        onConfirm={handleMcpRevoke}
+        onCancel={() => setRevokeOpen(false)}
       />
     </>
   );

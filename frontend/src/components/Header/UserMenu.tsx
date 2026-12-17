@@ -9,6 +9,7 @@ import type { AvatarEmotion } from '../../types/uiColor';
 interface UserMenuProps {
   userName: string;
   avatarEmotion: AvatarEmotion;
+  onPrepareSettings: () => void;
   onOpenSettings: () => void;
   onOpenSubscription: () => void;
   onOpenHotkeys: () => void;
@@ -21,6 +22,7 @@ interface UserMenuProps {
 export function UserMenu({
   userName,
   avatarEmotion,
+  onPrepareSettings,
   onOpenSettings,
   onOpenSubscription,
   onOpenHotkeys,
@@ -85,6 +87,8 @@ export function UserMenu({
         aria-label={t('header.userMenuAria')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
+        onPointerEnter={onPrepareSettings}
+        onFocus={onPrepareSettings}
         onClick={handleClick}
       >
         <Avatar emotion={avatarEmotion} className="main-header__avatar" />

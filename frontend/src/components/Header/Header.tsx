@@ -37,6 +37,7 @@ interface HeaderProps {
   onEditBoard: (id: string) => void;
   onCreateSelection: () => void;
   onEditSelection: (id: string) => void;
+  onPrepareSettings: () => void;
   onOpenSettings: () => void;
   onOpenSubscription: () => void;
   onOpenHotkeys: () => void;
@@ -70,6 +71,7 @@ export function Header({
   onEditBoard,
   onCreateSelection,
   onEditSelection,
+  onPrepareSettings,
   onOpenSettings,
   onOpenSubscription,
   onOpenHotkeys,
@@ -274,7 +276,7 @@ export function Header({
           onCreateBoard={onCreateBoard}
         />
         <NotificationButton />
-        <UserMenu userName={userName} avatarEmotion={avatarEmotion} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onOpenHelp={onOpenHelp} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
+        <UserMenu userName={userName} avatarEmotion={avatarEmotion} onPrepareSettings={onPrepareSettings} onOpenSettings={onOpenSettings} onOpenSubscription={onOpenSubscription} onOpenHotkeys={onOpenHotkeys} onOpenHelp={onOpenHelp} onLogout={onLogout} onImportBoard={onImportBoard} onExportBoard={onExportBoard} />
       </div>
       <div
         ref={cutRowRef}

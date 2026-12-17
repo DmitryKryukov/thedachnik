@@ -41,7 +41,7 @@ function toToken(value: unknown): McpToken {
   };
 }
 
-function toTokenList(payload: unknown): McpToken[] {
+export function toTokenList(payload: unknown): McpToken[] {
   const tokens =
     typeof payload === 'object' && payload !== null
       ? (payload as { tokens?: unknown }).tokens

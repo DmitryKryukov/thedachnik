@@ -382,7 +382,6 @@ export const en: Record<TranslationKey, string> = {
   // Personal MCP server tokens (the “MCP tokens” settings section).
   'settings.mcpTokens': 'MCP tokens',
   'settings.mcpEmpty': 'No MCP tokens',
-  'settings.mcpTokenLoading': 'Loading…',
   'settings.mcpTokenListError': 'Failed to load tokens',
   'settings.mcpTokenTitle': 'Token',
   'settings.mcpTokenPlaceholder': 'Token name',

@@ -63,8 +63,55 @@ $chip-gap: 4px;
   .settings-caption {
     margin-bottom: -2px;
 
-    &--empty {
-      margin-bottom: 15px;
+    span {
+      display: inline-block;
+    }
+  }
+
+  // Разделитель в ожидании ответа занимает ровно столько же места,
+  // сколько в пустом состоянии.
+  .mcp-gap {
+    position: relative;
+    height: 0;
+
+    &:has(.settings-divider) {
+      height: 18px;
+    }
+
+    // Меняется высота острова, но сама линия не ездит через заголовок.
+    .settings-divider {
+      position: absolute;
+      inset: 17px 0 auto;
+    }
+  }
+
+  &[data-animate='true'] {
+    .mcp-gap {
+      transition: height 0.42s var(--ease-out-quint);
+
+      &:has(.settings-divider) {
+        transition-duration: 0.38s;
+        transition-delay: 0.06s;
+      }
+
+      .settings-divider {
+        transition: opacity 0.28s var(--ease-out-quint) 0.22s;
+
+        @starting-style {
+          opacity: 0;
+        }
+      }
+    }
+
+    .settings-caption span {
+      transition: opacity 0.36s var(--ease-out-quint), translate 0.36s var(--ease-out-quint),
+        filter 0.36s var(--ease-out-quint);
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 3px;
+        filter: blur(3px);
+      }
     }
   }
 
@@ -73,10 +120,76 @@ $chip-gap: 4px;
   }
 }
 
+.modal-wrapper--open .mcp-shimmer {
+  background: linear-gradient(45deg, var(--foreground-dim) 34%,
+    color-mix(in srgb, white 78%, var(--foreground-dim)) 50%,
+    var(--foreground-dim) 66%) 100% 0 / 260% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: mcp-shine 1s var(--ease-out-quint) 0.1s infinite;
+
+  @media (forced-colors: active) {
+    color: CanvasText;
+  }
+}
+
+@keyframes mcp-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@keyframes mcp-expand {
+  from { grid-template-rows: 0fr; }
+  to { grid-template-rows: 1fr; }
+}
+
+@keyframes mcp-collapse {
+  from { grid-template-rows: 1fr; }
+  to { grid-template-rows: 0fr; }
+}
+
+@keyframes mcp-row-in {
+  from { opacity: 0; translate: 0 7px; filter: blur(5px); }
+  to { opacity: 1; translate: 0 0; filter: blur(0); }
+}
+
+@keyframes mcp-row-out {
+  from { opacity: 1; }
+  to { opacity: 0; translate: 0 -5px; filter: blur(7px); }
+}
+
+.mcp-token-wrap {
+  min-height: 0;
+  padding-right: 12px;
+}
+
 .mcp-tokens {
   list-style: none;
-  margin: 0;
+  margin: 0 -12px 0 0;
   padding: 0;
+
+  li {
+    display: grid;
+    grid-template-rows: 1fr;
+    overflow: clip;
+  }
+
+  [data-phase='enter'] {
+    animation: mcp-expand 0.42s var(--ease-out-quint) var(--mcp-delay) backwards;
+
+    .mcp-token-wrap {
+      animation: mcp-row-in 0.44s var(--ease-out-quint) var(--mcp-delay) backwards;
+    }
+  }
+
+  [data-phase='exit'] {
+    pointer-events: none;
+    animation: mcp-collapse 0.38s var(--ease-out-quint) 0.06s both;
+
+    .mcp-token-wrap {
+      animation: mcp-row-out 0.28s var(--ease-out-quint) forwards;
+    }
+  }
 
   .settings-divider {
     margin-left: 36px;
@@ -265,6 +378,7 @@ $chip-gap: 4px;
   }
 
   .confirm-modal__dialog {
+    position: relative;
     gap: 16px;
     max-height: calc(100dvh - 32px);
   }
@@ -333,14 +447,6 @@ $chip-gap: 4px;
   to { visibility: visible; opacity: 0; filter: blur(9px); }
 }
 
-.confirm-modal:not(.confirm-modal--open) .token-stage {
-  visibility: hidden;
-
-  * {
-    transition: none;
-  }
-}
-
 .token-aurora {
   position: absolute;
   inset: 0;
@@ -371,7 +477,12 @@ $chip-gap: 4px;
     }
   }
 
-  animation: token-aurora-in 0.56s var(--ease-out-quint) 0.1s backwards;
+  opacity: 0;
+
+  &--active {
+    opacity: 1;
+    animation: token-aurora-in 0.56s var(--ease-out-quint) 0.1s backwards;
+  }
 
   // Запасной фон нужен только до первого кадра WebGL и при потере контекста.
   &:not(:has(canvas[data-ready])) {
@@ -421,7 +532,7 @@ $chip-gap: 4px;
   }
 }
 
-.confirm-modal__dialog:has(.token-aurora) {
+.confirm-modal__dialog:has(.token-aurora--active) {
   --aurora-space: clamp(8px, calc(50dvh - 176px), 46px);
   position: relative;
   isolation: isolate;
@@ -430,7 +541,10 @@ $chip-gap: 4px;
   clip-path: inset(0 round 32px);
   background-color: #071016;
   box-shadow: none;
-  transition: background-color 0.3s var(--ease-out-quint) 0.1s;
+  transition:
+    scale 0.2s var(--ease-out-quint),
+    opacity 0.2s var(--ease-out-quint),
+    background-color 0.3s var(--ease-out-quint) 0.1s;
 
   .confirm-modal__title {
     color: white;

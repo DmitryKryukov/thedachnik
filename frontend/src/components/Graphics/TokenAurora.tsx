@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useMotion } from '../../hooks/useMotion';
-import fragment from './tokenAurora.frag?raw';
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -42,7 +41,7 @@ const frameMs = 1000 / 60;
 
 // Один треугольник без текстур, сглаживания и буферов глубины.
 // Подложка не получает ни содержимое формы, ни строку токена.
-function startAurora(canvas: HTMLCanvasElement, motion: boolean, waves: RefObject<Ripples>) {
+function startAurora(canvas: HTMLCanvasElement, motion: boolean, waves: RefObject<Ripples>, fragment: string) {
   const gl = canvas.getContext('webgl2', {
     alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power',
   });
@@ -73,6 +72,7 @@ function startAurora(canvas: HTMLCanvasElement, motion: boolean, waves: RefObjec
   // Как radii[64] в шейдере. За 960 мс жизни волны проходит до 58 кадров.
   const values = new Float32Array(64);
   const colors = gl.getUniformLocation(program, 'palette[0]');
+  let playing = false;
   let frame = 0;
   let last = 0;
   let elapsed = motion ? 0 : 6;
@@ -99,7 +99,7 @@ function startAurora(canvas: HTMLCanvasElement, motion: boolean, waves: RefObjec
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!canvas.dataset.ready) canvas.dataset.ready = 'true';
     }
-    if (motion) frame = requestAnimationFrame(draw);
+    if (motion && playing) frame = requestAnimationFrame(draw);
   };
   const visibility = () => {
     cancelAnimationFrame(frame);
@@ -126,21 +126,28 @@ function startAurora(canvas: HTMLCanvasElement, motion: boolean, waves: RefObjec
   observer.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-ui-color'] });
   theme.addEventListener('change', updatePalette);
   updatePalette();
-  return () => {
-    lost();
-    canvas.removeEventListener('webglcontextlost', lost);
-    gl.deleteProgram(program);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return {
+    setPlaying(active: boolean) {
+      playing = active;
+      visibility();
+    },
+    dispose() {
+      lost();
+      canvas.removeEventListener('webglcontextlost', lost);
+      gl.deleteProgram(program);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    },
   };
 }
 
 interface TokenAuroraProps {
+  active: boolean;
   stage: RefObject<HTMLDivElement>;
   action: RefObject<HTMLButtonElement>;
   copyWave: number;
 }
 
-export function TokenAurora({ stage, action, copyWave }: TokenAuroraProps) {
+export function TokenAurora({ active, stage, action, copyWave }: TokenAuroraProps) {
   const { motionEnabled } = useMotion();
   const id = 'token-ripple-' + useId().replace(/:/g, '');
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -148,21 +155,37 @@ export function TokenAurora({ stage, action, copyWave }: TokenAuroraProps) {
   const waves = useRef<Ripples | null>(null);
   const [starts, setStarts] = useState<number[]>([]);
 
+  // Скачиваем GLSL и готовим один кадр уже в форме. Пока токен не
+  // выпущен, непрерывной отрисовки нет. Контекст остаётся тем же.
+  const visible = useRef(active);
+  const renderer = useRef<ReturnType<typeof startAurora>>();
   useEffect(() => {
     const surface = canvas.current;
     if (!surface) return;
-    let stop: (() => void) | undefined;
-    const frame = requestAnimationFrame(() => { stop = startAurora(surface, motionEnabled, waves); });
+    let cancelled = false;
+    void import('./tokenAurora.frag?raw').then(({ default: fragment }) => {
+      if (cancelled) return;
+      renderer.current = startAurora(surface, motionEnabled, waves, fragment);
+      if (visible.current) renderer.current?.setPlaying(true);
+    }).catch(() => {
+      // Сбой загрузки или WebGL оставляет CSS-градиент.
+    });
     return () => {
-      cancelAnimationFrame(frame);
-      stop?.();
+      cancelled = true;
+      renderer.current?.dispose();
+      renderer.current = undefined;
     };
   }, [motionEnabled]);
+
+  useLayoutEffect(() => {
+    visible.current = active;
+    renderer.current?.setPlaying(active);
+  }, [active]);
 
   // У каждой волны своё время старта. События в пределах одного кадра
   // визуально совпадают, поэтому для них достаточно одной волны.
   useLayoutEffect(() => {
-    if (!motionEnabled) {
+    if (!active || !motionEnabled) {
       setStarts([]);
       return;
     }
@@ -171,7 +194,7 @@ export function TokenAurora({ stage, action, copyWave }: TokenAuroraProps) {
       if (previous.length && now - previous[previous.length - 1] < frameMs) return previous;
       return [...previous.filter((start) => waveRadius(now, start) < endRadius), now];
     });
-  }, [copyWave, motionEnabled]);
+  }, [active, copyWave, motionEnabled]);
 
   // Общий центр следует за кнопкой при изменении высоты диалога.
   // На текст накладывается один фильтр с объединённой маской всех волн.
@@ -228,10 +251,10 @@ export function TokenAurora({ stage, action, copyWave }: TokenAuroraProps) {
   }, [motionEnabled, id, stage, action, starts]);
 
   return (
-    <div className="token-aurora" aria-hidden="true">
+    <div className={`token-aurora${active ? ' token-aurora--active' : ''}`} aria-hidden="true">
       {/* Вся карточка при прежнем бюджете около 105 тысяч пикселей. */}
       <canvas ref={canvas} width="360" height="288" />
-      {motionEnabled && (
+      {active && motionEnabled && (
         <svg width="0" height="0">
           <filter ref={filter} id={id} colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.011 0.025" numOctaves="1" result="wave" />

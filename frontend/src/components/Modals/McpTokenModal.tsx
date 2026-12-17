@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation, type TranslationKey } from '../../i18n/LangContext';
 import { useTextOverflow } from '../../hooks/useTextOverflow';
+import { useMotion } from '../../hooks/useMotion';
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
 import { ApiError } from '../../utils/api';
 import { activeBoardOf, getRegistry } from '../../utils/boardRepository';
@@ -51,29 +52,43 @@ export function McpTokenModal({ open, busy, issued, onIssue, onClose }: McpToken
   const [manual, setManual] = useState(false);
   const [name, setName] = useState('');
   const [days, setDays] = useState<number>(30);
-  const [readOnly, setReadOnly] = useState(true);
+  // null — начальное состояние формы, до первого переключения прав.
+  const [readOnlyChoice, setReadOnly] = useState<boolean | null>(null);
+  const readOnly = readOnlyChoice ?? true;
   const [current, setCurrent] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [board, setBoard] = useState<{ id: string; name: string }>();
   const [error, setError] = useState<TranslationKey | null>(null);
+  const { motionEnabled } = useMotion();
+  const [exitHeight, setExitHeight] = useState<number>();
+  const leavingResult = !open && exitHeight !== undefined;
+  const result = !!issued || leavingResult;
+  const close = () => {
+    // Секрет удаляем сразу. На выходе оставляем только фон и размеры
+    // последнего кадра, чтобы под ним не мелькала светлая форма.
+    if (motionEnabled && issued) setExitHeight(stage.current?.offsetHeight);
+    onClose();
+  };
   const nameError = error === 'settings.mcpTokenNameTooLong';
 
   useLayoutEffect(() => {
-    if (open) {
-      // Право выдаётся именно на ту доску, которую показываем при открытии.
-      const active = activeBoardOf(getRegistry());
-      setBoard(active && { id: active.id, name: active.name });
-      setError(null);
+    if (!open) {
+      if (exitHeight !== undefined) {
+        const timer = window.setTimeout(() => setExitHeight(undefined), 220);
+        return () => window.clearTimeout(timer);
+      }
       return;
     }
-    // Сбрасываем переключатели, пока форма скрыта и переходы отключены.
-    // Иначе при следующем открытии сначала видна высота с опасными операциями.
+    setExitHeight(undefined);
+    const active = activeBoardOf(getRegistry());
+    setBoard(active && { id: active.id, name: active.name });
+    setError(null);
     setName('');
     setDays(30);
-    setReadOnly(true);
+    setReadOnly(null);
     setCurrent(false);
     setBulk(false);
-  }, [open]);
+  }, [open, exitHeight]);
 
   useLayoutEffect(() => {
     if (form.current) form.current.inert = busy || !!issued;
@@ -126,11 +141,11 @@ export function McpTokenModal({ open, busy, issued, onIssue, onClose }: McpToken
     <ConfirmModal
       open={open}
       title={t('settings.mcpTokenTitle')}
-      background={issued && <TokenAurora stage={stage} action={action} copyWave={copyWave} />}
+      background={(open || leavingResult) && <TokenAurora active={result} stage={stage} action={action} copyWave={copyWave} />}
       confirmRef={action}
       confirmLabel={<>
-        <span className="token-submit" aria-hidden={!!issued}>{t('settings.mcpTokenSubmit')}</span>
-        {issued && (
+        <span className="token-submit" aria-hidden={result}>{t('settings.mcpTokenSubmit')}</span>
+        {result && (
           <span className="token-copy" aria-live="polite">
             {copied ? <IconCheck aria-hidden="true" /> : <IconCopy aria-hidden="true" />}
             {t(copied ? 'settings.mcpTokenCopied' : 'settings.mcpTokenCopy')}
@@ -141,10 +156,11 @@ export function McpTokenModal({ open, busy, issued, onIssue, onClose }: McpToken
       confirmDisabled={busy}
       firstFieldRef={input}
       onConfirm={issued ? copy : issue}
-      onCancel={onClose}
+      onCancel={close}
     >
-      <div ref={stage} className={`token-stage${issued ? ' token-stage--issued' : ''}`}>
-        <div className="token-stage__form" aria-hidden={!!issued}>
+      <div ref={stage} style={leavingResult ? { height: exitHeight } : undefined}
+        className={`token-stage${result ? ' token-stage--issued' : ''}`}>
+        <div className="token-stage__form" aria-hidden={result}>
           <form ref={form} className="token-form" autoComplete="off" onSubmit={(event) => {
             event.preventDefault();
             void issue();
@@ -199,7 +215,8 @@ export function McpTokenModal({ open, busy, issued, onIssue, onClose }: McpToken
                     setBulk(false);
                   }} />
               </label>
-              <div className="token-form__danger" aria-hidden={readOnly}>
+              <div className="token-form__danger" aria-hidden={readOnly}
+                style={readOnlyChoice === null ? { transition: 'none' } : undefined}>
                 <div>
                   <label className="token-form__switch">
                     <span className="settings-row__label">{t('settings.mcpBulk')}</span>

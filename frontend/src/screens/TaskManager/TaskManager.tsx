@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { McpTokenStore } from '../../utils/mcpTokenStore';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SegmentActivation } from '../../components/SegmentedControl/SegmentedControl';
 import { Header } from '../../components/Header/Header';
 import { useUiColor } from '../../hooks/useUiColor';
@@ -57,6 +58,8 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
   // Истёкшая сессия → экран входа с тостом; подписка живёт здесь, потому
   // что TaskManager монтируется только в signedIn-состоянии.
   useSessionExpiry(expireSession);
+  const mcpStore = useMemo(() => new McpTokenStore(userName), [userName]);
+  useEffect(mcpStore.mount, [mcpStore]);
   const board = useBoard();
   // Просмотр и настройки — вид доски, раздельно на каждую доску (dk_board_view).
   const preferences = useBoardPreferences(board.activeBoardId);
@@ -300,6 +303,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
       onSelectionTabChange={(tab) => preferences.set('selectionTab', tab)}
       onCreateBoard={dialogs.openCreateBoard} onEditBoard={dialogs.openEditBoard}
       onCreateSelection={dialogs.openCreateSelection} onEditSelection={dialogs.openEditSelection}
+      onPrepareSettings={mcpStore.prefetch}
       onOpenSettings={() => dialogs.setUtility('settings')} onOpenSubscription={() => dialogs.setUtility('account')}
       onOpenHotkeys={() => dialogs.setUtility('hotkeys')} onOpenHelp={() => dialogs.setUtility('help')}
       onLogout={onLogout} onImportBoard={transfer.importBoard} onExportBoard={transfer.exportBoard} searchInputRef={searchInputRef} />
@@ -333,7 +337,7 @@ export function TaskManager({ userName, onLogout, onUpdateUser, onDeleteAllData,
           showToast(t('toast.tasksMoved', { name: target.title }), { kind: 'moved' });
         }
       }} />
-    <BoardDialogs dialogs={dialogs} settings={{ theme, ...prefs, onThemeChange,
+    <BoardDialogs dialogs={dialogs} settings={{ mcpStore, theme, ...prefs, onThemeChange,
       onMarkCopyOnDuplicateChange: (next) => preferences.set('markCopyOnDuplicate', next),
       onSaveTaskDraftOnCloseChange: (next) => preferences.set('saveTaskDraftOnClose', next),
       onAltDuplicateEnabledChange: (next) => preferences.set('altDuplicateEnabled', next),
