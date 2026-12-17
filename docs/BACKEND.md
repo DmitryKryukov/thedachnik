@@ -79,6 +79,27 @@ php artisan boost:install
 
 Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
 
+## Скиллы и конфиги агентов: что не в git и как восстановить
+
+Артефакты агентных инструментов **не коммитятся** (см. `.gitignore` в корне):
+`backend/.agents/`, `backend/.claude/`, `backend/boost.json`, `backend/.mcp.json`,
+`backend/opencode.json`.
+
+Восстановление после клонирования репозитория:
+
+- **Laravel Boost** (правила и скиллы для агентов: `laravel-best-practices`,
+  `testing-best-practices`, `deploying-to-cloud`, `infer-conventions`,
+  `tailwindcss-development`) создаются заново установщиком:
+
+  ```bash
+  cd backend
+  composer require laravel/boost --dev   # если пакета ещё нет в composer.json
+  php artisan boost:install
+  ```
+
+  Команду можно повторять: она пересоздаёт `.agents/`, `.claude/`, `boost.json`,
+  `.mcp.json`, `opencode.json` со свежими версиями скиллов.
+
 ## Contributing
 
 Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
